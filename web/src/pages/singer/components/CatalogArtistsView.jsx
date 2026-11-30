@@ -47,8 +47,8 @@ export function CatalogArtistsView({
                         style={{
                             marginBottom: 'var(--space-2)',
                             background: 'var(--color-surface)',
-                            border: `1px solid ${isArtistFav ? 'rgba(234, 179, 8, 0.4)' : 'var(--color-border)'}`,
-                            borderRadius: 'var(--radius-lg)',
+                            border: `var(--border-width) solid ${isArtistFav ? 'var(--color-chorus-border)' : 'var(--color-border)'}`,
+                            borderRadius: 'var(--radius-card)',
                             overflow: 'hidden',
                             transition: 'border-color 0.2s ease',
                         }}
@@ -62,7 +62,7 @@ export function CatalogArtistsView({
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 cursor: 'pointer',
-                                background: isArtistFav ? 'rgba(234, 179, 8, 0.06)' : 'transparent',
+                                background: isArtistFav ? 'var(--color-chorus-tint)' : 'transparent',
                                 userSelect: 'none',
                             }}
                         >
@@ -78,8 +78,7 @@ export function CatalogArtistsView({
                                         fontSize: '1.25rem',
                                         cursor: 'pointer',
                                         padding: 0,
-                                        color: isArtistFav ? '#facc15' : 'rgba(255, 255, 255, 0.2)',
-                                        filter: isArtistFav ? 'drop-shadow(0 0 6px rgba(250, 204, 21, 0.6))' : 'none',
+                                        color: isArtistFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
                                         lineHeight: 1,
                                     }}
                                 >
@@ -93,10 +92,10 @@ export function CatalogArtistsView({
                                         fontSize: '0.65rem',
                                         fontWeight: 'bold',
                                         textTransform: 'uppercase',
-                                        background: 'rgba(234, 179, 8, 0.2)',
-                                        color: '#facc15',
+                                        background: 'var(--color-chorus-tint-strong)',
+                                        color: 'var(--color-chorus-light)',
                                         padding: '1px 6px',
-                                        borderRadius: '4px',
+                                        borderRadius: 'var(--radius-sm)',
                                         letterSpacing: '0.05em',
                                     }}>
                                         Favorite
@@ -131,7 +130,7 @@ export function CatalogArtistsView({
                         {isExpanded && (
                             <div style={{
                                 borderTop: '1px solid var(--color-border)',
-                                background: 'rgba(0, 0, 0, 0.2)',
+                                background: 'var(--color-surface-alt)',
                                 padding: 'var(--space-2) var(--space-4)',
                             }}>
                                 {loadingArtistSongs[group.norm] ? (
@@ -157,7 +156,7 @@ export function CatalogArtistsView({
                                                     justifyContent: 'space-between',
                                                     alignItems: 'center',
                                                     padding: 'var(--space-2) 0',
-                                                    borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
+                                                    borderBottom: '1px solid var(--color-border-subtle)',
                                                     gap: 'var(--space-2)',
                                                 }}
                                             >
@@ -171,7 +170,7 @@ export function CatalogArtistsView({
                                                             cursor: 'pointer',
                                                             fontSize: '1.15rem',
                                                             padding: 0,
-                                                            color: isSongFav ? '#facc15' : 'rgba(255, 255, 255, 0.2)',
+                                                            color: isSongFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
                                                             lineHeight: 1,
                                                         }}
                                                         title={isSongFav ? "Favorited" : "Add to favorites"}
@@ -184,20 +183,20 @@ export function CatalogArtistsView({
                                                         </div>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginTop: '2px', flexWrap: 'wrap' }}>
                                                             {song.versions?.length > 1 && (
-                                                                <span style={{ fontSize: '0.7em', color: 'var(--color-text-muted)', background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', padding: '0 5px', borderRadius: '2px' }}>
+                                                                <span style={{ fontSize: '0.7em', color: 'var(--color-text-muted)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '0 5px', borderRadius: '2px' }}>
                                                                     {song.versions.length} versions
                                                                 </span>
                                                             )}
                                                             {song.genre && (
-                                                                <span style={{ fontSize: '0.7em', color: 'var(--color-chorus)', textTransform: 'uppercase' }}>
+                                                                <span style={{ fontSize: '0.7em', color: 'var(--genre-accent)', textTransform: 'uppercase' }}>
                                                                     {song.genre}
                                                                 </span>
                                                             )}
                                                             {keyMem !== 0 && (event?.allow_key_change !== false) && (
                                                                 <span style={{
                                                                     fontSize: '0.7em',
-                                                                    color: '#93c5fd',
-                                                                    background: 'rgba(59, 130, 246, 0.2)',
+                                                                    color: 'var(--color-info)',
+                                                                    background: 'var(--color-info-tint)',
                                                                     padding: '0 5px',
                                                                     borderRadius: '2px',
                                                                     fontWeight: 'bold',

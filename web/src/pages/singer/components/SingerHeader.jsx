@@ -22,18 +22,18 @@ function ShoutOutBanner({ announcement, isEnded }) {
 
     return (
         <div style={{
-            background: 'linear-gradient(90deg, rgba(255, 42, 95, 0.25) 0%, rgba(245, 158, 11, 0.25) 100%)',
-            border: '1px solid rgba(255, 42, 95, 0.5)',
-            borderRadius: 'var(--radius-lg)',
+            background: 'var(--color-accent-tint)',
+            border: 'var(--border-width) solid var(--color-accent)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-3) var(--space-4)',
             marginBottom: 'var(--space-3)',
             display: 'flex',
             alignItems: 'center',
             gap: 'var(--space-2)',
             fontSize: 'var(--text-sm)',
-            boxShadow: '0 0 15px rgba(255, 42, 95, 0.15)',
+            boxShadow: 'var(--shadow-sticker-sm)',
         }}>
-            <span style={{ fontSize: '1.3rem' }}>📢</span>
+            <span style={{ fontSize: '1.3rem' }} aria-hidden="true">📢</span>
             <div>
                 <strong style={{ color: 'var(--color-accent)' }}>Host Shout-Out: </strong>
                 <span>{announcement}</span>
@@ -47,14 +47,14 @@ function ShowStatusBadge({ statusInfo }) {
 
     const badgeStyle = statusInfo.isPaused
         ? {
-            background: 'rgba(245, 158, 11, 0.15)',
-            color: 'var(--color-chorus)',
-            border: '1px solid rgba(245, 158, 11, 0.4)',
+            background: 'var(--color-warning-tint)',
+            color: 'var(--color-warning)',
+            border: 'var(--border-width) solid var(--color-warning-border)',
         }
         : {
-            background: 'rgba(239, 68, 68, 0.15)',
-            color: 'var(--color-danger)',
-            border: '1px solid rgba(239, 68, 68, 0.4)',
+            background: 'var(--color-error-tint)',
+            color: 'var(--color-error)',
+            border: 'var(--border-width) solid var(--color-error-border)',
         }
 
     return (
@@ -118,13 +118,13 @@ function ViewModeTab({
     countOpacity = 0.85,
     isActive,
     activeBackground = 'var(--color-accent)',
-    activeShadow = '0 0 10px var(--color-accent-glow)',
+    activeShadow = 'var(--shadow-sticker-sm)',
     onClick,
 }) {
     const activeStyles = isActive
         ? {
             fontWeight: 'var(--font-bold)',
-            color: '#fff',
+            color: 'var(--color-on-accent)',
             background: activeBackground,
             boxShadow: activeShadow,
         }
@@ -144,7 +144,7 @@ function ViewModeTab({
                 padding: 'var(--space-2) var(--space-1)',
                 fontSize: 'var(--text-xs)',
                 border: 'none',
-                borderRadius: 'var(--radius-md)',
+                borderRadius: 'var(--radius-btn)',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 display: 'flex',
@@ -170,8 +170,8 @@ function ViewModeSwitcher({ viewMode, setViewMode, totalSongs, uniqueArtistsCoun
         <div style={{
             display: 'flex',
             background: 'var(--color-surface-alt)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-lg)',
+            border: 'var(--border-width) solid var(--color-border)',
+            borderRadius: 'var(--radius-card)',
             padding: '3px',
             marginBottom: 'var(--space-3)',
             gap: '4px',
@@ -194,8 +194,8 @@ function ViewModeSwitcher({ viewMode, setViewMode, totalSongs, uniqueArtistsCoun
                 count={favoritesCount}
                 countOpacity={0.9}
                 isActive={viewMode === 'favorites'}
-                activeBackground="linear-gradient(135deg, #eab308, #ca8a04)"
-                activeShadow="0 0 10px rgba(234, 179, 8, 0.4)"
+                activeBackground="var(--color-chorus)"
+                activeShadow="var(--shadow-sticker-sm)"
                 onClick={() => setViewMode('favorites')}
             />
         </div>

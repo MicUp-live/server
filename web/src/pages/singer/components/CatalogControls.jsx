@@ -67,14 +67,14 @@ function getCountSummary(props) {
 function FavoriteArtistChip({ artist, isSelected, onSelect }) {
     const selectedStyle = isSelected
         ? {
-            background: 'rgba(234, 179, 8, 0.25)',
-            border: '1px solid #eab308',
-            color: '#facc15',
+            background: 'var(--color-chorus-tint-strong)',
+            border: 'var(--border-width) solid var(--color-chorus)',
+            color: 'var(--color-chorus-light)',
             fontWeight: 'bold',
         }
         : {
             background: 'var(--color-surface-alt)',
-            border: '1px solid var(--color-border)',
+            border: 'var(--border-width) solid var(--color-border)',
             color: 'var(--color-text-muted)',
             fontWeight: 'normal',
         }
@@ -110,7 +110,7 @@ function FavoriteArtistChips({ catalogFavoriteArtists, activeArtistFilter, onSel
     const allChipStyle = isAllSelected
         ? {
             background: 'var(--color-accent)',
-            color: '#fff',
+            color: 'var(--color-on-accent)',
             fontWeight: 'bold',
         }
         : {
@@ -315,7 +315,7 @@ export function CatalogControls({
                 <div>
                     {countSummary}
                     {activeArtistFilter && (
-                        <span style={{ marginLeft: 'var(--space-2)', color: '#facc15' }}>
+                        <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-chorus-light)' }}>
                             (filtered by ★ {activeArtistFilter})
                         </span>
                     )}

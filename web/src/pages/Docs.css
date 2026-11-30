@@ -13,8 +13,8 @@
 .docs-sidebar {
   width: 290px;
   flex-shrink: 0;
-  border-right: 1px solid var(--color-border);
-  background: rgba(19, 19, 28, 0.85);
+  border-right: var(--border-width) solid var(--color-border);
+  background: var(--color-surface-frosted);
   backdrop-filter: blur(12px);
   padding: var(--space-6) var(--space-4);
   position: sticky;
@@ -98,12 +98,12 @@
 }
 
 .docs-nav-item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
 .docs-nav-item.active {
-  background: rgba(255, 42, 95, 0.12);
+  background: var(--color-accent-tint);
   color: var(--color-accent);
   font-weight: var(--font-semibold);
   border-left: 3px solid var(--color-accent);
@@ -129,8 +129,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: 4px 12px;
-  background: rgba(255, 42, 95, 0.1);
-  border: 1px solid rgba(255, 42, 95, 0.3);
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-full);
   color: var(--color-accent);
   font-size: var(--text-xs);
@@ -144,7 +144,7 @@
   font-weight: var(--font-bold);
   letter-spacing: -0.02em;
   margin-bottom: var(--space-3);
-  color: #ffffff;
+  color: var(--color-text-bright);
 }
 
 .docs-lead {
@@ -169,10 +169,10 @@
   font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: var(--font-bold);
-  color: #ffffff;
+  color: var(--color-text-bright);
   margin-bottom: var(--space-4);
   padding-bottom: var(--space-2);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .docs-section p {
@@ -185,7 +185,7 @@
 .docs-section h3 {
   font-size: var(--text-lg);
   font-weight: var(--font-semibold);
-  color: #f1f5f9;
+  color: var(--color-text);
   margin-top: var(--space-6);
   margin-bottom: var(--space-3);
 }
@@ -200,8 +200,8 @@
 
 .docs-step-card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
   padding: var(--space-5);
   display: flex;
   gap: var(--space-4);
@@ -209,7 +209,7 @@
 }
 
 .docs-step-card:hover {
-  border-color: rgba(255, 42, 95, 0.4);
+  border-color: var(--color-accent-border);
 }
 
 .docs-step-number {
@@ -218,7 +218,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
   font-weight: var(--font-bold);
   display: flex;
   align-items: center;
@@ -229,7 +229,7 @@
 .docs-step-body h4 {
   margin: 0 0 var(--space-1) 0;
   font-size: var(--text-base);
-  color: #ffffff;
+  color: var(--color-text-bright);
 }
 
 .docs-step-body p {
@@ -248,16 +248,16 @@
 
 .docs-card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
   padding: var(--space-5);
   transition: all var(--transition-fast);
 }
 
 .docs-card:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  border-color: var(--color-border-strong);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-sticker);
 }
 
 .docs-card-icon {
@@ -269,7 +269,7 @@
 .docs-card-title {
   font-size: var(--text-base);
   font-weight: var(--font-semibold);
-  color: #ffffff;
+  color: var(--color-text-bright);
   margin-bottom: var(--space-2);
 }
 
@@ -283,7 +283,7 @@
 /* Alerts / Callouts */
 .docs-callout {
   padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   margin: var(--space-5) 0;
   display: flex;
   gap: var(--space-3);
@@ -293,21 +293,21 @@
 }
 
 .docs-callout.tip {
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #a7f3d0;
+  background: var(--color-success-tint);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
 }
 
 .docs-callout.important {
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fde68a;
+  background: var(--color-warning-tint);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
 }
 
 .docs-callout.note {
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(6, 182, 212, 0.3);
-  color: #bae6fd;
+  background: var(--color-info-tint);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info);
 }
 
 .docs-callout-icon {
@@ -319,9 +319,9 @@
 /* Code & Config Blocks */
 .docs-code-block {
   position: relative;
-  background: #0d0e15;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
   padding: var(--space-4);
   margin: var(--space-4) 0;
   overflow-x: auto;
@@ -333,15 +333,15 @@
   align-items: center;
   margin-bottom: var(--space-3);
   padding-bottom: var(--space-2);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--color-border-subtle);
   font-size: var(--text-xs);
   color: var(--color-text-dim);
   font-family: var(--font-mono);
 }
 
 .docs-code-copy-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -351,15 +351,15 @@
 }
 
 .docs-code-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: var(--color-surface-alt);
+  color: var(--color-text-bright);
 }
 
 .docs-code {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: 1.6;
-  color: #38bdf8;
+  color: var(--color-info);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -386,7 +386,7 @@
 }
 
 .docs-endpoint-row:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: var(--color-border-strong);
 }
 
 .method-badge {
@@ -400,31 +400,31 @@
 }
 
 .method-badge.get {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: var(--color-success-tint);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .method-badge.post {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: var(--color-info-tint);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
 }
 
 .method-badge.patch {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
 }
 
 .method-badge.delete {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--color-error-tint);
+  color: var(--color-error);
+  border: 1px solid var(--color-error-border);
 }
 
 .docs-endpoint-path {
-  color: #f8fafc;
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -443,7 +443,7 @@
 }
 
 .docs-tab-btn {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-bottom: none;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -456,12 +456,12 @@
 }
 
 .docs-tab-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-bright);
+  background: var(--color-surface-hover);
 }
 
 .docs-tab-btn.active {
-  background: #0d0e15;
+  background: var(--color-bg);
   color: var(--color-accent);
   border-color: var(--color-border);
   border-top: 2px solid var(--color-accent);
@@ -472,10 +472,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(135deg, rgba(20, 24, 42, 0.95), rgba(12, 14, 24, 0.95));
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  box-shadow: 0 0 25px rgba(0, 229, 255, 0.06);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-info-border);
+  box-shadow: var(--shadow-sticker);
+  border-radius: var(--radius-card);
   padding: var(--space-5) var(--space-6);
   margin: var(--space-6) 0;
   gap: var(--space-4);
@@ -485,7 +485,7 @@
 .docs-swagger-info h4 {
   margin: 0 0 4px 0;
   font-size: var(--text-base);
-  color: #ffffff;
+  color: var(--color-text-bright);
   display: flex;
   align-items: center;
   gap: var(--space-2);

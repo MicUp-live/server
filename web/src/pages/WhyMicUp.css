@@ -1,5 +1,5 @@
 .why-page {
-    --why-rule: rgba(166, 180, 201, 0.18);
+    --why-rule: var(--color-border);
     width: min(1120px, calc(100% - 32px));
     margin: 0 auto;
     padding: var(--space-12) 0 5rem;
@@ -9,19 +9,6 @@
     position: relative;
     max-width: 900px;
     padding: clamp(2rem, 7vw, 5.5rem) 0 clamp(3rem, 8vw, 6rem);
-}
-
-.why-hero::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -14%;
-    width: 560px;
-    height: 480px;
-    background: radial-gradient(circle, rgba(255, 42, 95, 0.13), rgba(245, 158, 11, 0.045) 46%, transparent 72%);
-    filter: blur(22px);
-    pointer-events: none;
-    z-index: -1;
 }
 
 .why-hero-mark {
@@ -161,7 +148,7 @@
     position: relative;
     padding: var(--space-4) 0 var(--space-4) var(--space-8);
     color: var(--color-text-muted);
-    border-bottom: 1px solid rgba(166, 180, 201, 0.11);
+    border-bottom: 1px solid var(--color-border-subtle);
     line-height: 1.65;
 }
 
@@ -178,7 +165,6 @@
     height: 8px;
     border-radius: 50%;
     background: var(--color-accent);
-    box-shadow: 0 0 10px var(--color-accent-glow);
 }
 
 .why-details {
@@ -201,9 +187,10 @@
     flex-direction: column;
     min-height: 330px;
     padding: clamp(1.5rem, 3vw, 2.25rem);
-    background: linear-gradient(145deg, rgba(28, 28, 40, 0.76), rgba(19, 19, 28, 0.72));
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker);
 }
 
 .why-detail h3 {
@@ -233,9 +220,10 @@
     grid-template-columns: minmax(0, 1fr) minmax(300px, 0.85fr);
     gap: clamp(2.5rem, 8vw, 7rem);
     padding: clamp(3rem, 8vw, 6rem);
-    background: rgba(6, 182, 212, 0.055);
-    border: 1px solid rgba(6, 182, 212, 0.2);
-    border-radius: var(--radius-2xl);
+    background: var(--color-info-tint);
+    border: var(--border-width) solid var(--color-info-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker);
 }
 
 .why-honest .why-eyebrow {

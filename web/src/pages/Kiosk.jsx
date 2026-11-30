@@ -355,7 +355,7 @@ export function Kiosk({ id, code }) {
                             style={{
                                 position: 'absolute',
                                 right: 'var(--space-4)',
-                                background: 'rgba(255, 255, 255, 0.1)',
+                                background: 'var(--color-surface-hover)',
                                 border: 'none',
                                 color: 'var(--color-text)',
                                 width: '32px',

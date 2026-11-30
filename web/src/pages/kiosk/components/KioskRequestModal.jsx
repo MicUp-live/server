@@ -23,7 +23,7 @@ export function KioskRequestModal({
         <div style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.8)',
+            background: 'var(--color-overlay-backdrop)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',

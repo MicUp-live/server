@@ -29,8 +29,8 @@ export function KioskHeader({ event, onOpenExitModal }) {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                     <div style={{
-                        background: 'rgba(255, 42, 95, 0.1)',
-                        border: '1px solid rgba(255, 42, 95, 0.3)',
+                        background: 'var(--color-accent-tint)',
+                        border: '1px solid var(--color-accent-border)',
                         padding: 'var(--space-1) var(--space-3)',
                         borderRadius: 'var(--radius-full)',
                         fontSize: 'var(--text-xs)',
@@ -54,8 +54,9 @@ export function KioskHeader({ event, onOpenExitModal }) {
             {/* Announcement Ticker if present */}
             {event?.announcement && !statusInfo.isEnded && (
                 <div style={{
-                    background: 'linear-gradient(90deg, #ff2a5f 0%, #f59e0b 100%)',
-                    color: '#fff',
+                    background: 'var(--color-accent)',
+                    color: 'var(--color-on-accent)',
+                    borderBottom: 'var(--border-width) solid var(--color-ink-dark)',
                     padding: 'var(--space-2) var(--space-6)',
                     fontWeight: 'var(--font-semibold)',
                     fontSize: 'var(--text-sm)',

@@ -1,75 +1,36 @@
+import { Icon } from '../../ui/Icon.jsx'
+
 export function SingerDeclinedRequests({ declinedRequests, onDismiss }) {
     if (!declinedRequests || declinedRequests.length === 0) return null
 
     return (
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-            <div style={{
-                fontSize: 'var(--text-xs)',
-                fontWeight: 'var(--font-bold)',
-                color: 'var(--color-danger)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: 'var(--space-2)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-            }}>
-                <span>⚠️ Declined Requests ({declinedRequests.length})</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        <section class="singer-section">
+            <h4 class="singer-section__label singer-section__label--error">
+                Declined ({declinedRequests.length})
+            </h4>
+            <div class="singer-tickets">
                 {declinedRequests.map((req) => (
-                    <div
-                        key={req.id}
-                        style={{
-                            background: 'var(--color-error-tint)',
-                            border: 'var(--border-width) solid var(--color-error-border)',
-                            borderRadius: 'var(--radius-card)',
-                            padding: 'var(--space-3) var(--space-4)',
-                        }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--space-2)' }}>
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                                <div style={{ fontWeight: 'var(--font-bold)', color: 'var(--color-text)' }}>
-                                    {req.song_title}
-                                </div>
-                                <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)', marginTop: '2px' }}>
-                                    {req.song_artist}
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => onDismiss(req.id)}
-                                title="Dismiss notice"
-                                style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    color: 'var(--color-text-dim)',
-                                    cursor: 'pointer',
-                                    padding: '2px 4px',
-                                    fontSize: 'var(--text-sm)',
-                                    lineHeight: 1,
-                                }}
-                            >
-                                ✕
-                            </button>
+                    <article key={req.id} class="singer-declined" data-testid="singer-declined">
+                        <div class="singer-declined__body">
+                            <div class="singer-ticket__title">{req.song_title}</div>
+                            {req.song_artist && <div class="singer-ticket__meta">{req.song_artist}</div>}
+                            <p class="singer-declined__reason">
+                                <span class="ui-micro">Host note</span>{' '}
+                                {req.decline_reason || 'Host was unable to accept this song request.'}
+                            </p>
                         </div>
-                        <div style={{
-                            marginTop: 'var(--space-2)',
-                            padding: '6px 10px',
-                            background: 'var(--color-error-tint)',
-                            borderRadius: 'var(--radius-md)',
-                            fontSize: 'var(--text-xs)',
-                            color: 'var(--color-error)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                        }}>
-                            <span style={{ fontWeight: 'bold' }}>Reason from host:</span>
-                            <span>{req.decline_reason || 'Host was unable to accept this song request.'}</span>
-                        </div>
-                    </div>
+                        <button
+                            type="button"
+                            onClick={() => onDismiss(req.id)}
+                            title="Dismiss notice"
+                            aria-label="Dismiss notice"
+                            class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon-only"
+                        >
+                            <Icon name="x" size={16} />
+                        </button>
+                    </article>
                 ))}
             </div>
-        </div>
+        </section>
     )
 }

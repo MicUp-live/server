@@ -74,7 +74,7 @@ export function CatalogFavoritesView({
                             <div style={{
                                 fontSize: 'var(--text-xs)',
                                 fontWeight: 'bold',
-                                color: 'var(--color-chorus-light)',
+                                color: 'var(--color-favorite)',
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.08em',
                                 marginBottom: 'var(--space-2)',
@@ -93,7 +93,7 @@ export function CatalogFavoritesView({
                                         style={{
                                             marginBottom: 'var(--space-2)',
                                             background: 'var(--color-surface)',
-                                            border: 'var(--border-width) solid var(--color-chorus-border)',
+                                            border: 'var(--border-width) solid var(--color-favorite-border)',
                                             borderRadius: 'var(--radius-card)',
                                             overflow: 'hidden',
                                             transition: 'border-color 0.2s ease',
@@ -108,7 +108,7 @@ export function CatalogFavoritesView({
                                                 alignItems: 'center',
                                                 justifyContent: 'space-between',
                                                 cursor: 'pointer',
-                                                background: 'var(--color-chorus-tint)',
+                                                background: 'var(--color-favorite-tint)',
                                                 userSelect: 'none',
                                             }}
                                         >
@@ -124,7 +124,7 @@ export function CatalogFavoritesView({
                                                         fontSize: '1.25rem',
                                                         cursor: 'pointer',
                                                         padding: 0,
-                                                        color: 'var(--color-chorus-light)',
+                                                        color: 'var(--color-favorite)',
                                                         lineHeight: 1,
                                                     }}
                                                 >
@@ -137,8 +137,8 @@ export function CatalogFavoritesView({
                                                     fontSize: '0.65rem',
                                                     fontWeight: 'bold',
                                                     textTransform: 'uppercase',
-                                                    background: 'var(--color-chorus-tint-strong)',
-                                                    color: 'var(--color-chorus-light)',
+                                                    background: 'var(--color-favorite-tint-strong)',
+                                                    color: 'var(--color-favorite)',
                                                     padding: '1px 6px',
                                                     borderRadius: 'var(--radius-sm)',
                                                     letterSpacing: '0.05em'
@@ -214,7 +214,7 @@ export function CatalogFavoritesView({
                                                                             cursor: 'pointer',
                                                                             fontSize: '1.15rem',
                                                                             padding: 0,
-                                                                            color: isSongFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
+                                                                            color: isSongFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
                                                                             lineHeight: 1,
                                                                         }}
                                                                         title={isSongFav ? "Favorited" : "Add to favorites"}
@@ -227,7 +227,7 @@ export function CatalogFavoritesView({
                                                                         </div>
                                                                         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginTop: '2px' }}>
                                                                             {song.genre && (
-                                                                                <span style={{ fontSize: '0.7em', color: 'var(--genre-accent)', textTransform: 'uppercase' }}>
+                                                                                <span style={{ fontSize: '0.7em', color: 'var(--color-text-dim)', textTransform: 'uppercase' }}>
                                                                                     {song.genre}
                                                                                 </span>
                                                                             )}
@@ -254,7 +254,7 @@ export function CatalogFavoritesView({
                                                                             aria-disabled={statusInfo.isPaused ? 'true' : undefined}
                                                                             title={statusInfo.isPaused ? statusInfo.requestBlockedMessage : undefined}
                                                                             onClick={() => handleRequestClick(song)}
-                                                                            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-primary'}`}
+                                                                            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
                                                                             style={{
                                                                                 padding: '3px 10px',
                                                                                 fontSize: 'var(--text-xs)',
@@ -285,7 +285,7 @@ export function CatalogFavoritesView({
                         <div style={{
                             fontSize: 'var(--text-xs)',
                             fontWeight: 'bold',
-                            color: 'var(--color-chorus-light)',
+                            color: 'var(--color-favorite)',
                             textTransform: 'uppercase',
                             letterSpacing: '0.08em',
                             marginBottom: 'var(--space-2)',
@@ -318,7 +318,7 @@ export function CatalogFavoritesView({
                                         key={song.song_id || song.id || titleText}
                                         style={{
                                             background: 'var(--color-surface)',
-                                            border: 'var(--border-width) solid var(--color-chorus-border)',
+                                            border: 'var(--border-width) solid var(--color-favorite-border)',
                                             borderRadius: 'var(--radius-card)',
                                             display: 'flex',
                                             justifyContent: 'space-between',
@@ -337,7 +337,7 @@ export function CatalogFavoritesView({
                                                 style={{
                                                     background: 'none',
                                                     border: 'none',
-                                                    color: 'var(--color-chorus-light)',
+                                                    color: 'var(--color-favorite)',
                                                     fontSize: '1.25rem',
                                                     cursor: 'pointer',
                                                     padding: 0,
@@ -382,7 +382,7 @@ export function CatalogFavoritesView({
                                                     aria-disabled={statusInfo.isPaused ? 'true' : undefined}
                                                     title={statusInfo.isPaused ? statusInfo.requestBlockedMessage : undefined}
                                                     onClick={() => handleRequestClick(song)}
-                                                    class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-primary'}`}
+                                                    class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
                                                     style={{
                                                         padding: 'var(--space-1) var(--space-3)',
                                                         fontSize: 'var(--text-xs)',
@@ -441,7 +441,7 @@ export function CatalogFavoritesView({
                                             <button
                                                 type="button"
                                                 onClick={(e) => onToggleArtistFavorite?.(e, favArtist.display_name)}
-                                                style={{ background: 'none', border: 'none', color: 'var(--color-chorus-light)', fontSize: '1rem', cursor: 'pointer', padding: 0 }}
+                                                style={{ background: 'none', border: 'none', color: 'var(--color-favorite)', fontSize: '1rem', cursor: 'pointer', padding: 0 }}
                                                 title="Remove from favorites"
                                             >
                                                 ★

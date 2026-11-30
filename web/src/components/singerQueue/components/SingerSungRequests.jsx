@@ -56,7 +56,7 @@ export function SingerSungRequests({
                                         cursor: 'pointer',
                                         padding: 0,
                                         fontSize: '1.15rem',
-                                        color: isFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
+                                        color: isFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
                                         lineHeight: 1,
                                     }}
                                     title={isFav ? "Saved to Favorites" : "Save to Favorites"}

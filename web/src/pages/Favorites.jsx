@@ -236,7 +236,7 @@ export function Favorites() {
                             ref={addSongBtnRef}
                             id="btn-add-favorite-song"
                             type="button"
-                            class="btn btn-primary favorites-action-btn"
+                            class="btn btn-go favorites-action-btn"
                             aria-expanded={addMode === 'song'}
                             onClick={() => openAddMode('song')}
                         >

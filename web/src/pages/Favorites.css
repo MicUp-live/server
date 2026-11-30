@@ -38,7 +38,7 @@
 }
 
 .favorites-star-accent {
-    color: var(--color-chorus);
+    color: var(--color-favorite);
 }
 
 .favorites-subtitle {
@@ -71,7 +71,7 @@
 /* Add / Edit Panel */
 .favorites-form-card {
     background: var(--color-surface);
-    border: var(--border-width) solid var(--color-chorus-border);
+    border: var(--border-width) solid var(--color-favorite-border);
     border-radius: var(--radius-card);
     padding: var(--space-5);
     box-shadow: var(--shadow-sticker);
@@ -243,13 +243,13 @@
 }
 
 .favorites-tab[aria-pressed="true"] {
-    background: var(--color-chorus-tint);
-    border-color: var(--color-chorus);
+    background: var(--color-favorite-tint);
+    border-color: var(--color-favorite);
     color: var(--color-text-bright);
 }
 
 .favorites-tab:focus-visible {
-    outline: 2px solid var(--color-chorus);
+    outline: 2px solid var(--color-favorite);
     outline-offset: 2px;
 }
 
@@ -266,7 +266,7 @@
     font-weight: var(--font-bold);
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--color-chorus);
+    color: var(--color-favorite);
 }
 
 .favorites-list {
@@ -287,7 +287,7 @@
 }
 
 .favorites-card:hover {
-    border-color: var(--color-chorus-border);
+    border-color: var(--color-favorite-border);
 }
 
 .favorites-card-row {
@@ -306,7 +306,7 @@
 }
 
 .favorites-card-star {
-    color: var(--color-chorus);
+    color: var(--color-favorite);
     font-size: var(--text-lg);
     line-height: 1;
     flex-shrink: 0;
@@ -362,9 +362,9 @@
     font-weight: var(--font-semibold);
     padding: 1px 7px;
     border-radius: var(--radius-sm);
-    background: var(--color-chorus-tint);
-    color: var(--color-chorus);
-    border: 1px solid var(--color-chorus-border);
+    background: var(--color-favorite-tint);
+    color: var(--color-favorite);
+    border: 1px solid var(--color-favorite-border);
 }
 
 .favorites-card-actions {

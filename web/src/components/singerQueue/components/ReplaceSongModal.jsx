@@ -186,7 +186,7 @@ export function ReplaceSongModal({
                                         key={opt.value}
                                         type="button"
                                         onClick={() => setKeyChange(opt.value)}
-                                        class={keyChange === opt.value ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                                        class={keyChange === opt.value ? 'btn btn-go-outline btn-sm' : 'btn btn-secondary btn-sm'}
                                     >
                                         {opt.label}
                                     </button>
@@ -217,7 +217,7 @@ export function ReplaceSongModal({
                         <button type="button" class="btn btn-secondary btn-sm" onClick={onClose} disabled={saving}>
                             Cancel
                         </button>
-                        <button type="submit" class="btn btn-primary btn-sm" disabled={saving}>
+                        <button type="submit" class="btn btn-go btn-sm" disabled={saving}>
                             {saving ? 'Saving...' : 'Save Song Change'}
                         </button>
                     </div>

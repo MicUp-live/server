@@ -214,3 +214,113 @@ Maintained privately and not tracked in this repository (local `.private/PRO_ROA
 - **No OpenSearch:** Client-side Web Worker search (`search.json.gz` + MiniSearch) handles 50,000+ songs off the main thread at \$0 server cost.
 - **No serving full catalogs from Lambda:** Large catalogs remain immutable, versioned S3 assets delivered via CloudFront.
 - **No AWS WAF at current scale:** Rate limits and validation remain in application code for cost efficiency.
+
+## Vignette screen coverage
+
+Vignettes are walk-throughs of user stories; together they should cover every screen we maintain. Inventory: 21 routes (2 of them legacy aliases), 25 dialog/sheet/picker components, 64 screen states in the matrix below (55 shot, 2 walked, 5 partial, 1 manual, 1 alias). Deprecated screens: none (the only unused UI module is the decorative `EmotionSymbols.jsx`).
+
+### Screen inventory and vignette matrix
+
+Every screen, route and dialog the web app maintains, mapped to the vignette
+beats that walk through it. A beat is written `vignette#beat-slug` (the slug in
+`runner.snap`). Run `npm --prefix scripts/vignettes run coverage` (also part of
+its `npm test`) to check that every route in `web/src/app.jsx` and every
+`…Modal`/`…Splash`/`…Picker` component is listed here and that every cited beat
+exists. Add a row when you add a screen.
+
+Status: **Shot** = a beat screenshot shows this screen or state. **Walked** = a
+beat drives it and its screenshot shows the result. **Partial** = some states
+are shot, the rest are noted. **Manual** = needs a mailed token or other
+fixture the vignettes deliberately do not build. **Alias** = another URL for a
+screen covered elsewhere.
+
+<!-- screen-matrix:start -->
+| Screen / state | Route or component | Beats | Status |
+|---|---|---|---|
+| **Public and docs** | | | |
+| Landing: show-code entry (phone and desktop) | `/` `Home` | `first-visit-and-account#landing`, `doors-open#browse-by-artist` | Shot |
+| Why MicUp | `/why` `WhyMicUp` | `first-visit-and-account#why-and-docs` | Shot |
+| Docs: home (Quick Start) and a deep-linked section | `/docs` `/docs/:section` `Docs` | `first-visit-and-account#why-and-docs`, `first-visit-and-account#docs-home-and-not-found` | Shot |
+| Page not found | `NotFound` (default route) | `first-visit-and-account#docs-home-and-not-found` | Shot |
+| **Sign-in and account recovery** | | | |
+| Sign in (with return path) | `/login` `Login` | `first-visit-and-account#signed-out-host-redirect` | Shot |
+| Create account | `/login` (register mode) | `first-visit-and-account#register-form` | Shot |
+| Forgot password: link sent | `/login` (forgot mode) | `first-visit-and-account#forgot-password-sent` | Shot |
+| Reset password: bad or expired token | `/reset-password` `ResetPassword` | `first-visit-and-account#reset-password-bad-link` | Partial: success needs a mailed token (manual) |
+| Verify email: prompt and bad link | `/verify-email` `VerifyEmail` | `first-visit-and-account#verify-email-prompt`, `first-visit-and-account#verify-email-bad-link` | Partial: success needs a mailed token (manual) |
+| Host gate: signed out, host mode off | `KjAuthGate` | `first-visit-and-account#signed-out-host-redirect`, `first-visit-and-account#host-mode-gate` | Shot |
+| Songbook invitation: dead link | `/invitations/accept` `AcceptInvitation` | `songbook-catalog-management#dead-invitation-link` | Partial: valid preview and acceptance need a mailed token ([manual](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration)) |
+| **Account** | | | |
+| Account menu | `HeaderMenu` | `first-visit-and-account#profile-menu` | Shot |
+| Edit profile and data export | `EditProfileModal` | `first-visit-and-account#edit-profile`, `account-privacy#account-data-exported` | Shot |
+| Delete account | `DeleteAccountModal` | `account-privacy#account-deletion-confirmation`, `account-privacy#account-deleted` | Shot |
+| Passkeys | `PasskeyModal` | `first-visit-and-account#passkeys` | Partial: registering a passkey needs a WebAuthn authenticator (manual) |
+| Developer API keys | `DeveloperKeysModal` | `first-visit-and-account#developer-keys` | Shot |
+| **Singer** | | | |
+| Show songbook by join code | `/e/:code` | `queue-lifecycle#singers-joined`, `doors-open#browse-by-artist` | Shot |
+| Show songbook by event id | `/event/:eventId` | `show-policies#pre-call-song-swap`, `fair-priority-rotation#newcomer-placement` | Shot |
+| Public songbook, no live show | `/book/:id` `PublicBook` | `songbook-catalog-management#public-book-browsed`, `doors-open#join-from-songbook` | Shot |
+| Join tonight's show from a book | `JoinShowModal` | `doors-open#join-from-songbook` | Shot |
+| Songs tab and search | `CatalogSongsView` | `queue-lifecycle#singers-joined`, `songbook-catalog-management#public-book-browsed` | Shot |
+| By Artist tab | `CatalogArtistsView` | `doors-open#browse-by-artist` | Shot |
+| Favorites tab inside a show | `CatalogFavoritesView` | `favorites-and-edge-cases#singer-device-a-favorites`, `favorites-and-edge-cases#device-b-cross-device-sync` | Shot |
+| Request sheet (name, key, notes) | `SongRequestModal` | `favorites-and-edge-cases#request-sheet-open` | Shot |
+| Pick a song version | `SongVersionPicker` | `doors-open#pick-a-version` | Shot |
+| Write-in request | `WriteInSongFields` | `favorites-and-edge-cases#custom-write-in-submitted` | Shot |
+| Queue drawer: pending, declined, on deck, on stage | `SingerQueueModal` | `queue-lifecycle#requests-in-staging`, `queue-lifecycle#after-triage`, `queue-lifecycle#called-to-stage`, `favorites-and-edge-cases#singer-self-cancellation` | Shot |
+| Swap my song before I'm called | `ReplaceSongModal` | `show-policies#swap-song-sheet`, `show-policies#pre-call-song-swap`, `show-policies#called-to-stage-locks-swap` | Shot |
+| Change screen name | `EditScreenNameModal` | `doors-open#change-screen-name` | Shot |
+| Announcement banner | `ShowStatusBanner` | `queue-lifecycle#announcement-live` | Shot |
+| Show paused and ended (singer) | `ShowStatusBanner` | `queue-lifecycle#show-paused`, `queue-lifecycle#show-ended`, `host-reorder-and-reconnection#show-ended-for-singer` | Shot |
+| Request rejected: active limit, cooldown | `SongRequestModal` | `round-robin-and-admission#active-request-limit`, `round-robin-and-admission#submission-cooldown` | Walked |
+| Favorites page: empty and saved songs | `/favorites` `Favorites` | `first-visit-and-account#favorites-empty`, `favorites-and-edge-cases#favorites-page` | Shot |
+| **Host: songbooks** | | | |
+| Songbooks library: empty | `/kj/songbooks` `Songbooks` | `first-visit-and-account#songbooks-empty` | Shot |
+| Songbooks library: create, rename, slug, publish, make private | `SongbookCard` | `songbook-catalog-management#songbook-created`, `songbook-catalog-management#songbook-details-updated`, `songbook-catalog-management#songbook-privacy-managed`, `doors-open#book-published` | Shot |
+| Share link and printable QR | `SongbookQRModal` | `songbook-catalog-management#songbook-share-qr` | Shot |
+| Manage Songs: add, edit, delete, export | `SongManagerView` | `songbook-catalog-management#songbook-catalog-managed`, `doors-open#book-published` | Shot |
+| Edit a song | `EditSongModal` | `songbook-catalog-management#edit-song-dialog` | Shot |
+| Assistant import: source, audit, replace warning | `AssistantImport` `ImportSourcePicker` | `songbook-import-management#import-preview-reviewed`, `songbook-import-management#additive-import-selected`, `songbook-import-management#replacement-import-cancelled`, `songbook-import-management#replacement-import-completed` | Shot |
+| Collaborators and invitations | `ManageAccessModal` | `songbook-catalog-management#songbook-collaborator-invited` | Partial: accepting and changing permissions is [manual](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration) |
+| Delete a songbook | `SongbookCard` (browser confirm) | `songbook-catalog-management#songbook-deleted` | Walked |
+| Delete a songbook a collaborator hosted shows with | `DeleteSongbookModal` | | Manual: needs an accepted collaborator's show |
+| **Host: live show** | | | |
+| Start a show from a songbook (`?id=` handoff) | `/kj/queue` `LiveQueue` | `doors-open#show-setup`, `doors-open#room-ready` | Shot |
+| Live queue with no requests yet | `/kj/queue` | `doors-open#room-ready` | Shot |
+| New show setup and policies | `CreateShowModal` | `doors-open#show-setup`, `queue-lifecycle#show-created`, `favorites-and-edge-cases#show-created-with-write-ins` | Shot |
+| Staging inbox | `RequestList` | `queue-lifecycle#requests-in-staging`, `favorites-and-edge-cases#host-sees-write-in` | Shot |
+| Active queue: call, done, reorder, defer | `RequestCard` | `queue-lifecycle#called-to-stage`, `queue-lifecycle#rotation-advanced`, `host-reorder-and-reconnection#host-reorders-around-stage-lock`, `show-policies#absent-singer-deferred` | Shot |
+| Queue order by policy (fair priority, rounds) | `RequestList` | `fair-priority-rotation#least-recently-sung`, `fair-priority-rotation#newcomer-tie`, `round-robin-and-admission#round-two-reserve` | Shot |
+| History tab | `RequestList` | `queue-lifecycle#host-history`, `favorites-and-edge-cases#host-verified-cancellation` | Shot |
+| Decline with a reason | `DeclineRequestModal` | `queue-lifecycle#decline-reason`, `queue-lifecycle#after-triage` | Shot |
+| Edit a request | `EditRequestModal` | `doors-open#host-edits-request`, `doors-open#edited-request-everywhere` | Shot |
+| Shout-out announcement | `AnnouncementModal` | `queue-lifecycle#announcement-drafted`, `queue-lifecycle#announcement-live` | Shot |
+| Show settings: policies, pause, end | `ShowSettingsModal` `ShowPolicyToggles` | `show-policies#show-settings`, `show-policies#song-replacement-disabled`, `queue-lifecycle#show-paused`, `queue-lifecycle#show-ended` | Shot |
+| Restart an ended show | `RestartShowModal` | `host-reorder-and-reconnection#restart-show-dialog`, `host-reorder-and-reconnection#show-restarted-with-queue` | Shot |
+| Private singer weights | `SingerWeightsModal` | `fair-priority-rotation#weights-dialog`, `fair-priority-rotation#private-weight-placement` | Shot |
+| Legacy queue deep links | `/kj/queue/:id` `/kj/queue/event/:id` | | Alias: same `LiveQueue` handoff as `/kj/queue?id=`; nothing in the app links to them |
+| **Stage TV** | | | |
+| Stage by event id: empty, now singing, on deck | `/stage/:id` `Stage` | `doors-open#room-ready`, `doors-open#edited-request-everywhere` | Shot |
+| Stage by event route: queue, announcement, ended | `/stage/event/:id` | `queue-lifecycle#singers-joined`, `queue-lifecycle#called-to-stage`, `queue-lifecycle#announcement-live`, `queue-lifecycle#show-ended` | Shot |
+| Big join QR | `QRCodeDisplay` | `doors-open#stage-big-qr` | Shot |
+| **Venue kiosk** | | | |
+| Kiosk by join code: search | `/kiosk/:code` `Kiosk` | `kiosk-patron-session#kiosk-request-sheet`, `kiosk-patron-session#idle-session-reset` | Shot |
+| Kiosk by event id | `/kiosk/event/:id` | `doors-open#room-ready` | Shot |
+| Kiosk request | `KioskRequestModal` | `kiosk-patron-session#kiosk-request-sheet` | Shot |
+| Kiosk success | `KioskSuccessSplash` | `kiosk-patron-session#patron-request-success` | Shot |
+| Exit kiosk with the host PIN | `KioskExitModal` | `kiosk-patron-session#kiosk-exit-pin`, `kiosk-patron-session#pin-unlocked` | Shot |
+<!-- screen-matrix:end -->
+
+Deprecated screens skipped: none. The only unused UI module is
+`EmotionSymbols.jsx` (decorative icons, not a screen). The two legacy
+`/kj/queue/…` routes are live aliases, listed above.
+
+### Open screen gaps
+
+- [ ] **Verify email success** (`/verify-email?token=…`). Story: As a newcomer, I want my emailed link to confirm my address so that I can recover my account later. Needs a mailed token; manual by policy.
+- [ ] **Reset password success** (`/reset-password?token=…`). Story: As a singer who forgot my password, I want to set a new one from the emailed link so that I can sign back in. Needs a mailed token; manual by policy.
+- [ ] **Valid invitation preview and acceptance** (`/invitations/accept`, `ManageAccessModal` permission changes). Stories: As an invited co-host, I want to see who invited me and to which book so that I can accept with confidence. As an owner, I want to change or revoke a collaborator's permissions so that I control my catalog. See the manual collaboration vignette.
+- [ ] **Delete a songbook a collaborator hosted shows with** (`DeleteSongbookModal`). Story: As an owner, I want a warning that a collaborator's shows use this book so that I don't break their night by accident. Needs an accepted collaborator.
+- [ ] **Passkey registration** (`PasskeyModal`). Story: As a returning user, I want to add a passkey so that I can sign in without a password. Needs a virtual WebAuthn authenticator (Playwright CDP `WebAuthn.addVirtualAuthenticator` would make this automatable).
+- [ ] **Legacy `/kj/queue/:id` and `/kj/queue/event/:id`**: decide whether to keep them; nothing links to them.
+- [ ] **Catalog add race (C06).** a song added in Manage Songs can be missing from the list until the manager is reopened. Compiled catalogs re-key songs to content-hashed `trk_…` ids, and compaction publishes the new version before retiring the absorbed overrides, so the list's two reads (static version, then overrides) can miss the song or, read in the other order, show it twice. `doors-open` tolerates this and records an info finding `catalog.added_song_lagged`. A real fix needs a consistent snapshot (for example a watermark on the catalog version plus a re-check of the manifest).

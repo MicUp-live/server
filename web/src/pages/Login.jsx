@@ -3,6 +3,7 @@ import { isLoggedIn, passwordLogin, register, loginWithPasskey, registerPasskey 
 import { isPasskeySupported } from '../utils/webauthn'
 import { setScreenName } from '../utils/screenNameStore'
 import { route } from 'preact-router'
+import { api } from '../api/client'
 import { ErrorBanner } from '../components/Banner'
 
 const MODE_COPY = {
@@ -29,16 +30,13 @@ const MODE_COPY = {
     },
 }
 
+// Passkey is the one main action on the sign-in / register screen when the
+// browser supports it: solid mic yellow (.btn-main), no custom color.
 const PASSKEY_BUTTON_STYLE = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '10px',
-    background: 'var(--color-brand-discord)',
-    color: 'var(--color-on-accent)',
-    border: 'var(--border-width) solid var(--color-ink-dark)',
-    boxShadow: 'var(--shadow-sticker-sm)',
-    fontWeight: 700,
 }
 
 const LINK_BUTTON_STYLE = {
@@ -173,7 +171,7 @@ function PasskeySection({ supported, buttonId, marginBottom, onClick, disabled, 
                 id={buttonId}
                 onClick={onClick}
                 disabled={disabled}
-                class="btn btn-primary btn-lg btn-full"
+                class="btn btn-main btn-lg btn-full"
                 style={PASSKEY_BUTTON_STYLE}
             >
                 <span style={{ fontSize: '1.25rem' }}>🔑</span>
@@ -278,7 +276,7 @@ function SignInView({
 
                 <button
                     type="submit"
-                    class="btn btn-secondary btn-lg btn-full"
+                    class={`btn ${supported ? 'btn-secondary' : 'btn-main'} btn-lg btn-full`}
                     disabled={busy}
                 >
                     {submitting ? 'Signing in...' : 'Sign In with Password'}
@@ -391,7 +389,7 @@ function RegisterView({
 
             <button
                 type="submit"
-                class="btn btn-secondary btn-lg btn-full"
+                class={`btn ${supported ? 'btn-secondary' : 'btn-main'} btn-lg btn-full`}
                 disabled={busy}
             >
                 {submitting ? 'Creating account...' : 'Create Account with Password'}

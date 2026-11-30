@@ -1,103 +1,161 @@
 /* ====================================
-   MicUp.live Design Tokens
+   MicUp.live Design Tokens (Single Dark Theme)
    ==================================== */
 
 :root {
-  /* Colors — Stage Obsidian + Hot Mic & Golden Chorus */
-  --color-bg:          #0b0b10;
-  --color-surface:     #13131c;
-  --color-surface-alt: #1c1c28;
-  --color-border:      #28283c;
+  /* --- Core Dark Surfaces (Stage Obsidian) --- */
+  --color-bg:               #0b0b10;                  /* Main app & TV stage canvas (0dp) */
+  --color-surface:          #13131c;                  /* Primary card, modal, and sticky header surface (1dp) */
+  --color-surface-alt:      #1c1c28;                  /* Inputs, secondary rows, and recessed controls (2dp) */
+  --color-surface-elevated: #222233;                  /* Elevated popovers and nested panels (3dp) */
+  --color-surface-hover:    rgba(248, 250, 252, 0.06); /* Subtle interactive hover wash on dark surfaces */
+  --color-surface-subtle:   rgba(248, 250, 252, 0.03); /* Faint zebra row / quiet container tint */
+  --color-surface-frosted:  rgba(19, 19, 28, 0.92);   /* Sticky header backdrop behind blurred scroll content */
+  --color-overlay-backdrop: rgba(5, 5, 8, 0.85);      /* Modal and drawer backdrop scrim */
+  --color-scrim:            rgba(5, 5, 8, 0.72);      /* Mid-weight scrim for overlays and menus */
+  --color-handle-bar:       rgba(248, 250, 252, 0.24); /* Mobile bottom-sheet drag handle indicator */
 
-  --color-text:        #f8fafc;
-  --color-text-muted:  #a6b4c9;
-  --color-text-dim:    #7b8ba5;
+  /* --- Structural Borders --- */
+  --border-width:           2px;                      /* Standard sticker-style solid border width */
+  --color-border:           #28283c;                  /* Default card, button, and container border */
+  --color-border-strong:    #3b3b54;                  /* Emphasized border on hover or active controls */
+  --color-border-subtle:    rgba(248, 250, 252, 0.12); /* Hairline internal divider inside cards/headers */
 
-  /* Native Scrollbars (WCAG 1.4.11 >= 3:1 thumb contrast against track & canvas) */
-  --scrollbar-thumb:   #5c6a82;
-  --scrollbar-track:   var(--color-surface);
+  /* --- Typography Colors (WCAG AA >= 4.5:1 on surfaces) --- */
+  --color-text:             #f8fafc;                  /* Primary body text & headings (17.3:1 on surface) */
+  --color-text-muted:       #a6b4c9;                  /* Secondary labels & artist names (8.02:1 on surface-alt) */
+  --color-text-dim:         #8b9bb5;                  /* Small metadata, timestamps, disc codes (5.98:1 on surface-alt) */
+  --color-text-bright:      #ffffff;                  /* High-luminance white for display headlines on dark bg */
+  --color-text-main:        var(--color-text);        /* Legacy alias for primary text */
+  --color-ink-dark:         #14110f;                  /* Warm black ink for sticker outlines & dark-on-bright text */
+  --color-on-accent:        var(--color-ink-dark);    /* Accessible dark ink on coral/amber/status fills (5.15:1 on coral) */
 
-  /* The Hot Mic (Electric Coral) */
-  --color-accent:      #ff2a5f;
-  --color-accent-glow: rgba(255, 42, 95, 0.4);
-  --color-accent-dark: #dc1d4c;
+  /* --- Native Scrollbars (WCAG 1.4.11 >= 3:1 thumb contrast) --- */
+  --scrollbar-thumb:        #5c6a82;                  /* Scrollbar thumb against dark track */
+  --scrollbar-track:        var(--color-surface);     /* Scrollbar track matching primary surface */
 
-  /* The Chorus Spotlight (Warm Amber-Gold) */
-  --color-chorus:      #f59e0b;
-  --color-chorus-glow: rgba(245, 158, 11, 0.35);
+  /* --- Brand Primary: Electric Coral --- */
+  --color-accent:           #ff2a5f;                  /* Primary brand coral (buttons, active borders, stage highlight) */
+  --color-accent-hover:     #ff4775;                  /* Lighter coral hover fill (6.01:1 with --color-on-accent) */
+  --color-accent-dark:      #dc1d4c;                  /* Deep coral for decorative strokes/borders (not for dark text) */
+  --color-accent-tint:      rgba(255, 42, 95, 0.14);  /* Soft coral background tint for badges/banners */
+  --color-accent-tint-strong: rgba(255, 42, 95, 0.24); /* Stronger coral tint for called-to-stage rows */
+  --color-accent-border:    rgba(255, 42, 95, 0.48);  /* Coral tint border */
+  --color-accent-glow:      rgba(255, 42, 95, 0.35);  /* Crisp focus-ring accent tint */
+  --color-primary:          var(--color-accent);      /* Compatibility alias for primary accent */
 
-  --color-success:     #10b981;
-  --color-warning:     #f59e0b;
-  --color-danger:      #ef4444;
-  --color-info:        #06b6d4;
+  /* --- Brand Secondary: Warm Amber-Gold & Per-Genre Accent Slot --- */
+  --color-chorus:           #f59e0b;                  /* Warm amber spotlight for favorites, up-next, and pitch tags */
+  --color-chorus-light:     #fbbf24;                  /* High-contrast amber text/icon variant on dark surfaces */
+  --color-chorus-tint:      rgba(245, 158, 11, 0.15); /* Soft amber background tint */
+  --color-chorus-tint-strong: rgba(245, 158, 11, 0.25); /* Stronger amber background tint */
+  --color-chorus-border:    rgba(245, 158, 11, 0.45); /* Amber tint border */
+  --color-chorus-glow:      rgba(245, 158, 11, 0.3);  /* Legacy alias for spotlight emphasis */
 
-  /* Aliases & Contract Compatibility */
-  --color-text-main:   var(--color-text);
-  --color-text-bright: #ffffff;
-  --color-primary:     var(--color-accent);
-  --color-error:       var(--color-danger);
+  --genre-accent:           var(--color-chorus);      /* Per-genre override slot (tags, row stripes, TV; never buttons) */
+  --genre-accent-tint:      var(--color-chorus-tint); /* Genre-accented badge/row tint */
+  --genre-accent-border:    var(--color-chorus-border); /* Genre-accented border */
 
-  /* Typography */
-  --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  /* --- Functional Status Palette (Distinct from Brand Coral) --- */
+  --color-error:            #fda4af;                  /* Desaturated rose error color (8.91:1 on surface-alt, distinct from coral) */
+  --color-error-tint:       rgba(253, 164, 175, 0.14); /* Error banner/badge background tint */
+  --color-error-border:     rgba(253, 164, 175, 0.52); /* Error banner/badge border */
+  --color-danger:           var(--color-error);       /* Alias mapping danger tokens to accessible error rose */
+  --color-danger-tint:      var(--color-error-tint);  /* Alias for error background tint */
+  --color-danger-border:    var(--color-error-border); /* Alias for error border */
 
-  --text-xs:   0.75rem;
-  --text-sm:   0.875rem;
-  --text-base: 1rem;
-  --text-lg:   1.125rem;
-  --text-xl:   1.25rem;
-  --text-2xl:  1.5rem;
-  --text-3xl:  2rem;
+  --color-success:          #34d399;                  /* Accessible emerald green for live/ready/success states */
+  --color-success-tint:     rgba(52, 211, 153, 0.15); /* Success banner/badge background tint */
+  --color-success-border:   rgba(52, 211, 153, 0.45); /* Success banner/badge border */
 
-  --font-normal:    400;
-  --font-medium:    500;
-  --font-semibold:  600;
-  --font-bold:      700;
-  --font-extrabold: 800;
+  --color-warning:          #fbbf24;                  /* Accessible warm amber for warnings & paused states */
+  --color-warning-tint:     rgba(251, 191, 36, 0.15); /* Warning banner/badge background tint */
+  --color-warning-border:   rgba(251, 191, 36, 0.45); /* Warning banner/badge border */
 
-  /* Spacing */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
+  --color-info:             #38bdf8;                  /* Accessible sky cyan for sync & informational notices */
+  --color-info-tint:        rgba(56, 189, 248, 0.15); /* Info banner/badge background tint */
+  --color-info-border:      rgba(56, 189, 248, 0.45); /* Info banner/badge border */
 
-  /* Layout Dimensions */
-  --queue-bar-height: 60px;
+  --color-purple:           #c084fc;                  /* Soft violet for pending-review & collaborator roles */
+  --color-purple-tint:      rgba(192, 132, 252, 0.15); /* Purple badge background tint */
+  --color-purple-border:    rgba(192, 132, 252, 0.4); /* Purple badge border */
 
-  /* Radius */
-  --radius-sm:   6px;
-  --radius-md:   10px;
-  --radius-lg:   16px;
-  --radius-xl:   20px;
-  --radius-2xl:  28px;
-  --radius-full: 9999px;
+  --color-brand-discord:    #818cf8;                  /* External Discord support icon/text color */
+  --color-brand-discord-tint: rgba(88, 101, 242, 0.14); /* External Discord link tint */
+  --color-brand-discord-border: rgba(88, 101, 242, 0.4); /* External Discord link border */
 
-  /* Touch Ergonomics (Fitts's Law) */
-  --touch-target-min: 48px;
+  /* --- QR & Emotion Symbol Accents --- */
+  --color-qr-bg:            #ffffff;                  /* Required white quiet zone for QR code scanning */
+  --color-qr-fg:            #0b0b10;                  /* High-contrast QR module foreground */
+  --color-sparkle:          #5ce1ff;                  /* Cyan sparkle sticker accent */
+  --color-note:             #ff6b35;                  /* Warm orange music-note & excitement-line accent */
 
-  /* Surface Elevation (Material Dark Theme Progressive Luminosity) */
-  --elevation-0: var(--color-bg);          /* 0dp base canvas #0b0b10 */
-  --elevation-1: var(--color-surface);     /* 1dp cards #13131c */
-  --elevation-2: var(--color-surface-alt); /* 2dp inputs/floating search #1c1c28 */
-  --elevation-3: #222233;                  /* 3dp modals/popovers */
+  /* --- Typography Families & Scale --- */
+  --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif; /* Hero & TV display headings */
+  --font-sans:    'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; /* Body & UI controls */
+  --font-mono:    'JetBrains Mono', 'Fira Code', monospace; /* Codes, counts, timers, pitch shifts */
 
-  /* Shadows */
-  --shadow-sm:  0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-md:  0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg:  0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-xl:  0 20px 40px rgba(0, 0, 0, 0.7);
-  --shadow-glow: 0 0 20px var(--color-accent-glow);
-  --shadow-chorus: 0 0 16px var(--color-chorus-glow);
+  --text-xs:   0.75rem;   /* 12px micro labels & chips */
+  --text-sm:   0.875rem;  /* 14px secondary copy & inputs */
+  --text-base: 1rem;      /* 16px body copy & standard buttons */
+  --text-lg:   1.125rem;  /* 18px large lead copy */
+  --text-xl:   1.25rem;   /* 20px section headings */
+  --text-2xl:  1.5rem;    /* 24px card titles */
+  --text-3xl:  2rem;      /* 32px page titles */
 
-  /* Transitions */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-bounce: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --font-normal:    400;  /* Regular body copy */
+  --font-medium:    500;  /* Subtle UI emphasis */
+  --font-semibold:  600;  /* Labels & secondary controls */
+  --font-bold:      700;  /* Buttons & headings */
+  --font-extrabold: 800;  /* Display headlines & TV stage callouts */
+
+  /* --- Spacing Scale --- */
+  --space-1:  0.25rem;    /* 4px */
+  --space-2:  0.5rem;     /* 8px */
+  --space-3:  0.75rem;    /* 12px */
+  --space-4:  1rem;       /* 16px */
+  --space-5:  1.25rem;    /* 20px */
+  --space-6:  1.5rem;     /* 24px */
+  --space-8:  2rem;       /* 32px */
+  --space-10: 2.5rem;     /* 40px */
+  --space-12: 3rem;       /* 48px */
+
+  /* --- Layout Dimensions & Touch Targets --- */
+  --queue-bar-height: 60px; /* Pinned mobile queue status bar height */
+  --touch-target-min: 48px; /* Minimum WCAG / Fitts's Law touch target */
+
+  /* --- Sticker Radius System (6px cards & buttons; full pill for chips/tags only) --- */
+  --radius-card: 6px;     /* Canonical card & panel corner radius */
+  --radius-btn:  6px;     /* Canonical button & input corner radius */
+  --radius-sm:   6px;     /* Small controls */
+  --radius-md:   6px;     /* Default controls */
+  --radius-lg:   6px;     /* Cards & panels */
+  --radius-xl:   6px;     /* Modals & stage cards */
+  --radius-2xl:  12px;    /* Mobile bottom-sheet top corners */
+  --radius-full: 9999px;  /* Chips, tags, status dots, and scrollbars only */
+
+  /* --- Surface Elevation Aliases --- */
+  --elevation-0: var(--color-bg);               /* 0dp base canvas */
+  --elevation-1: var(--color-surface);          /* 1dp cards */
+  --elevation-2: var(--color-surface-alt);      /* 2dp inputs & rows */
+  --elevation-3: var(--color-surface-elevated); /* 3dp modals & popovers */
+
+  /* --- Flat Offset Sticker Shadows (No Blurred Colored Glows) --- */
+  --shadow-sticker-sm:     2px 2px 0 0 #050508;             /* Crisp small button/chip offset */
+  --shadow-sticker:        4px 4px 0 0 #050508;             /* Standard card/modal offset */
+  --shadow-sticker-accent: 4px 4px 0 0 var(--color-accent); /* Coral-backed sticker highlight */
+  --shadow-sticker-genre:  4px 4px 0 0 var(--genre-accent); /* Genre-accented sticker highlight */
+
+  --shadow-sm:     var(--shadow-sticker-sm);     /* Flat small shadow */
+  --shadow-md:     var(--shadow-sticker);        /* Flat medium shadow */
+  --shadow-lg:     var(--shadow-sticker);        /* Flat large shadow */
+  --shadow-xl:     6px 6px 0 0 #050508;          /* Flat modal sheet offset */
+  --shadow-glow:   var(--shadow-sticker-accent); /* Flat replacement for legacy glow */
+  --shadow-chorus: var(--shadow-sticker-genre);  /* Flat replacement for legacy chorus glow */
+
+  /* --- Transitions --- */
+  --transition-fast:   150ms cubic-bezier(0.4, 0, 0.2, 1); /* Micro interactions */
+  --transition-base:   250ms cubic-bezier(0.4, 0, 0.2, 1); /* Standard state changes */
+  --transition-slow:   400ms cubic-bezier(0.4, 0, 0.2, 1); /* Entrance animations */
+  --transition-bounce: 500ms cubic-bezier(0.34, 1.56, 0.64, 1); /* Playful sticker pop */
 }

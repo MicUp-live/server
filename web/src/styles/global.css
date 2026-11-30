@@ -83,18 +83,18 @@ textarea {
     font-size: inherit;
     color: inherit;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-btn);
     padding: var(--space-3) var(--space-4);
     outline: none;
-    transition: border-color var(--transition-fast);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 input:focus,
 select:focus,
 textarea:focus {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-glow);
+    box-shadow: var(--shadow-sticker-accent);
 }
 
 input::placeholder {
@@ -136,52 +136,65 @@ input::placeholder {
     justify-content: center;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-6);
-    border-radius: var(--radius-md);
-    font-weight: var(--font-semibold);
+    border-radius: var(--radius-btn);
+    border: var(--border-width) solid transparent;
+    font-weight: var(--font-bold);
     font-size: var(--text-base);
-    transition: all var(--transition-fast);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
     white-space: nowrap;
+    box-shadow: var(--shadow-sticker-sm);
 }
 
 .btn-primary {
-    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark));
-    color: white;
-    box-shadow: var(--shadow-sm);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-color: var(--color-ink-dark);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
-.btn-primary:hover {
-    box-shadow: var(--shadow-glow);
-    transform: translateY(-1px);
+.btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+    box-shadow: var(--shadow-sticker);
+    transform: translate(-1px, -1px);
+    opacity: 1;
 }
 
-.btn-primary:active {
-    transform: translateY(0);
+.btn-primary:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: none;
 }
 
 .btn-secondary {
     background: var(--color-surface-alt);
-    border: 1px solid var(--color-border);
+    border: var(--border-width) solid var(--color-border);
+    color: var(--color-text);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
     border-color: var(--color-accent);
     background: var(--color-surface);
+    box-shadow: var(--shadow-sticker);
+    transform: translate(-1px, -1px);
+    opacity: 1;
 }
 
 .btn-success {
     background: var(--color-success);
-    color: white;
+    color: var(--color-on-accent);
+    border-color: var(--color-ink-dark);
 }
 
 .btn-danger {
-    background: var(--color-danger);
-    color: white;
+    background: var(--color-error);
+    color: var(--color-on-accent);
+    border-color: var(--color-ink-dark);
 }
 
 .btn-lg {
     padding: var(--space-4) var(--space-8);
     font-size: var(--text-lg);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-btn);
 }
 
 .btn-full {
@@ -192,6 +205,14 @@ input::placeholder {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none !important;
+    box-shadow: none;
+}
+
+@media (forced-colors: active) {
+    .btn,
+    .card {
+        border: 2px solid ButtonText;
+    }
 }
 
 /* ====================================
@@ -200,14 +221,15 @@ input::placeholder {
 
 .card {
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
     padding: var(--space-6);
+    box-shadow: var(--shadow-sticker);
     transition: border-color var(--transition-base), box-shadow var(--transition-base);
 }
 
 .card-glow {
-    box-shadow: var(--shadow-glow);
+    box-shadow: var(--shadow-sticker-accent);
     border-color: var(--color-accent);
 }
 
@@ -221,22 +243,22 @@ input::placeholder {
 
 .elevation-1 {
     background: var(--elevation-1);
-    border: 1px solid var(--color-border);
+    border: var(--border-width) solid var(--color-border);
 }
 
 .elevation-2 {
     background: var(--elevation-2);
-    border: 1px solid var(--color-border);
+    border: var(--border-width) solid var(--color-border);
 }
 
 .elevation-3 {
     background: var(--elevation-3);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-xl);
+    border: var(--border-width) solid var(--color-border);
+    box-shadow: var(--shadow-sticker);
 }
 
 .frosted-glass {
-    background: rgba(19, 19, 28, 0.85);
+    background: var(--color-surface-frosted);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
 }
@@ -263,34 +285,32 @@ input::placeholder {
 }
 
 .badge-live {
-    background: var(--color-danger);
-    color: white;
-    box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+    background: var(--color-error);
+    color: var(--color-on-accent);
+    border: 1px solid var(--color-ink-dark);
     animation: pulse-live 2s infinite;
 }
 
 .badge-chorus {
-    background: rgba(245, 158, 11, 0.15);
-    color: var(--color-chorus);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-    box-shadow: 0 0 10px var(--color-chorus-glow);
+    background: var(--genre-accent-tint);
+    color: var(--genre-accent);
+    border: 1px solid var(--genre-accent-border);
 }
 
 .badge-hot {
-    background: rgba(255, 42, 95, 0.15);
+    background: var(--color-accent-tint);
     color: var(--color-accent);
-    border: 1px solid rgba(255, 42, 95, 0.3);
-    box-shadow: 0 0 10px var(--color-accent-glow);
+    border: 1px solid var(--color-accent-border);
 }
 
 .badge-success {
     background: var(--color-success);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .badge-info {
     background: var(--color-info);
-    color: white;
+    color: var(--color-on-accent);
 }
 
 .badge-muted {
@@ -341,15 +361,15 @@ input::placeholder {
 .card:nth-child(5)  { animation-delay: 200ms; }
 
 .btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translate(1px, 1px);
+    box-shadow: none;
 }
 
-.btn-success:hover:not(:disabled) {
-    box-shadow: 0 0 12px rgba(34, 197, 94, 0.3);
-}
-
+.btn-success:hover:not(:disabled),
 .btn-danger:hover:not(:disabled) {
-    box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
+    box-shadow: var(--shadow-sticker);
+    transform: translate(-1px, -1px);
+    opacity: 1;
 }
 
 /* Reduced motion — respect user preference */
@@ -452,7 +472,7 @@ input::placeholder {
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background-color: rgba(5, 5, 8, 0.85);
+    background-color: var(--color-overlay-backdrop);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     display: flex;
@@ -465,14 +485,14 @@ input::placeholder {
 
 .modal-sheet {
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
     width: 100%;
     max-width: 480px;
     max-height: min(90vh, 720px);
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-xl), 0 0 30px var(--color-accent-glow);
+    box-shadow: var(--shadow-sticker-accent);
     overflow: hidden;
     position: relative;
     animation: modal-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -518,7 +538,7 @@ input::placeholder {
         width: 40px;
         height: 5px;
         border-radius: var(--radius-full);
-        background: rgba(255, 255, 255, 0.2);
+        background: var(--color-handle-bar);
         margin: var(--space-2) auto var(--space-1);
     }
 

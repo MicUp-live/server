@@ -59,7 +59,7 @@ export function KioskRequestModal({
                 <ShowStatusBanner status={event?.status} compact />
 
                 <div style={{ background: 'var(--color-surface-alt)', padding: 'var(--space-3) var(--space-4)', borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-4)' }}>
-                    <div style={{ fontWeight: 'var(--font-bold)', fontSize: 'var(--text-lg)', color: 'var(--color-accent)' }}>
+                    <div style={{ fontWeight: 'var(--font-bold)', fontSize: 'var(--text-lg)', color: 'var(--color-text-bright)' }}>
                         {song.title || song.label}
                     </div>
                     <div style={{ color: 'var(--color-text-muted)' }}>
@@ -103,7 +103,7 @@ export function KioskRequestModal({
                                     <button
                                         type="button"
                                         key={k}
-                                        class={`btn btn-sm ${keyChange === k ? 'btn-primary' : 'btn-secondary'}`}
+                                        class={`btn btn-sm ${keyChange === k ? 'btn-go-outline' : 'btn-secondary'}`}
                                         style={{ flex: 1 }}
                                         onClick={() => onKeyChange(k)}
                                     >
@@ -140,7 +140,7 @@ export function KioskRequestModal({
                         <button type="button" class="btn btn-secondary" onClick={onClose}>
                             Cancel
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled={submitting || !singerName.trim() || statusInfo.isPaused || statusInfo.isEnded}>
+                        <button type="submit" class="btn btn-go" disabled={submitting || !singerName.trim() || statusInfo.isPaused || statusInfo.isEnded}>
                             {submitting ? 'Submitting...' : (statusInfo.isPaused || statusInfo.isEnded) ? statusInfo.submitButtonLabel : 'Send Request 🎤'}
                         </button>
                     </div>

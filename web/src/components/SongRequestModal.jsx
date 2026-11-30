@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'preact/hooks'
 import { api } from '../api/client'
-import { showToast } from './Toast'
+import { showToast, dismissToast, TOAST_KEYS } from './Toast'
 import { user } from '../auth/store'
 import { getScreenName } from '../utils/screenNameStore'
 import { 
@@ -148,6 +148,8 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
 
         setSubmitting(true)
         setError('')
+        // Clear any earlier "Request sent" so it never sits next to a refusal.
+        dismissToast(TOAST_KEYS.requestSubmit)
         try {
             const payload = buildRequestPayload({
                 isWriteIn,
@@ -174,7 +176,8 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                 eventDelay,
                 stageAlerts,
             })
-            showToast(`Request sent to host: "${titleText}"!`)
+            // Only after the server confirmed the request.
+            showToast(`Request sent to host: "${titleText}"`, 'success', { key: TOAST_KEYS.requestSubmit })
             onRequestSubmitted?.(created)
             onClose()
         } catch (err) {
@@ -256,8 +259,8 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                     {/* Event Required: If singer is requesting from a browse-only catalog, require show code */}
                     {!eventId && (
                         <div style={{
-                            background: 'var(--color-accent-tint)',
-                            border: 'var(--border-width) solid var(--color-accent)',
+                            background: 'var(--color-info-tint)',
+                            border: 'var(--border-width) solid var(--color-info-border)',
                             borderRadius: 'var(--radius-card)',
                             padding: 'var(--space-4)',
                             marginBottom: 'var(--space-5)',
@@ -265,7 +268,7 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                             <div style={{
                                 fontSize: 'var(--text-xs)',
                                 fontWeight: 'var(--font-bold)',
-                                color: 'var(--color-accent)',
+                                color: 'var(--color-info)',
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.08em',
                                 marginBottom: '4px',
@@ -447,7 +450,7 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                         </button>
                         <button
                             type="submit"
-                            class="btn btn-primary"
+                            class={`btn btn-go${statusInfo.isPaused || statusInfo.isEnded ? ' is-unavailable' : ''}`}
                             disabled={submitting || resolvingCode || cooldownRemaining > 0 || statusInfo.isPaused || statusInfo.isEnded}
                             style={{ minWidth: '150px' }}
                         >

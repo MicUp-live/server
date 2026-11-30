@@ -14,7 +14,7 @@ function HighlightedText({ segments }) {
             <mark
                 key={key}
                 style={{
-                    backgroundColor: 'var(--color-accent-glow)',
+                    backgroundColor: 'var(--color-go-tint-strong)',
                     color: 'var(--color-text)',
                     borderRadius: '2px',
                     padding: '0 2px',
@@ -41,7 +41,7 @@ function FavoriteButton({ isFav, titleText, onClick }) {
                 fontSize: '1.25rem',
                 cursor: 'pointer',
                 padding: '0 2px 0 0',
-                color: isFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
+                color: isFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
                 lineHeight: 1,
                 flexShrink: 0,
             }}
@@ -92,9 +92,9 @@ function SongMetaBadges({ song, prefKey, allowKeyChange }) {
             {showGenre && (
                 <span
                     style={{
-                        background: 'var(--genre-accent-tint)',
-                        color: 'var(--genre-accent)',
-                        border: '1px solid var(--genre-accent-border)',
+                        background: 'transparent',
+                        color: 'var(--color-text-muted)',
+                        border: '1px solid var(--color-border)',
                         padding: '0 var(--space-2)',
                         borderRadius: 'var(--radius-sm)',
                         fontSize: '0.75em',
@@ -146,7 +146,7 @@ function RequestSongButton({ event, statusInfo, song, onSelectSong }) {
             aria-disabled={isPaused ? 'true' : undefined}
             title={isPaused ? requestBlockedMessage : undefined}
             onClick={handleClick}
-            class={`btn btn-sm ${isPaused ? 'btn-secondary' : 'btn-primary'}`}
+            class={`btn btn-sm ${isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
             style={{
                 padding: 'var(--space-1) var(--space-3)',
                 fontSize: 'var(--text-xs)',
@@ -205,7 +205,7 @@ function CatalogSongRow({
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: `var(--border-width) solid ${isFav ? 'var(--color-chorus-border)' : 'var(--color-border)'}`,
+                    border: `var(--border-width) solid ${isFav ? 'var(--color-favorite-border)' : 'var(--color-border)'}`,
                     borderRadius: 'var(--radius-card)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -286,8 +286,8 @@ export function CatalogSongsView({
 
     if (displaySongs.length === 0) {
         return (
-            <div style={{ textAlign: 'center', color: 'var(--color-text-dim)', padding: 'var(--space-8)' }}>
-                <p style={{ margin: '0 0 var(--space-4)' }}>
+            <div class="catalog-empty">
+                <p class="catalog-empty__text">
                     {isSearching ? `No results for "${query}"` : 'No songs in this songbook yet'}
                 </p>
                 {isSearching && event?.allow_write_ins && !statusInfo.isEnded && onRequestWriteIn && (
@@ -295,8 +295,8 @@ export function CatalogSongsView({
                         type="button"
                         aria-disabled={statusInfo.isPaused ? 'true' : undefined}
                         title={statusInfo.isPaused ? statusInfo.requestBlockedMessage : undefined}
-                        class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-primary'}`}
-                        style={statusInfo.isPaused ? { opacity: 0.75 } : undefined}
+                        class={`ui-btn ui-btn--md ui-btn--wrap ui-btn--block ${statusInfo.isPaused ? 'ui-btn--secondary' : 'ui-btn--go-outline'}`}
+                        data-testid="singer-write-in-cta"
                         onClick={() => {
                             if (statusInfo.isPaused) {
                                 showToast(statusInfo.requestBlockedMessage, 'info')
@@ -305,7 +305,7 @@ export function CatalogSongsView({
                             onRequestWriteIn(query.trim())
                         }}
                     >
-                        {statusInfo.isPaused ? statusInfo.submitButtonLabel : `✍️ Request "${query.trim()}" as a Write-In`}
+                        {statusInfo.isPaused ? statusInfo.submitButtonLabel : `Request "${query.trim()}" as a Write-In`}
                     </button>
                 )}
             </div>

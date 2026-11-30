@@ -47,7 +47,7 @@ export function CatalogArtistsView({
                         style={{
                             marginBottom: 'var(--space-2)',
                             background: 'var(--color-surface)',
-                            border: `var(--border-width) solid ${isArtistFav ? 'var(--color-chorus-border)' : 'var(--color-border)'}`,
+                            border: `var(--border-width) solid ${isArtistFav ? 'var(--color-favorite-border)' : 'var(--color-border)'}`,
                             borderRadius: 'var(--radius-card)',
                             overflow: 'hidden',
                             transition: 'border-color 0.2s ease',
@@ -62,7 +62,7 @@ export function CatalogArtistsView({
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 cursor: 'pointer',
-                                background: isArtistFav ? 'var(--color-chorus-tint)' : 'transparent',
+                                background: isArtistFav ? 'var(--color-favorite-tint)' : 'transparent',
                                 userSelect: 'none',
                             }}
                         >
@@ -78,7 +78,7 @@ export function CatalogArtistsView({
                                         fontSize: '1.25rem',
                                         cursor: 'pointer',
                                         padding: 0,
-                                        color: isArtistFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
+                                        color: isArtistFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
                                         lineHeight: 1,
                                     }}
                                 >
@@ -92,8 +92,8 @@ export function CatalogArtistsView({
                                         fontSize: '0.65rem',
                                         fontWeight: 'bold',
                                         textTransform: 'uppercase',
-                                        background: 'var(--color-chorus-tint-strong)',
-                                        color: 'var(--color-chorus-light)',
+                                        background: 'var(--color-favorite-tint-strong)',
+                                        color: 'var(--color-favorite)',
                                         padding: '1px 6px',
                                         borderRadius: 'var(--radius-sm)',
                                         letterSpacing: '0.05em',
@@ -170,7 +170,7 @@ export function CatalogArtistsView({
                                                             cursor: 'pointer',
                                                             fontSize: '1.15rem',
                                                             padding: 0,
-                                                            color: isSongFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
+                                                            color: isSongFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
                                                             lineHeight: 1,
                                                         }}
                                                         title={isSongFav ? "Favorited" : "Add to favorites"}
@@ -188,7 +188,7 @@ export function CatalogArtistsView({
                                                                 </span>
                                                             )}
                                                             {song.genre && (
-                                                                <span style={{ fontSize: '0.7em', color: 'var(--genre-accent)', textTransform: 'uppercase' }}>
+                                                                <span style={{ fontSize: '0.7em', color: 'var(--color-text-dim)', textTransform: 'uppercase' }}>
                                                                     {song.genre}
                                                                 </span>
                                                             )}
@@ -221,7 +221,7 @@ export function CatalogArtistsView({
                                                                 }
                                                                 onSelectSong(song)
                                                             }}
-                                                            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-primary'}`}
+                                                            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
                                                             style={{
                                                                 padding: '3px 10px',
                                                                 fontSize: 'var(--text-xs)',

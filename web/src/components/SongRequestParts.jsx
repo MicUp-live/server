@@ -16,7 +16,7 @@ export function renderSubmitButtonContent({ resolvingCode, submitting, statusInf
     if (submitting) return <Spinner size="sm" label="Sending..." inline />
     if (statusInfo.isPaused || statusInfo.isEnded) return statusInfo.submitButtonLabel
     if (cooldownRemaining > 0) return <span>⏱️ Wait {cooldownRemaining}s</span>
-    return '🎤 Send Request'
+    return 'Send Request'
 }
 
 export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, keyChange, onToggleFavorite, onClose }) {
@@ -24,7 +24,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
         <div style={{
             padding: 'var(--space-4) var(--space-6)',
             background: 'var(--color-surface-alt)',
-            borderBottom: 'var(--border-width) solid var(--color-accent)',
+            borderBottom: 'var(--border-width) solid var(--color-go)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-start',
@@ -34,7 +34,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
                 <div style={{
                     fontSize: 'var(--text-xs)',
                     fontWeight: 'var(--font-bold)',
-                    color: 'var(--color-accent)',
+                    color: 'var(--color-go)',
                     textTransform: 'uppercase',
                     letterSpacing: '0.08em',
                     marginBottom: 'var(--space-1)',
@@ -64,9 +64,9 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
                             type="button"
                             onClick={onToggleFavorite}
                             style={{
-                                background: isFav ? 'var(--color-chorus-tint)' : 'var(--color-surface-subtle)',
-                                border: `1px solid ${isFav ? 'var(--color-chorus)' : 'var(--color-border)'}`,
-                                color: isFav ? 'var(--color-chorus)' : 'var(--color-text-muted)',
+                                background: isFav ? 'var(--color-favorite-tint)' : 'var(--color-surface-subtle)',
+                                border: `1px solid ${isFav ? 'var(--color-favorite)' : 'var(--color-border)'}`,
+                                color: isFav ? 'var(--color-favorite)' : 'var(--color-text-muted)',
                                 borderRadius: 'var(--radius-btn)',
                                 padding: '4px 12px',
                                 minHeight: '36px',

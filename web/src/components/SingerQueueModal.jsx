@@ -10,6 +10,7 @@ import { SingerPublicRotation } from './singerQueue/components/SingerPublicRotat
 import { EditScreenNameModal } from './EditScreenNameModal.jsx'
 import { ShowStatusBanner } from './ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../utils/showStatus.js'
+import './singerQueue/singerQueue.css'
 
 export function SingerQueueModal({
     songbookId,
@@ -40,7 +41,6 @@ export function SingerQueueModal({
         setShowScreenNameModal,
         queue,
         loading,
-        currentRound,
         eventStatus: liveEventStatus,
         allowSongReplacement: liveAllowSongReplacement,
         noEvent,
@@ -54,7 +54,6 @@ export function SingerQueueModal({
         activeRequests,
         completedRequests,
         declinedRequests,
-        myUpNext,
         dismissDeclinedRequest,
         cancelMyRequest,
         replaceMyRequestSong,
@@ -93,11 +92,9 @@ export function SingerQueueModal({
                     alertsEnabled={alertsEnabled}
                     onToggleAlerts={toggleAlerts}
                     onClose={onClose}
-                    myUpNext={myUpNext}
                 />
 
-                {/* Body */}
-                <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--space-4)' }}>
+                <div class="singer-drawer__body">
                     <ShowStatusBanner status={effectiveStatus} compact />
 
                     <SingerScreenNameBanner
@@ -113,7 +110,6 @@ export function SingerQueueModal({
                     <SingerActiveRequests
                         activeRequests={activeRequests}
                         queue={queue}
-                        currentRound={currentRound}
                         eventStatus={effectiveStatus}
                         allowSongReplacement={liveAllowSongReplacement}
                         onReplaceSong={(req) => setReplaceTarget(req)}
@@ -131,7 +127,6 @@ export function SingerQueueModal({
                         loading={loading}
                         noEvent={noEvent}
                         queue={queue}
-                        currentRound={currentRound}
                         eventStatus={effectiveStatus}
                         joinCodeInput={joinCodeInput}
                         onJoinCodeInput={setJoinCodeInput}
@@ -140,24 +135,12 @@ export function SingerQueueModal({
                     />
                 </div>
 
-                {/* Footer */}
-                <div style={{
-                    padding: 'var(--space-3) var(--space-5)',
-                    borderTop: '1px solid var(--color-border)',
-                    background: 'var(--color-surface-alt)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)' }}>
-                            {statusInfo.queueFooterMessage}
-                        </span>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" onClick={onClose}>
+                <footer class="singer-drawer__footer">
+                    <span>{statusInfo.queueFooterMessage}</span>
+                    <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" onClick={onClose}>
                         Close
                     </button>
-                </div>
+                </footer>
             </div>
 
             <EditScreenNameModal

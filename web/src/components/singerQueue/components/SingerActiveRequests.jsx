@@ -1,14 +1,11 @@
 import { formatWaitEstimate } from '../../../utils/waitTime.js'
-
-function getRotationLabel(isNext, queueIndex) {
-    if (isNext) return '🎤 CALLED TO STAGE'
-    if (queueIndex === 0) return '#1 in line • Up next'
-    if (queueIndex > 0) return `#${queueIndex + 1} in line • ${formatWaitEstimate(queueIndex)} wait`
-    return '🎤 In Rotation'
-}
+import { STATUS, statusFor } from '../../ui/status.js'
+import { StatusBadge } from '../../ui/Badge.jsx'
+import { Icon } from '../../ui/Icon.jsx'
+import { sortTicketsByPosition } from '../ticketOrder.js'
 
 function formatKeyChange(keyChange) {
-    if (keyChange === 0) return null
+    if (!keyChange) return null
     return keyChange > 0 ? `+${keyChange}♯` : `${keyChange}♭`
 }
 
@@ -17,139 +14,83 @@ function canReplaceRequest(req, isEnded, allowSongReplacement, onReplaceSong) {
     return req.status === 'pending' || req.status === 'accepted'
 }
 
-const BADGE_BASE_STYLE = {
-    fontSize: 'var(--text-xs)',
-    fontWeight: 'var(--font-bold)',
-    padding: '2px 8px',
-    borderRadius: 'var(--radius-sm)',
+/**
+ * Ticket state for one of the singer's requests.
+ * queueIndex = position in the public queue (on-stage singers included),
+ * lineIndex = position among singers not yet on stage.
+ */
+export function getTicketState(req, queueIndex, lineIndex, isEnded) {
+    if (isEnded) return { status: { key: 'ended', label: 'SHOW ENDED', tone: 'error' }, spot: 'Closed', detail: 'Show Ended' }
+    if (req.status === 'pending') return { status: STATUS.pending, spot: 'Pending', detail: 'Waiting for the host to approve' }
+    if (req.status === 'up_next') return { status: STATUS.onstage, spot: 'Now', detail: 'Head to the stage' }
+    if (queueIndex < 0) return { status: STATUS.waiting, spot: 'Queued', detail: 'In rotation' }
+    const status = statusFor(req, lineIndex)
+    const wait = queueIndex === 0 ? 'Up next' : `${formatWaitEstimate(queueIndex)} wait`
+    return { status, spot: `#${queueIndex + 1}`, detail: wait }
 }
 
-function RequestStatusBadge({ isEnded, isNext, status, queueIndex }) {
-    if (isEnded) {
-        return (
-            <span style={{
-                ...BADGE_BASE_STYLE,
-                background: 'var(--color-error-tint)',
-                color: 'var(--color-error)',
-                border: '1px solid var(--color-error-border)',
-            }}>
-                Show Ended
-            </span>
-        )
-    }
-
-    if (status === 'pending') {
-        return (
-            <span style={{
-                ...BADGE_BASE_STYLE,
-                background: 'var(--color-chorus-tint)',
-                color: 'var(--color-chorus-light)',
-                border: '1px solid var(--color-chorus-border)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-            }}>
-                <span>📥</span> In Review by Host
-            </span>
-        )
-    }
-
-    return (
-        <span style={{
-            ...BADGE_BASE_STYLE,
-            background: isNext ? 'var(--color-accent)' : 'var(--color-chorus-tint)',
-            color: isNext ? 'var(--color-on-accent)' : 'var(--color-chorus-light)',
-            border: `1px solid ${isNext ? 'var(--color-accent)' : 'var(--color-chorus-border)'}`
-        }}>
-            {getRotationLabel(isNext, queueIndex)}
-        </span>
-    )
-}
-
-function SingerActiveRequestRow({
-    req,
-    queueIndex,
-    isEnded,
-    allowSongReplacement,
-    onReplaceSong,
-    onCancelRequest,
-}) {
-    const isNext = !isEnded && req.status === 'up_next'
-    const keyChangeLabel = formatKeyChange(req.key_change)
+function Ticket({ req, queueIndex, lineIndex, isEnded, allowSongReplacement, onReplaceSong, onCancelRequest }) {
+    const { status, spot, detail } = getTicketState(req, queueIndex, lineIndex, isEnded)
+    const keyLabel = formatKeyChange(req.key_change)
     const showSwap = canReplaceRequest(req, isEnded, allowSongReplacement, onReplaceSong)
     const showCancel = !isEnded && req.status === 'pending'
+    const inLine = spot.startsWith('#')
 
     return (
-        <div
-            style={{
-                background: isNext ? 'var(--color-accent-tint)' : 'var(--color-surface-alt)',
-                border: `var(--border-width) solid ${isNext ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                borderRadius: 'var(--radius-card)',
-                padding: 'var(--space-3) var(--space-4)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-            }}
-        >
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 'var(--font-bold)', color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {req.song_title}
+        <article class={`singer-ticket is-${status.key}`} data-testid="singer-ticket" data-status={status.key}>
+            <div class="singer-ticket__top">
+                <StatusBadge status={status} solid={status.key === 'onstage'} />
+                <span class="singer-ticket__detail">{detail}</span>
+            </div>
+            <div class="singer-ticket__spot" data-testid="singer-ticket-spot">
+                {inLine ? (
+                    <>
+                        <span class="singer-ticket__num">{spot}</span> <span class="singer-ticket__unit">in line</span>
+                    </>
+                ) : (
+                    <span class="singer-ticket__num singer-ticket__num--word">{spot}</span>
+                )}
+            </div>
+            <div class="singer-ticket__song">
+                <div class="singer-ticket__title">{req.song_title}</div>
+                <div class="singer-ticket__meta">
+                    {req.song_artist && <span>{req.song_artist}</span>}
+                    {keyLabel && <span class="singer-ticket__key">Key {keyLabel}</span>}
                 </div>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)', marginTop: '2px' }}>
-                    {req.song_artist}
-                    {keyChangeLabel && (
-                        <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-chorus)', fontWeight: 'bold' }}>
-                            {keyChangeLabel}
-                        </span>
+            </div>
+            {(showSwap || showCancel) && (
+                <div class="singer-ticket__actions">
+                    {showSwap && (
+                        <button
+                            type="button"
+                            onClick={() => onReplaceSong(req)}
+                            class="ui-btn ui-btn--secondary ui-btn--sm"
+                            title="Change your song while keeping your spot in line"
+                        >
+                            <Icon name="refresh" size={16} />
+                            <span>Swap song</span>
+                        </button>
+                    )}
+                    {showCancel && (
+                        <button
+                            type="button"
+                            onClick={() => onCancelRequest(req.id)}
+                            title="Cancel request"
+                            class="ui-btn ui-btn--ghost ui-btn--sm"
+                        >
+                            <Icon name="x" size={16} />
+                            <span>Cancel</span>
+                        </button>
                     )}
                 </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0 }}>
-                <RequestStatusBadge
-                    isEnded={isEnded}
-                    isNext={isNext}
-                    status={req.status}
-                    queueIndex={queueIndex}
-                />
-
-                {showSwap && (
-                    <button
-                        type="button"
-                        onClick={() => onReplaceSong(req)}
-                        class="btn btn-secondary btn-sm"
-                        title="Change your song while keeping your spot in line"
-                    >
-                        🔄 Swap
-                    </button>
-                )}
-
-                {showCancel && (
-                    <button
-                        type="button"
-                        onClick={() => onCancelRequest(req.id)}
-                        title="Cancel request"
-                        style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--color-text-dim)',
-                            cursor: 'pointer',
-                            padding: '2px',
-                            fontSize: 'var(--text-sm)'
-                        }}
-                    >
-                        ✕
-                    </button>
-                )}
-            </div>
-        </div>
+            )}
+        </article>
     )
 }
 
 export function SingerActiveRequests({
     activeRequests,
     queue,
-    currentRound,
     eventStatus,
     allowSongReplacement = false,
     onReplaceSong,
@@ -157,25 +98,20 @@ export function SingerActiveRequests({
 }) {
     if (!activeRequests || activeRequests.length === 0) return null
     const isEnded = eventStatus === 'ended'
+    const line = queue.filter(q => q.status !== 'up_next')
 
     return (
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-            <div style={{
-                fontSize: 'var(--text-xs)',
-                fontWeight: 'var(--font-bold)',
-                color: isEnded ? 'var(--color-text-muted)' : 'var(--color-accent)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: 'var(--space-2)'
-            }}>
-                {isEnded ? `Unplayed Requests (${activeRequests.length})` : `Your Active Requests (${activeRequests.length})`}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                {activeRequests.map((req) => (
-                    <SingerActiveRequestRow
+        <section class="singer-section">
+            <h4 class="singer-section__label">
+                {isEnded ? `Unplayed Requests (${activeRequests.length})` : `Your Requests (${activeRequests.length})`}
+            </h4>
+            <div class="singer-tickets">
+                {sortTicketsByPosition(activeRequests, queue).map((req) => (
+                    <Ticket
                         key={req.id}
                         req={req}
                         queueIndex={queue.findIndex(q => q.id === req.id)}
+                        lineIndex={line.findIndex(q => q.id === req.id)}
                         isEnded={isEnded}
                         allowSongReplacement={allowSongReplacement}
                         onReplaceSong={onReplaceSong}
@@ -183,6 +119,6 @@ export function SingerActiveRequests({
                     />
                 ))}
             </div>
-        </div>
+        </section>
     )
 }

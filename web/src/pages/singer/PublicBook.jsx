@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks'
 import { api } from '../../api/client.js'
 import { Spinner } from '../../components/Spinner.jsx'
-import { showToast } from '../../components/Toast.jsx'
+import { showToast, dismissToast, TOAST_KEYS } from '../../components/Toast.jsx'
 import { SongRequestModal } from '../../components/SongRequestModal.jsx'
 import { SingerQueueModal } from '../../components/SingerQueueModal.jsx'
 import { useQueuePolling } from '../../hooks/useQueuePolling.js'
@@ -25,6 +25,7 @@ import {
     formatLoadError,
     hasEventMetadataUpdate,
     mergeEventQueueUpdate,
+    QUEUE_STATE_TOAST_KEY,
     resolveActiveQueueStatus,
 } from './publicBookHelpers.js'
 
@@ -80,7 +81,9 @@ export function PublicBook({ id, code, eventId, eventMode }) {
         if (currentId && prev.id === currentId && prev.status && currentStatus && prev.status !== currentStatus) {
             const transition = getStatusTransitionToast(prev.status, currentStatus)
             if (transition) {
-                showToast(transition.message, transition.type)
+                // One show-status toast at a time: "reopened" replaces "ended".
+                if (currentStatus === 'ended') dismissToast(QUEUE_STATE_TOAST_KEY)
+                showToast(transition.message, transition.type, { key: TOAST_KEYS.showStatus })
             }
         }
         prevEventStatusRef.current = { id: currentId, status: currentStatus }

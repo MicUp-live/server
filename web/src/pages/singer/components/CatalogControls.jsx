@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import { LetterBar } from '../../../components/LetterBar.jsx'
 
 const SEARCH_PLACEHOLDERS = {
@@ -15,20 +16,20 @@ function pluralize(count, singular, plural) {
 
 function getSongsCountLabel({ isSearching, displaySongsCount, activeLetter, totalSongs }) {
     if (isSearching) {
-        return `${displaySongsCount} results`
+        return countLabel(displaySongsCount, 'result')
     }
     if (activeLetter) {
         return `${displaySongsCount} ${pluralize(displaySongsCount, 'song', 'songs')} in ${activeLetter}`
     }
-    return `${totalSongs} songs`
+    return countLabel(totalSongs, 'song')
 }
 
 function getArtistsCountLabel({ isSearching, artistGroupsCount, uniqueArtistsCount }) {
     if (isSearching) {
-        return `${artistGroupsCount} results`
+        return countLabel(artistGroupsCount, 'result')
     }
     if (uniqueArtistsCount !== null) {
-        return `${uniqueArtistsCount} artists`
+        return countLabel(uniqueArtistsCount, 'artist')
     }
     return 'Loading artists...'
 }
@@ -41,7 +42,7 @@ function getFavoritesCountLabel({
     favoriteArtistsCount,
 }) {
     if (isSearching) {
-        return `${displayedTonightSongsCount + displayedFavoriteArtistsCount} results`
+        return countLabel(displayedTonightSongsCount + displayedFavoriteArtistsCount, 'result')
     }
     const songWord = pluralize(tonightFavoriteSongsCount, 'song', 'songs')
     const artistWord = pluralize(favoriteArtistsCount, 'artist', 'artists')
@@ -67,9 +68,9 @@ function getCountSummary(props) {
 function FavoriteArtistChip({ artist, isSelected, onSelect }) {
     const selectedStyle = isSelected
         ? {
-            background: 'var(--color-chorus-tint-strong)',
-            border: 'var(--border-width) solid var(--color-chorus)',
-            color: 'var(--color-chorus-light)',
+            background: 'var(--color-favorite-tint-strong)',
+            border: 'var(--border-width) solid var(--color-favorite)',
+            color: 'var(--color-favorite)',
             fontWeight: 'bold',
         }
         : {
@@ -315,7 +316,7 @@ export function CatalogControls({
                 <div>
                     {countSummary}
                     {activeArtistFilter && (
-                        <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-chorus-light)' }}>
+                        <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-favorite)' }}>
                             (filtered by ★ {activeArtistFilter})
                         </span>
                     )}
@@ -326,7 +327,7 @@ export function CatalogControls({
                         <button
                             type="button"
                             onClick={onExpandAllArtists}
-                            style={{ background: 'none', border: 'none', color: 'var(--color-accent)', cursor: 'pointer', padding: 0 }}
+                            style={{ background: 'none', border: 'none', color: 'var(--color-go)', cursor: 'pointer', padding: 0 }}
                         >
                             Expand All
                         </button>

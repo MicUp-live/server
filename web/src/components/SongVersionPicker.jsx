@@ -94,7 +94,7 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
                             value=""
                             checked={!selectedVersionId}
                             onChange={() => onSelectVersionId('')}
-                            style={{ accentColor: 'var(--color-accent)', flexShrink: 0 }}
+                            style={{ accentColor: 'var(--color-go)', flexShrink: 0 }}
                         />
                         <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontWeight: 'var(--font-semibold)' }}>
                             <span>Host's Choice / Best Available</span>
@@ -132,7 +132,7 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
                                     value={vId}
                                     checked={isSelected}
                                     onChange={() => onSelectVersionId(vId)}
-                                    style={{ accentColor: 'var(--color-accent)', marginTop: '2px', flexShrink: 0 }}
+                                    style={{ accentColor: 'var(--color-go)', marginTop: '2px', flexShrink: 0 }}
                                 />
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', minWidth: 0, flex: 1 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>

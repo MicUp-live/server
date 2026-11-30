@@ -1,5 +1,7 @@
 import { api } from '../../api/client.js'
-import { showToast } from '../../components/Toast.jsx'
+import { showToast, dismissToast, TOAST_KEYS } from '../../components/Toast.jsx'
+
+export const QUEUE_STATE_TOAST_KEY = TOAST_KEYS.queueState
 import { getSingerRequests } from '../../utils/singerRequestsStore.js'
 import {
     sendSingerNotification,
@@ -90,12 +92,12 @@ function alertUpNext(activeMatch, buzzedSet, playChime) {
     if (areStageAlertsEnabled()) {
         playChime()
         triggerVibration()
-        void sendSingerNotification("🎤 YOU'RE CALLED TO THE STAGE!", {
+        void sendSingerNotification("You're on stage", {
             body: `Head to the stage now for "${activeMatch.song_title || 'your anthem'}"!`,
             tag: `micup-upnext-${activeMatch.id}`,
         })
     }
-    showToast("🎤 BUZZ! You're CALLED TO THE STAGE! Head to the stage!", 'info')
+    showToast("You're on stage. Head to the stage now.", 'stage', { key: QUEUE_STATE_TOAST_KEY, duration: 8000 })
 }
 
 function alertOnDeck(activeMatch, buzzedSet, playChime) {
@@ -104,30 +106,40 @@ function alertOnDeck(activeMatch, buzzedSet, playChime) {
     buzzedSet.add(key)
     if (areStageAlertsEnabled()) {
         playChime()
-        void sendSingerNotification("🎤 YOU'RE ON DECK!", {
+        void sendSingerNotification("You're on deck", {
             body: `You are next after this song for "${activeMatch.song_title}". Head toward the stage!`,
             tag: `micup-ondeck-${activeMatch.id}`,
         })
     }
-    showToast(`🎤 You're ON DECK (1 song away) for "${activeMatch.song_title}"!`, 'info')
+    showToast(`You're on deck for "${activeMatch.song_title}". You're up after this song.`, 'info', { key: QUEUE_STATE_TOAST_KEY, duration: 6000 })
 }
 
 export function resolveActiveQueueStatus(queue, targetKey, buzzedSet, playChime) {
     const myReqs = getSingerRequests(targetKey)
-    if (myReqs.length === 0) return null
+    if (myReqs.length === 0) {
+        dismissToast(QUEUE_STATE_TOAST_KEY)
+        return null
+    }
 
     const activeMatch = queue.find(item => myReqs.some(m => m.id === item.id))
-    if (!activeMatch) return null
+    if (!activeMatch) {
+        dismissToast(QUEUE_STATE_TOAST_KEY)
+        return null
+    }
 
     void requestScreenWakeLock()
     if (activeMatch.status === 'up_next') {
         alertUpNext(activeMatch, buzzedSet, playChime)
-        return '🎤 CALLED TO STAGE!'
+        return 'ON STAGE · Head up'
     }
 
     const index = queue.indexOf(activeMatch)
-    if (index === 1) {
+    // On deck = first singer waiting behind whoever is on stage.
+    const firstWaiting = queue.find(item => item.status !== 'up_next')
+    if (firstWaiting?.id === activeMatch.id) {
         alertOnDeck(activeMatch, buzzedSet, playChime)
+        return `On deck · #${index + 1} in line`
     }
+    dismissToast(QUEUE_STATE_TOAST_KEY)
     return `You: #${index + 1} in line`
 }

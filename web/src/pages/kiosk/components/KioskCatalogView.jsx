@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import { LetterBar } from '../../../components/LetterBar.jsx'
 import { Spinner } from '../../../components/Spinner.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
@@ -11,12 +12,12 @@ function getCountSummary({
     uniqueArtistsCount,
 }) {
     if (viewMode === 'songs') {
-        return isSearching ? `${displaySongsCount} results` : `${catalogTotal} songs`
+        return isSearching ? countLabel(displaySongsCount, 'result') : countLabel(catalogTotal, 'song')
     }
     if (isSearching) {
-        return `${artistGroupsCount} results`
+        return countLabel(artistGroupsCount, 'result')
     }
-    return uniqueArtistsCount !== null ? `${uniqueArtistsCount} artists` : 'Loading artists...'
+    return uniqueArtistsCount !== null ? countLabel(uniqueArtistsCount, 'artist') : 'Loading artists...'
 }
 
 function ViewModeTab({ active, label, onClick }) {
@@ -28,10 +29,10 @@ function ViewModeTab({ active, label, onClick }) {
                 padding: 'var(--space-2) var(--space-4)',
                 fontSize: 'var(--text-sm)',
                 fontWeight: active ? 'var(--font-bold)' : 'var(--font-semibold)',
-                color: active ? 'var(--color-accent)' : 'var(--color-text-muted)',
+                color: active ? 'var(--color-go)' : 'var(--color-text-muted)',
                 background: 'none',
                 border: 'none',
-                borderBottom: active ? '2px solid var(--color-accent)' : '2px solid transparent',
+                borderBottom: active ? '2px solid var(--color-go)' : '2px solid transparent',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
             }}
@@ -48,7 +49,7 @@ function RequestButton({ statusInfo, compact = false }) {
         <button
             type="button"
             aria-disabled={statusInfo.isPaused ? 'true' : undefined}
-            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-primary'}`}
+            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
             style={{ pointerEvents: 'none', opacity: statusInfo.isPaused ? 0.75 : 1, ...compactStyle }}
         >
             {statusInfo.requestButtonLabel}

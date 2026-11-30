@@ -193,7 +193,7 @@ export function FavoriteSongForm({
             </div>
 
             <div class="favorites-form-actions">
-                <button type="submit" class="btn btn-primary favorites-action-btn">
+                <button type="submit" class="btn btn-go favorites-action-btn">
                     {submitLabel}
                 </button>
                 <button type="button" class="btn btn-secondary favorites-action-btn" onClick={onCancel}>
@@ -310,7 +310,7 @@ export function FavoriteArtistForm({
             </div>
 
             <div class="favorites-form-actions">
-                <button type="submit" class="btn btn-primary favorites-action-btn">
+                <button type="submit" class="btn btn-go favorites-action-btn">
                     {submitLabel}
                 </button>
                 <button type="button" class="btn btn-secondary favorites-action-btn" onClick={onCancel}>

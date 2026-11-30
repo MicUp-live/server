@@ -135,7 +135,7 @@ function FavoritesEmptyRepertoire({ onOpenAddMode }) {
             <div class="favorites-empty-actions">
                 <button
                     type="button"
-                    class="btn btn-primary favorites-action-btn"
+                    class="btn btn-go-outline favorites-action-btn"
                     onClick={() => onOpenAddMode('song')}
                 >
                     + Add Your First Song
@@ -173,7 +173,7 @@ function FavoritesNoMatches({
                 {hiddenCategoryMatches > 0 && (
                     <button
                         type="button"
-                        class="btn btn-primary favorites-action-btn"
+                        class="btn btn-go-outline favorites-action-btn"
                         onClick={onShowAll}
                     >
                         Show All Favorites

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks'
 import { api } from '../../../api/client.js'
-import { showToast } from '../../toastState.js'
+import { showToast, dismissToast, TOAST_KEYS } from '../../toastState.js'
 import { useQueuePolling } from '../../../hooks/useQueuePolling.js'
 import {
     requestNotificationPermission,
@@ -295,14 +295,16 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
             )
             if (activeTargetKeyRef.current === originatingKey) {
                 setMyRequests(nextOriginating)
-                showToast(`Updated your song to "${updated.song_title}"!`)
+                // A queue-state toast may still name the old song; replace it.
+                dismissToast(TOAST_KEYS.queueState)
+                showToast(`Updated your song to "${updated.song_title}"`, 'success', { key: TOAST_KEYS.singerAction })
                 refreshQueue()
             }
             return { ok: true, request: updated }
         } catch (err) {
             const msg = err?.data?.message || err?.data?.detail || err?.message || 'Could not change song'
             if (activeTargetKeyRef.current === originatingKey) {
-                showToast(msg, 'error')
+                showToast(msg, 'error', { key: TOAST_KEYS.singerAction })
                 refreshQueue()
             }
             return { ok: false, error: msg }
@@ -321,13 +323,14 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
             await api.delete(`/events/${eventId}/requests/${reqId}${tokenParam}`)
             const nextOriginating = removeSingerRequest(originatingKey, reqId)
             if (activeTargetKeyRef.current === originatingKey) {
-                showToast('Request cancelled')
+                dismissToast(TOAST_KEYS.queueState)
+                showToast('Request cancelled', 'success', { key: TOAST_KEYS.singerAction })
                 setMyRequests(nextOriginating)
                 refreshQueue()
             }
         } catch {
             if (activeTargetKeyRef.current === originatingKey) {
-                showToast('Failed to cancel request', 'error')
+                showToast('Failed to cancel request', 'error', { key: TOAST_KEYS.singerAction })
             }
         }
     }

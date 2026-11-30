@@ -134,8 +134,8 @@ export function JoinShowModal({
                         <button type="button" class="btn btn-secondary" onClick={onClose}>
                             Cancel
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled={joining}>
-                            {joining ? 'Connecting...' : 'Connect to Show 🚀'}
+                        <button type="submit" class="btn btn-main" disabled={joining}>
+                            {joining ? 'Joining...' : 'Join show'}
                         </button>
                     </div>
                 </form>

@@ -54,9 +54,10 @@ export function KioskHeader({ event, onOpenExitModal }) {
             {/* Announcement Ticker if present */}
             {event?.announcement && !statusInfo.isEnded && (
                 <div style={{
-                    background: 'var(--color-accent)',
-                    color: 'var(--color-on-accent)',
-                    borderBottom: 'var(--border-width) solid var(--color-ink-dark)',
+                    background: 'var(--color-surface)',
+                    color: 'var(--color-text)',
+                    borderBottom: 'var(--border-width) solid var(--color-border)',
+                    borderLeft: 'var(--stripe-onstage) solid var(--color-accent)',
                     padding: 'var(--space-2) var(--space-6)',
                     fontWeight: 'var(--font-semibold)',
                     fontSize: 'var(--text-sm)',

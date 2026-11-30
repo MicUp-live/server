@@ -6,9 +6,8 @@ import { useId } from 'preact/hooks'
  * stage mic with mesh grille and wavy cord, coral anger vein, cyan sparkles,
  * and orange music note + excitement lines.
  */
-export function BrandIcon({ size = 28, glowing = false, class: className = '', showTile = true }) {
-    void glowing
-    const grilleClipId = `micupGrilleClip-${useId().replace(/:/g, '')}`
+export function BrandIcon({ size = 28, class: className = '', showTile = true }) {
+    const grilleClipId = `micupGrilleClip-${useId().replaceAll(':', '')}`
     return (
         <svg
             width={size}

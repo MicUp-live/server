@@ -1,6 +1,13 @@
 import { ShowStatusBanner } from '../../../components/ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
 
+function formatKioskKeyChange(keyChange) {
+    if (keyChange === 0) return 'Standard Key (0)'
+    const sign = keyChange > 0 ? `+${keyChange}` : `${keyChange}`
+    const unit = Math.abs(keyChange) === 1 ? 'semitone' : 'semitones'
+    return `${sign} ${unit}`
+}
+
 export function KioskRequestModal({
     song,
     event,
@@ -89,7 +96,7 @@ export function KioskRequestModal({
                     {allowKeyChange && (
                         <div style={{ marginBottom: 'var(--space-4)' }}>
                             <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', marginBottom: 'var(--space-1)' }}>
-                                Key / Pitch Change: {keyChange === 0 ? 'Standard Key (0)' : `${keyChange > 0 ? `+${keyChange}` : keyChange} ${Math.abs(keyChange) === 1 ? 'semitone' : 'semitones'}`}
+                                Key / Pitch Change: {formatKioskKeyChange(keyChange)}
                             </label>
                             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
                                 {[-3, -2, -1, 0, 1, 2, 3].map(k => (

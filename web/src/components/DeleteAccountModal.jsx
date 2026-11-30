@@ -64,7 +64,7 @@ export function DeleteAccountModal({ isOpen, onClose }) {
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.88)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -82,14 +82,14 @@ export function DeleteAccountModal({ isOpen, onClose }) {
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-error-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '460px',
                     maxHeight: 'min(90vh, 600px)',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.8), 0 0 30px rgba(239, 68, 68, 0.15)',
+                    boxShadow: 'var(--shadow-sticker)',
                     overflow: 'hidden',
                     position: 'relative',
                 }}
@@ -98,8 +98,8 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                 <div
                     style={{
                         padding: 'var(--space-4) var(--space-6)',
-                        background: 'linear-gradient(180deg, rgba(239, 68, 68, 0.15) 0%, transparent 100%)',
-                        borderBottom: '1px solid rgba(239, 68, 68, 0.2)',
+                        background: 'var(--color-error-tint)',
+                        borderBottom: '1px solid var(--color-error-border)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -112,8 +112,8 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: 'var(--radius-full)',
-                                background: 'rgba(239, 68, 68, 0.2)',
-                                border: '1px solid rgba(239, 68, 68, 0.4)',
+                                background: 'var(--color-error-tint)',
+                                border: '1px solid var(--color-error-border)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -123,7 +123,7 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                             ⚠️
                         </div>
                         <div>
-                            <h3 id="delete-account-modal-title" style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 600, color: '#f87171' }}>
+                            <h3 id="delete-account-modal-title" style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-error)' }}>
                                 Delete Account
                             </h3>
                             <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
@@ -183,8 +183,8 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                         <div style={{
                             padding: 'var(--space-3)',
                             borderRadius: 'var(--radius-md)',
-                            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                            border: '1px dashed rgba(239, 68, 68, 0.3)',
+                            backgroundColor: 'var(--color-error-tint)',
+                            border: '1px dashed var(--color-error-border)',
                             marginBottom: 'var(--space-5)',
                             fontSize: 'var(--text-xs)',
                             color: 'var(--color-text-muted)'
@@ -203,9 +203,9 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                                     width: '100%',
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
-                                    background: 'rgba(0, 0, 0, 0.3)',
-                                    border: isMatch ? '1px solid #ef4444' : '1px solid var(--color-border)',
-                                    color: isMatch ? '#f87171' : 'var(--color-text)',
+                                    background: 'var(--color-bg)',
+                                    border: isMatch ? 'var(--border-width) solid var(--color-error)' : 'var(--border-width) solid var(--color-border)',
+                                    color: isMatch ? 'var(--color-error)' : 'var(--color-text)',
                                     fontSize: 'var(--text-sm)',
                                     fontWeight: isMatch ? 'bold' : 'normal',
                                     letterSpacing: isMatch ? '2px' : 'normal',
@@ -217,7 +217,7 @@ export function DeleteAccountModal({ isOpen, onClose }) {
 
                     <div style={{
                         padding: 'var(--space-4) var(--space-6)',
-                        borderTop: '1px solid rgba(239, 68, 68, 0.2)',
+                        borderTop: '1px solid var(--color-error-border)',
                         background: 'var(--color-surface)',
                         display: 'flex',
                         gap: 'var(--space-3)',
@@ -243,10 +243,10 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                                 justifyContent: 'center',
                                 gap: '6px',
                                 padding: 'var(--space-2) var(--space-4)',
-                                borderRadius: 'var(--radius-md)',
-                                border: 'none',
-                                background: isMatch ? '#dc2626' : 'rgba(239, 68, 68, 0.2)',
-                                color: isMatch ? '#fff' : 'rgba(255, 255, 255, 0.4)',
+                                borderRadius: 'var(--radius-btn)',
+                                border: 'var(--border-width) solid var(--color-ink-dark)',
+                                background: isMatch ? 'var(--color-error)' : 'var(--color-error-tint)',
+                                color: isMatch ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
                                 cursor: isMatch && !deleting ? 'pointer' : 'not-allowed',
                                 fontWeight: 600,
                                 fontSize: 'var(--text-sm)',

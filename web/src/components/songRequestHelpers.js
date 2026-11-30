@@ -177,10 +177,10 @@ export function getKeyButtonStyle(isSelected, value) {
         fontSize: 'var(--text-xs)',
         fontFamily: 'var(--font-mono)',
         fontWeight: isSelected ? 'var(--font-bold)' : 'var(--font-medium)',
-        color: isSelected ? '#ffffff' : 'var(--color-text-muted)',
+        color: isSelected ? 'var(--color-on-accent)' : 'var(--color-text-muted)',
         background: 'transparent',
-        border: '1px solid transparent',
-        borderRadius: 'var(--radius-md)',
+        border: 'var(--border-width) solid transparent',
+        borderRadius: 'var(--radius-btn)',
         cursor: 'pointer',
         transition: 'all var(--transition-fast)',
         boxShadow: 'none',
@@ -191,15 +191,15 @@ export function getKeyButtonStyle(isSelected, value) {
         return {
             ...baseStyle,
             background: 'var(--color-chorus)',
-            border: '1px solid #fbbf24',
-            boxShadow: '0 0 12px var(--color-chorus-glow)',
+            border: 'var(--border-width) solid var(--color-chorus-light)',
+            boxShadow: 'var(--shadow-sticker-sm)',
         }
     }
 
     return {
         ...baseStyle,
         background: 'var(--color-accent)',
-        border: '1px solid var(--color-accent)',
-        boxShadow: '0 0 12px var(--color-accent-glow)',
+        border: 'var(--border-width) solid var(--color-ink-dark)',
+        boxShadow: 'var(--shadow-sticker-sm)',
     }
 }

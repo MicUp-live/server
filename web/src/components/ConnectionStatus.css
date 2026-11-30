@@ -16,13 +16,13 @@
 }
 
 .connection-banner-offline {
-    background: var(--color-danger);
-    color: white;
+    background: var(--color-error);
+    color: var(--color-on-accent);
 }
 
 .connection-banner-reconnecting {
     background: var(--color-warning);
-    color: #1a1a24;
+    color: var(--color-on-accent);
 }
 
 @keyframes connection-slide-down {

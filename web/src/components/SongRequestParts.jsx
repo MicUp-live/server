@@ -23,7 +23,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
     return (
         <div style={{
             padding: 'var(--space-4) var(--space-6)',
-            background: 'linear-gradient(180deg, rgba(255, 42, 95, 0.12) 0%, transparent 100%)',
+            background: 'var(--color-accent-tint)',
             borderBottom: '1px solid var(--color-border)',
             display: 'flex',
             justifyContent: 'space-between',
@@ -64,7 +64,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
                             type="button"
                             onClick={onToggleFavorite}
                             style={{
-                                background: isFav ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                                background: isFav ? 'var(--color-chorus-tint)' : 'var(--color-surface-subtle)',
                                 border: `1px solid ${isFav ? 'var(--color-chorus)' : 'var(--color-border)'}`,
                                 color: isFav ? 'var(--color-chorus)' : 'var(--color-text-muted)',
                                 borderRadius: 'var(--radius-full)',

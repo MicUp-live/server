@@ -13,9 +13,9 @@ export function ShowStatusBanner({
     const info = getShowStatusInfo(status)
     if (!info.isPaused && !info.isEnded) return null
 
-    const accentColor = info.isPaused ? 'var(--color-chorus)' : 'var(--color-danger)'
-    const bgColor = info.isPaused ? 'rgba(245, 158, 11, 0.14)' : 'rgba(239, 68, 68, 0.14)'
-    const borderColor = info.isPaused ? 'rgba(245, 158, 11, 0.45)' : 'rgba(239, 68, 68, 0.45)'
+    const accentColor = info.isPaused ? 'var(--color-warning)' : 'var(--color-error)'
+    const bgColor = info.isPaused ? 'var(--color-warning-tint)' : 'var(--color-error-tint)'
+    const borderColor = info.isPaused ? 'var(--color-warning-border)' : 'var(--color-error-border)'
 
     return (
         <div

@@ -34,10 +34,10 @@
 }
 
 .letter-pill.active {
-  border-color: var(--color-accent);
+  border-color: var(--color-ink-dark);
   background: var(--color-accent);
-  color: #fff;
-  box-shadow: 0 0 10px var(--color-accent-glow);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-sticker-sm);
 }
 
 .letter-pill:disabled {

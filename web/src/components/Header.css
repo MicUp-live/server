@@ -3,8 +3,8 @@
     align-items: center;
     justify-content: space-between;
     padding: var(--space-3) var(--space-6);
-    background: rgba(19, 19, 28, 0.88);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-frosted);
+    border-bottom: var(--border-width) solid var(--color-border);
     position: sticky;
     top: 0;
     z-index: 100;
@@ -115,8 +115,8 @@
     width: var(--touch-target-min, 48px);
     height: var(--touch-target-min, 48px);
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dark) 100%);
-    border: 2px solid rgba(255, 255, 255, 0.2);
+    background: var(--color-accent);
+    border: var(--border-width) solid var(--color-border-strong);
     cursor: pointer;
     position: relative;
     display: flex;
@@ -128,23 +128,23 @@
 
 .profile-avatar-btn:hover,
 .profile-avatar-btn:focus-visible {
-    transform: scale(1.05);
-    box-shadow: 0 0 16px var(--color-accent-glow);
-    border-color: rgba(255, 255, 255, 0.5);
+    transform: translate(-1px, -1px);
+    box-shadow: var(--shadow-sticker-sm);
+    border-color: var(--color-text);
     outline: none;
 }
 
 .profile-avatar-btn.guest {
     background: var(--color-surface-alt);
-    border: 1px solid var(--color-border);
+    border: var(--border-width) solid var(--color-border);
     color: var(--color-text);
 }
 
 .profile-avatar-btn.guest:hover,
 .profile-avatar-btn.guest:focus-visible {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px var(--color-accent-glow);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
 .profile-guest-icon {
@@ -161,7 +161,7 @@
 .profile-avatar-initials {
     font-size: 0.95rem;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--color-on-accent);
     letter-spacing: 0.02em;
     user-select: none;
 }
@@ -174,13 +174,12 @@
     height: 20px;
     font-size: var(--text-xs);
     background: var(--color-bg);
-    border: 1.5px solid var(--color-chorus);
+    border: var(--border-width) solid var(--color-chorus);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     line-height: 1;
-    box-shadow: 0 0 8px var(--color-chorus-glow);
 }
 
 .profile-dropdown {
@@ -192,12 +191,10 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    background: rgba(15, 17, 26, 0.97);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: var(--radius-xl);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75), 0 0 25px var(--color-accent-glow);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker);
     padding: var(--space-3);
     z-index: 1000;
     animation: profileDropdownFade 0.15s cubic-bezier(0.16, 1, 0.3, 1);
@@ -231,15 +228,15 @@
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dark) 100%);
+    background: var(--color-accent);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
     font-size: 1.1rem;
-    color: #fff;
+    color: var(--color-on-accent);
     flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: var(--border-width) solid var(--color-border-strong);
 }
 
 .profile-dropdown-info {
@@ -257,8 +254,8 @@
 }
 
 .profile-quick-edit-btn {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--color-surface-hover);
+    border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
     font-size: 12px;
@@ -273,9 +270,9 @@
 }
 
 .profile-quick-edit-btn:hover {
-    background: rgba(255, 42, 95, 0.18);
-    border-color: rgba(255, 42, 95, 0.4);
-    color: #ffffff;
+    background: var(--color-accent-tint);
+    border-color: var(--color-accent);
+    color: var(--color-text);
 }
 
 .profile-dropdown-email {
@@ -299,15 +296,15 @@
 }
 
 .profile-role-pill.host {
-    background: rgba(245, 158, 11, 0.15);
-    color: var(--color-chorus);
-    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: var(--color-chorus-tint);
+    color: var(--color-chorus-light);
+    border: 1px solid var(--color-chorus-border);
 }
 
 .profile-role-pill.singer {
-    background: rgba(6, 182, 212, 0.15);
-    color: #38bdf8;
-    border: 1px solid rgba(6, 182, 212, 0.35);
+    background: var(--color-info-tint);
+    color: var(--color-info);
+    border: 1px solid var(--color-info-border);
 }
 
 .profile-role-switcher {
@@ -319,7 +316,7 @@
 }
 
 .profile-toggle-role-btn {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
     border: 1px solid var(--color-border);
     color: var(--color-text);
     font-size: 12px;
@@ -333,9 +330,9 @@
 }
 
 .profile-toggle-role-btn:hover:not(:disabled) {
-    background: rgba(255, 42, 95, 0.15);
+    background: var(--color-accent-tint);
     border-color: var(--color-accent);
-    color: #ffffff;
+    color: var(--color-text);
 }
 
 .profile-toggle-role-btn:disabled {
@@ -383,17 +380,17 @@
 }
 
 .profile-dropdown-item:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--color-surface-hover);
 }
 
 .profile-dropdown-item:focus-visible {
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--color-surface-hover);
     outline: 2px solid var(--color-chorus);
     outline-offset: -2px;
 }
 
 .profile-dropdown-item.active {
-    background: rgba(245, 158, 11, 0.14);
+    background: var(--color-chorus-tint);
 }
 
 .profile-item-star {
@@ -411,8 +408,8 @@
     font-weight: var(--font-bold);
     padding: 1px 6px;
     border-radius: var(--radius-full);
-    background: rgba(245, 158, 11, 0.22);
-    color: #fde68a;
+    background: var(--color-chorus-tint-strong);
+    color: var(--color-chorus-light);
 }
 
 .profile-item-left {
@@ -454,7 +451,7 @@
     width: 38px;
     height: 22px;
     border-radius: 11px;
-    background: #334155;
+    background: var(--color-border-strong);
     position: relative;
     transition: background 0.2s ease;
     cursor: pointer;
@@ -463,19 +460,18 @@
 
 .toggle-switch.active {
     background: var(--color-accent);
-    box-shadow: 0 0 10px var(--color-accent-glow);
 }
 
 .toggle-thumb {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--color-text-bright);
     position: absolute;
     top: 2px;
     left: 2px;
     transition: transform 0.2s ease;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
 .toggle-switch.active .toggle-thumb {
@@ -483,12 +479,12 @@
 }
 
 .profile-logout-item {
-    color: #f87171;
+    color: var(--color-error);
     margin-top: 2px;
 }
 
 .profile-logout-item:hover,
 .profile-logout-item:focus-visible {
-    background: rgba(239, 68, 68, 0.12);
-    color: #fca5a5;
+    background: var(--color-error-tint);
+    color: var(--color-error);
 }

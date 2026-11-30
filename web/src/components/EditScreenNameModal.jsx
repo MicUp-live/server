@@ -75,7 +75,7 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.85)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -93,14 +93,14 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '420px',
                     maxHeight: 'min(90vh, 500px)',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(255, 42, 95, 0.15)',
+                    boxShadow: 'var(--shadow-sticker-accent)',
                     overflow: 'hidden',
                     position: 'relative',
                 }}
@@ -109,7 +109,7 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
                 <div
                     style={{
                         padding: 'var(--space-4) var(--space-5)',
-                        background: 'linear-gradient(180deg, rgba(255, 42, 95, 0.12) 0%, transparent 100%)',
+                        background: 'var(--color-accent-tint)',
                         borderBottom: '1px solid var(--color-border)',
                         display: 'flex',
                         alignItems: 'center',
@@ -123,7 +123,7 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: 'var(--radius-full)',
-                                background: 'rgba(255, 42, 95, 0.15)',
+                                background: 'var(--color-accent-tint)',
                                 border: '1px solid var(--color-accent)',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -178,17 +178,18 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
                 >
                     {error && (
                         <div
+                            role="alert"
                             style={{
                                 padding: 'var(--space-2) var(--space-3)',
-                                background: 'rgba(239, 68, 68, 0.15)',
-                                border: '1px solid var(--color-danger)',
+                                background: 'var(--color-error-tint)',
+                                border: '1px solid var(--color-error-border)',
                                 borderRadius: 'var(--radius-md)',
-                                color: '#fca5a5',
+                                color: 'var(--color-error)',
                                 fontSize: 'var(--text-xs)',
                                 marginBottom: 'var(--space-3)',
                             }}
                         >
-                            {error}
+                            <span aria-hidden="true">⚠ </span>{error}
                         </div>
                     )}
 
@@ -219,7 +220,7 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
                                 width: '100%',
                                 padding: 'var(--space-3)',
                                 borderRadius: 'var(--radius-md)',
-                                background: 'rgba(0, 0, 0, 0.35)',
+                                background: 'var(--color-bg)',
                                 border: '1px solid var(--color-border)',
                                 color: 'var(--color-text)',
                                 fontSize: 'var(--text-sm)',

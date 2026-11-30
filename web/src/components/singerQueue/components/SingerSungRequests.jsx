@@ -33,9 +33,9 @@ export function SingerSungRequests({
                         <div
                             key={req.id}
                             style={{
-                                background: 'rgba(34, 197, 94, 0.05)',
-                                border: '1px solid rgba(34, 197, 94, 0.25)',
-                                borderRadius: 'var(--radius-lg)',
+                                background: 'var(--color-success-tint)',
+                                border: '1px solid var(--color-success-border)',
+                                borderRadius: 'var(--radius-card)',
                                 padding: 'var(--space-3) var(--space-4)',
                                 display: 'flex',
                                 justifyContent: 'space-between',
@@ -56,7 +56,7 @@ export function SingerSungRequests({
                                         cursor: 'pointer',
                                         padding: 0,
                                         fontSize: '1.15rem',
-                                        color: isFav ? '#facc15' : 'rgba(255, 255, 255, 0.2)',
+                                        color: isFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
                                         lineHeight: 1,
                                     }}
                                     title={isFav ? "Saved to Favorites" : "Save to Favorites"}
@@ -70,7 +70,7 @@ export function SingerSungRequests({
                                     <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)', marginTop: '2px' }}>
                                         {req.song_artist}
                                         {req.key_change !== 0 && (
-                                            <span style={{ marginLeft: 'var(--space-2)', color: '#60a5fa', fontWeight: 'bold' }}>
+                                            <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-info)', fontWeight: 'bold' }}>
                                                 Key: {req.key_change > 0 ? `+${req.key_change}♯` : `${req.key_change}♭`}
                                             </span>
                                         )}
@@ -82,8 +82,8 @@ export function SingerSungRequests({
                                 <span style={{
                                     fontSize: '0.7em',
                                     fontWeight: 'bold',
-                                    color: '#86efac',
-                                    background: 'rgba(34, 197, 94, 0.15)',
+                                    color: 'var(--color-success)',
+                                    background: 'var(--color-success-tint)',
                                     padding: '2px 6px',
                                     borderRadius: '4px',
                                 }}>

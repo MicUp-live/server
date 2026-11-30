@@ -9,10 +9,10 @@ export function SingerQueueHeader({
     myUpNext,
 }) {
     const statusInfo = getShowStatusInfo(eventStatus)
-    const headerAccent = statusInfo.isEnded ? 'var(--color-danger)' : 'var(--color-chorus)'
+    const headerAccent = statusInfo.isEnded ? 'var(--color-error)' : 'var(--color-chorus)'
     const headerBg = statusInfo.isEnded
-        ? 'linear-gradient(180deg, rgba(239, 68, 68, 0.12) 0%, transparent 100%)'
-        : 'linear-gradient(180deg, rgba(245, 158, 11, 0.12) 0%, transparent 100%)'
+        ? 'var(--color-error-tint)'
+        : 'var(--color-chorus-tint)'
 
     return (
         <>
@@ -51,9 +51,9 @@ export function SingerQueueHeader({
                             type="button"
                             onClick={onToggleAlerts}
                             style={{
-                                background: alertsEnabled ? 'rgba(34, 197, 94, 0.15)' : 'rgba(100, 116, 139, 0.15)',
-                                border: `1px solid ${alertsEnabled ? 'rgba(34, 197, 94, 0.4)' : 'rgba(100, 116, 139, 0.4)'}`,
-                                color: alertsEnabled ? '#86efac' : '#94a3b8',
+                                background: alertsEnabled ? 'var(--color-success-tint)' : 'var(--color-surface-alt)',
+                                border: `1px solid ${alertsEnabled ? 'var(--color-success-border)' : 'var(--color-border)'}`,
+                                color: alertsEnabled ? 'var(--color-success)' : 'var(--color-text-muted)',
                                 borderRadius: 'var(--radius-full)',
                                 padding: '4px 10px',
                                 minHeight: '36px',
@@ -98,18 +98,18 @@ export function SingerQueueHeader({
             {/* Up Next Alert Banner if Singer is next */}
             {myUpNext && !statusInfo.isEnded && (
                 <div style={{
-                    background: 'linear-gradient(90deg, #ff2a5f 0%, #dc1d4c 100%)',
-                    color: '#fff',
+                    background: 'var(--color-accent)',
+                    color: 'var(--color-on-accent)',
+                    borderBottom: 'var(--border-width) solid var(--color-ink-dark)',
                     padding: 'var(--space-3) var(--space-5)',
                     fontWeight: 'var(--font-bold)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 'var(--space-2)',
-                    boxShadow: '0 4px 12px var(--color-accent-glow)',
                     textAlign: 'center',
                 }}>
-                    <span style={{ fontSize: '1.2rem' }}>🎉</span>
+                    <span style={{ fontSize: '1.2rem' }} aria-hidden="true">🎉</span>
                     <span>You're Up Next! Head toward the stage!</span>
                 </div>
             )}

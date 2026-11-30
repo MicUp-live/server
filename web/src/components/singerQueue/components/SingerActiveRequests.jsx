@@ -29,9 +29,9 @@ function RequestStatusBadge({ isEnded, isNext, status, queueIndex }) {
         return (
             <span style={{
                 ...BADGE_BASE_STYLE,
-                background: 'rgba(239, 68, 68, 0.12)',
-                color: 'var(--color-danger)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'var(--color-error-tint)',
+                color: 'var(--color-error)',
+                border: '1px solid var(--color-error-border)',
             }}>
                 Show Ended
             </span>
@@ -42,9 +42,9 @@ function RequestStatusBadge({ isEnded, isNext, status, queueIndex }) {
         return (
             <span style={{
                 ...BADGE_BASE_STYLE,
-                background: 'rgba(147, 51, 234, 0.15)',
-                color: '#c084fc',
-                border: '1px solid rgba(147, 51, 234, 0.3)',
+                background: 'var(--color-purple-tint)',
+                color: 'var(--color-purple)',
+                border: '1px solid var(--color-purple-border)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
@@ -57,9 +57,9 @@ function RequestStatusBadge({ isEnded, isNext, status, queueIndex }) {
     return (
         <span style={{
             ...BADGE_BASE_STYLE,
-            background: isNext ? 'var(--color-accent)' : 'rgba(245, 158, 11, 0.15)',
-            color: isNext ? '#fff' : 'var(--color-chorus)',
-            border: `1px solid ${isNext ? 'var(--color-accent)' : 'rgba(245, 158, 11, 0.3)'}`
+            background: isNext ? 'var(--color-accent)' : 'var(--color-chorus-tint)',
+            color: isNext ? 'var(--color-on-accent)' : 'var(--color-chorus-light)',
+            border: `1px solid ${isNext ? 'var(--color-accent)' : 'var(--color-chorus-border)'}`
         }}>
             {getRotationLabel(isNext, queueIndex)}
         </span>
@@ -82,9 +82,9 @@ function SingerActiveRequestRow({
     return (
         <div
             style={{
-                background: isNext ? 'rgba(255, 42, 95, 0.15)' : 'var(--color-surface-alt)',
-                border: `1px solid ${isNext ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                borderRadius: 'var(--radius-lg)',
+                background: isNext ? 'var(--color-accent-tint)' : 'var(--color-surface-alt)',
+                border: `var(--border-width) solid ${isNext ? 'var(--color-accent)' : 'var(--color-border)'}`,
+                borderRadius: 'var(--radius-card)',
                 padding: 'var(--space-3) var(--space-4)',
                 display: 'flex',
                 justifyContent: 'space-between',

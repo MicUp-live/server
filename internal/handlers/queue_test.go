@@ -292,6 +292,12 @@ func (s *testQueueStore) UpdateRequest(ctx context.Context, req *models.SongRequ
 	cp := *req
 	cp.UpdatedAt = time.Now().UTC()
 	s.requests[req.ID] = &cp
+	// Mirrors postgres: a request write advances the event queue_version.
+	if s.events != nil && req.EventID != "" {
+		if _, err := s.events.BumpQueueVersion(ctx, req.EventID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -2203,5 +2209,58 @@ func TestQueueHandler_WriteInRequestPolicy(t *testing.T) {
 	}
 	if len(pubResp.Queue) != 1 || !pubResp.Queue[0].IsWriteIn {
 		t.Fatalf("expected public queue item with is_write_in=true, got %+v", pubResp.Queue)
+	}
+}
+
+func TestQueueHandler_SingerCancelKeepsRequestForHostHistory(t *testing.T) {
+	evStore := newTestEventStore()
+	qStore := newTestQueueStore()
+	qStore.events = evStore
+	secret := []byte("test-secret-with-at-least-32-bytes")
+	handler := &QueueHandler{Events: evStore, Requests: qStore, Secret: secret}
+
+	ev := &models.Event{ID: "ev-hist", OwnerID: "host-1", SongbookID: "sb-1", Status: models.EventStatusActive}
+	_ = evStore.CreateEvent(context.Background(), ev)
+	_ = qStore.CreateRequest(context.Background(), &models.SongRequest{ID: "req-hist", EventID: ev.ID, SongTitle: "Africa", SingerName: "Toto", Status: models.StatusPending})
+	token := handler.generateCancelToken("req-hist", ev.ID)
+
+	cancel := func() int {
+		r := httptest.NewRequest(http.MethodDelete, "/api/v1/events/ev-hist/requests/req-hist?cancel_token="+token, nil)
+		r.SetPathValue("id", ev.ID)
+		r.SetPathValue("requestID", "req-hist")
+		w := httptest.NewRecorder()
+		handler.DeleteRequest(w, r)
+		return w.Code
+	}
+	if code := cancel(); code != http.StatusNoContent {
+		t.Fatalf("singer cancel = %d, want 204", code)
+	}
+
+	// The host listing still includes the request, now marked cancelled.
+	list := httptest.NewRequest(http.MethodGet, "/api/v1/events/ev-hist/requests", nil)
+	list.SetPathValue("id", ev.ID)
+	list = list.WithContext(context.WithValue(list.Context(), userContextKey, &models.User{ID: "host-1", IsHost: true}))
+	w := httptest.NewRecorder()
+	handler.ListEventRequests(w, list)
+	if w.Code != http.StatusOK {
+		t.Fatalf("list = %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Requests     []models.SongRequest `json:"requests"`
+		QueueVersion int64                `json:"queue_version"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Requests) != 1 || body.Requests[0].Status != models.StatusCancelled {
+		t.Fatalf("host requests after cancel = %+v, want one cancelled request", body.Requests)
+	}
+	if body.QueueVersion != 1 {
+		t.Fatalf("queue_version after cancel = %d, want 1", body.QueueVersion)
+	}
+
+	// Cancelling again is a no-op 404, not a second state change.
+	if code := cancel(); code != http.StatusNotFound {
+		t.Fatalf("repeat cancel = %d, want 404", code)
 	}
 }

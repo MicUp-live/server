@@ -410,6 +410,7 @@ func (h *QueueHandler) DeleteRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.getQueueService().DeleteRequest(r.Context(), queue.DeleteRequestCmd{
 		EventID: request.EventID, RequestID: request.ID,
+		SingerCancel: !h.isEventHost(r, request.EventID),
 	}); err != nil {
 		if errors.Is(err, queue.ErrRequestNotFound) || errors.Is(err, os.ErrNotExist) {
 			http.Error(w, "request not found", http.StatusNotFound)
@@ -450,6 +451,16 @@ func (h *QueueHandler) isRequestAuthorized(r *http.Request, requestID string, ev
 	}
 	user := UserFromContext(r.Context())
 	return user != nil && user.IsHost && ev != nil && ev.OwnerID == user.ID
+}
+
+// isEventHost reports whether the caller is the signed-in host who owns the event.
+func (h *QueueHandler) isEventHost(r *http.Request, eventID string) bool {
+	user := UserFromContext(r.Context())
+	if user == nil || !user.IsHost {
+		return false
+	}
+	ev, err := h.Events.GetEvent(r.Context(), eventID)
+	return err == nil && ev != nil && ev.OwnerID == user.ID
 }
 
 func (h *QueueHandler) resolveEvent(r *http.Request, id string) (*models.Event, error) {

@@ -225,6 +225,9 @@ func (s *Service) ReorderEventRequests(ctx context.Context, cmd ReorderEventRequ
 type DeleteRequestCmd struct {
 	EventID   string
 	RequestID string
+	// SingerCancel marks a singer's own withdrawal: the request is kept as
+	// cancelled (so the host sees it in History) instead of being removed.
+	SingerCancel bool
 }
 
 // DeleteRequest removes an already-authorized request. Event-backed deletion
@@ -241,10 +244,30 @@ func (s *Service) DeleteRequest(ctx context.Context, cmd DeleteRequestCmd) error
 		return ErrRequestNotFound
 	}
 
+	if cmd.SingerCancel && req.EventID != "" {
+		return s.cancelRequest(ctx, req)
+	}
 	if req.EventID != "" {
 		return s.Requests.DeleteEventRequestAtomic(ctx, req.EventID, req.ID)
 	}
 	return s.Requests.DeleteRequest(ctx, req.ID)
+}
+
+// cancelRequest records a singer withdrawal as a cancelled request. The store
+// update advances queue_version in the same transaction, so polls refresh.
+func (s *Service) cancelRequest(ctx context.Context, req *models.SongRequest) error {
+	switch req.Status {
+	case models.StatusCompleted, models.StatusRejected, models.StatusCancelled:
+		return ErrRequestNotFound
+	}
+	req.Status = models.StatusCancelled
+	if err := s.Requests.UpdateRequest(ctx, req); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return ErrRequestNotFound
+		}
+		return fmt.Errorf("cancel request: %w", err)
+	}
+	return nil
 }
 
 // GetPublicQueue returns sanitized queue items and event metadata.

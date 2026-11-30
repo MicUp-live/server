@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import { useState, useRef, useEffect, useCallback } from 'preact/hooks'
 import { api } from '../../../api/client.js'
 import { showToast } from '../../../components/toastState.js'
@@ -397,7 +398,7 @@ export function useAssistantImport({ songbookId, onComplete }) {
                 columnMapping: parsed.mapping,
                 songs: parsed.songs,
                 isVirtualDJ: parsed.isVirtualDJ,
-                toastMessage: `Loaded ${parsed.songs.length} songs from ${file.name}`,
+                toastMessage: `Loaded ${countLabel(parsed.songs.length, 'song')} from ${file.name}`,
                 auditPayload: null,
             })
         } catch (err) {
@@ -498,7 +499,7 @@ export function useAssistantImport({ songbookId, onComplete }) {
             }
             setImportProgress({ current: songs.length, total: songs.length })
 
-            showToast(`Successfully synced ${songs.length} songs`)
+            showToast(`Synced ${countLabel(songs.length, 'song')}`)
             onComplete?.()
         } catch (err) {
             showToast(err.message || 'Import failed', 'error')

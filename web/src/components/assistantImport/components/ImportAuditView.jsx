@@ -395,7 +395,7 @@ export function ImportAuditView({
                 <button type="button" class="btn btn-secondary" onClick={onResetSource}>
                     Choose Different Source
                 </button>
-                <button type="button" class="btn btn-primary" onClick={onImport} disabled={parsing || includedResultCount === 0}>
+                <button type="button" class="btn btn-go" onClick={onImport} disabled={parsing || includedResultCount === 0}>
                     Import {includedResultCount} Songs
                 </button>
             </div>

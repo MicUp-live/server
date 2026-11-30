@@ -235,8 +235,8 @@
 }
 
 .qr-modal-close:hover {
-    background: var(--color-accent-tint);
-    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
 }
 
 .qr-modal-header {

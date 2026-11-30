@@ -143,7 +143,7 @@
 .profile-avatar-btn.guest:hover,
 .profile-avatar-btn.guest:focus-visible {
     background: var(--color-surface-hover);
-    border-color: var(--color-accent);
+    border-color: var(--color-border-strong);
     box-shadow: var(--shadow-sticker-sm);
 }
 
@@ -270,8 +270,8 @@
 }
 
 .profile-quick-edit-btn:hover {
-    background: var(--color-accent-tint);
-    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
     color: var(--color-text);
 }
 
@@ -330,8 +330,8 @@
 }
 
 .profile-toggle-role-btn:hover:not(:disabled) {
-    background: var(--color-accent-tint);
-    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
     color: var(--color-text);
 }
 
@@ -394,7 +394,7 @@
 }
 
 .profile-item-star {
-    color: var(--color-chorus);
+    color: var(--color-favorite);
 }
 
 .profile-item-label-row {
@@ -408,8 +408,8 @@
     font-weight: var(--font-bold);
     padding: 1px 6px;
     border-radius: var(--radius-full);
-    background: var(--color-chorus-tint-strong);
-    color: var(--color-chorus-light);
+    background: var(--color-favorite-tint-strong);
+    color: var(--color-favorite);
 }
 
 .profile-item-left {

@@ -1,18 +1,10 @@
-import { toasts, showToast } from './toastState.js'
-import './Toast.css'
+import { showToast, dismissToast, TOAST_KEYS } from './toastState.js'
+import { ToastRegion } from './ui/ToastRegion.jsx'
+import './ui/ui.css'
 
-export { showToast }
+export { showToast, dismissToast, TOAST_KEYS }
 
+/** App-shell toast outlet; delegates to the shared ToastRegion. */
 export function Toast() {
-    if (toasts.value.length === 0) return null
-
-    return (
-        <div class="toast-container">
-            {toasts.value.map(toast => (
-                <div key={toast.id} class={`toast toast-${toast.type}`}>
-                    {toast.message}
-                </div>
-            ))}
-        </div>
-    )
+    return <ToastRegion />
 }

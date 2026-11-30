@@ -35,7 +35,7 @@
 .assistant-job-banner {
     margin-bottom: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border-color: var(--color-accent);
+    border-color: var(--color-go);
     text-align: left;
 }
 
@@ -82,10 +82,10 @@
 }
 
 .assistant-mode-tab--active {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-    border: var(--border-width) solid var(--color-ink-dark);
-    box-shadow: var(--shadow-sticker-sm);
+    background: var(--color-go-tint);
+    color: var(--color-go);
+    border: var(--border-width) solid var(--color-go);
+    box-shadow: none;
 }
 
 .assistant-dropzone {
@@ -106,13 +106,13 @@
 
 .assistant-dropzone:hover,
 .assistant-dropzone:focus-visible {
-    border-color: var(--color-accent);
-    background: var(--color-accent-tint);
+    border-color: var(--color-go);
+    background: var(--color-go-tint);
 }
 
 .assistant-dropzone:focus-visible,
 .assistant-disclosure summary:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-go);
     outline-offset: 2px;
 }
 
@@ -136,7 +136,7 @@
 }
 
 .assistant-dropzone-link {
-    color: var(--color-accent);
+    color: var(--color-go);
     text-decoration: underline;
     font-weight: var(--font-medium);
 }
@@ -264,7 +264,7 @@
     display: block;
     font-size: var(--text-xs);
     text-transform: uppercase;
-    color: var(--color-accent);
+    color: var(--color-go);
     font-weight: var(--font-bold);
     letter-spacing: 0.05em;
 }
@@ -347,7 +347,7 @@
     height: 18px;
     padding: 0;
     flex-shrink: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--color-go);
 }
 
 .assistant-prune-hint {
@@ -504,7 +504,7 @@
     width: 18px;
     height: 18px;
     padding: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--color-go);
 }
 
 .assistant-table-wrap {
@@ -516,7 +516,7 @@
 }
 
 .assistant-table-wrap:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-go);
     outline-offset: 2px;
 }
 
@@ -569,7 +569,7 @@
     width: 16px;
     height: 16px;
     padding: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--color-go);
     cursor: pointer;
 }
 
@@ -677,7 +677,7 @@
 
 .assistant-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+    background: var(--color-go);
     transition: width 0.2s ease;
     border-radius: var(--radius-full);
 }

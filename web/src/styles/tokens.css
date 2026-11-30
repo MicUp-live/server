@@ -28,66 +28,75 @@
   --color-text-bright:      #ffffff;                  /* High-luminance white for display headlines on dark bg */
   --color-text-main:        var(--color-text);        /* Legacy alias for primary text */
   --color-ink-dark:         #14110f;                  /* Warm black ink for sticker outlines & dark-on-bright text */
-  --color-on-accent:        var(--color-ink-dark);    /* Accessible dark ink on coral/amber/status fills (5.15:1 on coral) */
+  --color-on-accent:        var(--color-ink-dark);    /* Dark ink on yellow/red fills (11.84:1 on yellow, 6.16:1 on red) */
 
   /* --- Native Scrollbars (WCAG 1.4.11 >= 3:1 thumb contrast) --- */
   --scrollbar-thumb:        #5c6a82;                  /* Scrollbar thumb against dark track */
   --scrollbar-track:        var(--color-surface);     /* Scrollbar track matching primary surface */
 
-  /* --- Brand Primary: Electric Coral --- */
-  --color-accent:           #ff2a5f;                  /* Primary brand coral (buttons, active borders, stage highlight) */
-  --color-accent-hover:     #ff4775;                  /* Lighter coral hover fill (6.01:1 with --color-on-accent) */
-  --color-accent-dark:      #dc1d4c;                  /* Deep coral for decorative strokes/borders (not for dark text) */
-  --color-accent-tint:      rgba(255, 42, 95, 0.14);  /* Soft coral background tint for badges/banners */
-  --color-accent-tint-strong: rgba(255, 42, 95, 0.24); /* Stronger coral tint for called-to-stage rows */
-  --color-accent-border:    rgba(255, 42, 95, 0.48);  /* Coral tint border */
-  --color-accent-glow:      rgba(255, 42, 95, 0.35);  /* Crisp focus-ring accent tint */
+  /* --- Brand Primary: Mic Yellow (small elements only; never large fills) --- */
+  --color-accent:           #f5c842;                  /* Softened mic yellow: outline buttons, active tab, on-stage stripe/badge, focus ring, wordmark */
+  --color-accent-text:      #f5c842;                  /* Yellow text/icons (12.36:1 bg, 11.62:1 surface, 10.61:1 surface-alt, 9.83:1 surface-elevated, 7.13:1 on tint) */
+  --color-accent-hover:     #f7d460;                  /* Lighter yellow hover border */
+  --color-accent-dark:      #c99a1a;                  /* Deep yellow for decorative strokes (not for dark text) */
+  --color-accent-tint:      rgba(245, 200, 66, 0.12); /* Soft yellow wash for hover/active states */
+  --color-accent-tint-strong: rgba(245, 200, 66, 0.2); /* Stronger yellow wash for pressed states */
+  --color-accent-border:    rgba(245, 200, 66, 0.48); /* Yellow tint border */
+  --color-accent-glow:      rgba(245, 200, 66, 0.35); /* Focus-ring accent tint */
   --color-primary:          var(--color-accent);      /* Compatibility alias for primary accent */
 
-  /* --- Brand Secondary: Warm Amber-Gold & Per-Genre Accent Slot --- */
-  --color-chorus:           #f59e0b;                  /* Warm amber spotlight for favorites, up-next, and pitch tags */
-  --color-chorus-light:     #fbbf24;                  /* High-contrast amber text/icon variant on dark surfaces */
-  --color-chorus-tint:      rgba(245, 158, 11, 0.15); /* Soft amber background tint */
-  --color-chorus-tint-strong: rgba(245, 158, 11, 0.25); /* Stronger amber background tint */
-  --color-chorus-border:    rgba(245, 158, 11, 0.45); /* Amber tint border */
-  --color-chorus-glow:      rgba(245, 158, 11, 0.3);  /* Legacy alias for spotlight emphasis */
+  /* --- Brand Secondary: Icon Cyan (on deck, info, sparkles); favorites use --color-favorite --- */
+  --color-chorus:           #2ee6d6;                  /* Cyan for on-deck and info (11.78:1 surface, 9.97:1 elevated) */
+  --color-chorus-light:     #7ff0e6;                  /* Lighter cyan text/icon variant (13.63:1 surface) */
+  --color-chorus-tint:      rgba(46, 230, 214, 0.12); /* Soft cyan background tint */
+  --color-chorus-tint-strong: rgba(46, 230, 214, 0.2); /* Stronger cyan background tint */
+  --color-chorus-border:    rgba(46, 230, 214, 0.45); /* Cyan tint border */
+  --color-chorus-glow:      rgba(46, 230, 214, 0.3);  /* Legacy alias for spotlight emphasis */
+  --color-live:             #5aeb5a;                  /* Mixer channel-LED green: Live Queue, live/open status dots (11.84:1 surface, 10.01:1 elevated) */
+  --color-live-tint:        rgba(90, 235, 90, 0.12);  /* Live hover wash */
+  --color-live-border:      rgba(90, 235, 90, 0.45);  /* Live tint border */
+  --color-live-glow:        rgba(90, 235, 90, 0.55);  /* Static LED halo (never animated) */
+  --color-go:               var(--color-chorus);      /* Positive action on song screens (Request, Submit, Save, Add). Ink on it 12.0:1 */
+  --color-go-hover:         var(--color-chorus-light); /* Hover fill for --color-go (ink 13.89:1) */
+  --color-go-tint:          var(--color-chorus-tint); /* Hover wash for cyan-outlined actions */
+  --color-go-tint-strong:   var(--color-chorus-tint-strong); /* Selected song row / search highlight wash */
+  --color-go-border:        var(--color-chorus-border); /* Cyan tint border */
+  --color-favorite:         var(--color-accent);      /* Mic yellow for favorites: stars, toggles, Favorites tab, favorites list (11.62:1 surface, 9.83:1 elevated) */
+  --color-favorite-tint:    var(--color-accent-tint); /* Soft favorite background tint */
+  --color-favorite-tint-strong: var(--color-accent-tint-strong); /* Selected favorite chip/tab tint */
+  --color-favorite-border:  var(--color-accent-border); /* Favorite tint border */
 
-  --genre-accent:           var(--color-chorus);      /* Per-genre override slot (tags, row stripes, TV; never buttons) */
-  --genre-accent-tint:      var(--color-chorus-tint); /* Genre-accented badge/row tint */
-  --genre-accent-border:    var(--color-chorus-border); /* Genre-accented border */
 
-  /* --- Functional Status Palette (Distinct from Brand Coral) --- */
-  --color-error:            #fda4af;                  /* Desaturated rose error color (8.91:1 on surface-alt, distinct from coral) */
-  --color-error-tint:       rgba(253, 164, 175, 0.14); /* Error banner/badge background tint */
-  --color-error-border:     rgba(253, 164, 175, 0.52); /* Error banner/badge border */
+  /* --- Functional Status Palette (distinct from mic yellow) --- */
+  --color-error:            #ff5a5f;                  /* Icon red for error/danger (6.43:1 bg, 6.05:1 surface, 5.52:1 surface-alt, 5.12:1 elevated; ink on fill 6.16:1) */
+  --color-error-tint:       rgba(255, 90, 95, 0.14);  /* Error banner/badge background tint */
+  --color-error-border:     rgba(255, 90, 95, 0.55);  /* Error banner/badge border */
   --color-danger:           var(--color-error);       /* Alias mapping danger tokens to accessible error rose */
   --color-danger-tint:      var(--color-error-tint);  /* Alias for error background tint */
   --color-danger-border:    var(--color-error-border); /* Alias for error border */
 
-  --color-success:          #34d399;                  /* Accessible emerald green for live/ready/success states */
-  --color-success-tint:     rgba(52, 211, 153, 0.15); /* Success banner/badge background tint */
-  --color-success-border:   rgba(52, 211, 153, 0.45); /* Success banner/badge border */
+  --color-success:          var(--color-live);        /* Success = live LED green #5aeb5a (toasts, success badges/icons). 11.84:1 surface */
+  --color-success-tint:     var(--color-live-tint);   /* Success banner/badge background tint */
+  --color-success-border:   var(--color-live-border); /* Success banner/badge border */
 
-  --color-warning:          #fbbf24;                  /* Accessible warm amber for warnings & paused states */
-  --color-warning-tint:     rgba(251, 191, 36, 0.15); /* Warning banner/badge background tint */
-  --color-warning-border:   rgba(251, 191, 36, 0.45); /* Warning banner/badge border */
+  --color-warning:          #fb923c;                  /* Orange for warnings & paused states, distinct from mic yellow (8.16:1 surface) */
+  --color-warning-tint:     rgba(251, 146, 60, 0.14); /* Warning banner/badge background tint */
+  --color-warning-border:   rgba(251, 146, 60, 0.45); /* Warning banner/badge border */
 
-  --color-info:             #38bdf8;                  /* Accessible sky cyan for sync & informational notices */
-  --color-info-tint:        rgba(56, 189, 248, 0.15); /* Info banner/badge background tint */
-  --color-info-border:      rgba(56, 189, 248, 0.45); /* Info banner/badge border */
+  --color-info:             var(--color-chorus);      /* Icon cyan for sync & informational notices */
+  --color-info-tint:        var(--color-chorus-tint); /* Info banner/badge background tint */
+  --color-info-border:      var(--color-chorus-border); /* Info banner/badge border */
 
-  --color-purple:           #c084fc;                  /* Soft violet for pending-review & collaborator roles */
-  --color-purple-tint:      rgba(192, 132, 252, 0.15); /* Purple badge background tint */
-  --color-purple-border:    rgba(192, 132, 252, 0.4); /* Purple badge border */
 
   --color-brand-discord:    #818cf8;                  /* External Discord support icon/text color */
   --color-brand-discord-tint: rgba(88, 101, 242, 0.14); /* External Discord link tint */
   --color-brand-discord-border: rgba(88, 101, 242, 0.4); /* External Discord link border */
 
+
   /* --- QR & Emotion Symbol Accents --- */
   --color-qr-bg:            #ffffff;                  /* Required white quiet zone for QR code scanning */
   --color-qr-fg:            #0b0b10;                  /* High-contrast QR module foreground */
-  --color-sparkle:          #5ce1ff;                  /* Cyan sparkle sticker accent */
+  --color-sparkle:          #2ee6d6;                  /* Icon cyan sparkle accent (same as --color-chorus) */
   --color-note:             #ff6b35;                  /* Warm orange music-note & excitement-line accent */
 
   /* --- Typography Families & Scale --- */
@@ -123,6 +132,10 @@
   /* --- Layout Dimensions & Touch Targets --- */
   --queue-bar-height: 60px; /* Pinned mobile queue status bar height */
   --touch-target-min: 48px; /* Minimum WCAG / Fitts's Law touch target */
+  --header-height:    72px; /* Sticky app header height; toast region sits below it */
+  --stripe-width:     4px;  /* Genre / status stripe on rows and cards */
+  --stripe-onstage:   6px;  /* Yellow ON STAGE stripe (host row, singer rotation row, TV now-singing card) */
+  --letter-micro:     0.08em; /* Letter-spacing for mono uppercase micro-labels */
 
   /* --- Sticker Radius System (6px cards & buttons; full pill for chips/tags only) --- */
   --radius-card: 6px;     /* Canonical card & panel corner radius */
@@ -143,15 +156,13 @@
   /* --- Flat Offset Sticker Shadows (No Blurred Colored Glows) --- */
   --shadow-sticker-sm:     2px 2px 0 0 #28283c;             /* Crisp small button/chip offset */
   --shadow-sticker:        4px 4px 0 0 #28283c;             /* Standard card/modal offset */
-  --shadow-sticker-accent: 4px 4px 0 0 var(--color-accent); /* Coral-backed sticker highlight */
-  --shadow-sticker-genre:  4px 4px 0 0 var(--genre-accent); /* Genre-accented sticker highlight */
+  --shadow-sticker-accent: 4px 4px 0 0 var(--color-accent); /* Yellow-backed sticker highlight */
 
   --shadow-sm:     var(--shadow-sticker-sm);     /* Flat small shadow */
   --shadow-md:     var(--shadow-sticker);        /* Flat medium shadow */
   --shadow-lg:     var(--shadow-sticker);        /* Flat large shadow */
   --shadow-xl:     6px 6px 0 0 #28283c;          /* Flat modal sheet offset */
   --shadow-glow:   var(--shadow-sticker-accent); /* Flat replacement for legacy glow */
-  --shadow-chorus: var(--shadow-sticker-genre);  /* Flat replacement for legacy chorus glow */
 
   /* --- Transitions --- */
   --transition-fast:   150ms cubic-bezier(0.4, 0, 0.2, 1); /* Micro interactions */

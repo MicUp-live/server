@@ -56,17 +56,21 @@ export async function createShowViaUI(host, {
   submissionDelay = 0,
   maxActivePerSinger = 0,
   kioskPin = '',
+  onFilled,
 }) {
   const { page } = host
   const code = (joinCode || `VIG${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase()
   const title = showTitle || `Vignette Test ${new Date().toISOString().slice(11, 16)}`
 
-  // Click "+ New Show" in header or "Launch" CTA in empty state
-  const newShowBtn = page.getByRole('button', { name: /New Show|Launch/i }).first()
-  await newShowBtn.waitFor({ state: 'visible', timeout: 15000 })
-  await newShowBtn.click()
-
   const dialog = page.locator('[aria-labelledby="create-show-title"]')
+
+  // Click "+ New Show" in header or "Launch" CTA in empty state, unless the
+  // caller already opened the form (e.g. Start Show on a songbook card).
+  if (!(await dialog.isVisible())) {
+    const newShowBtn = page.getByRole('button', { name: /New Show|Launch/i }).first()
+    await newShowBtn.waitFor({ state: 'visible', timeout: 15000 })
+    await newShowBtn.click()
+  }
   await dialog.waitFor({ state: 'visible', timeout: 10000 })
 
   await dialog.locator('input[placeholder*="Irish Pub"]').fill(venueName)
@@ -110,6 +114,9 @@ export async function createShowViaUI(host, {
   if (kioskPin) {
     await dialog.locator('#create-form-kiosk-pin').fill(kioskPin)
   }
+
+  // Lets a beat capture the filled setup form before launch.
+  if (onFilled) await onFilled(dialog)
 
   // Capture created event ID from API response
   const createRespPromise = page.waitForResponse(
@@ -155,6 +162,31 @@ export async function singerOpenEvent(singer, eventId) {
   await page.waitForTimeout(800)
 }
 
+// Opens the song request sheet for the Nth catalog row and returns its locator.
+export async function singerOpenRequestSheet(singer, songIndex = 0) {
+  const { page } = singer
+  // Click a song request button in the catalog list
+  const requestButtons = page.locator('button.btn-go-outline.btn-sm')
+  await requestButtons.first().waitFor({ state: 'visible', timeout: 15000 })
+  const count = await requestButtons.count()
+  const idx = Math.min(songIndex, Math.max(0, count - 1))
+  await requestButtons.nth(idx).click()
+
+  const modal = page.locator('[aria-labelledby="song-request-title"]')
+  await modal.waitFor({ state: 'visible', timeout: 10000 })
+  // Allow SongRequestModal's isOpen effect to finish prefill before typing
+  await page.waitForTimeout(250)
+  return modal
+}
+
+export async function singerCloseRequestSheet(singer) {
+  const modal = singer.page.locator('[aria-labelledby="song-request-title"]')
+  if ((await modal.count()) > 0 && (await modal.isVisible())) {
+    await modal.getByRole('button', { name: /^Close$/i }).first().click()
+    await modal.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
+  }
+}
+
 export async function singerSubmitSong(singer, {
   searchQuery = '',
   singerName,
@@ -170,17 +202,7 @@ export async function singerSubmitSong(singer, {
     await page.waitForTimeout(500)
   }
 
-  // Click a song request button in the catalog list
-  const requestButtons = page.locator('button.btn-primary.btn-sm')
-  await requestButtons.first().waitFor({ state: 'visible', timeout: 15000 })
-  const count = await requestButtons.count()
-  const idx = Math.min(songIndex, Math.max(0, count - 1))
-  await requestButtons.nth(idx).click()
-
-  const modal = page.locator('[aria-labelledby="song-request-title"]')
-  await modal.waitFor({ state: 'visible', timeout: 10000 })
-  // Allow SongRequestModal's isOpen effect to finish prefill before typing
-  await page.waitForTimeout(250)
+  const modal = await singerOpenRequestSheet(singer, songIndex)
 
   const nameInput = modal.locator('input[placeholder*="Freddie" i]')
   const prefilledName = await nameInput.inputValue()
@@ -249,11 +271,11 @@ export async function singerOpenQueueModal(singer) {
   if ((await modal.count()) > 0 && (await modal.isVisible())) {
     return
   }
-  // Queue button in SingerHeader shows either "Queue (N)", "You: #N in line", or "CALLED TO STAGE!"
-  const btn = page
-    .locator('button')
-    .filter({ hasText: /Queue|in line|CALLED TO STAGE|Up Next/i })
-    .first()
+  // Queue button in SingerHeader shows "Live Queue (N)", "You: #N in line", "On deck · #N in line" or "ON STAGE · Head up".
+  const byTestId = page.getByTestId('singer-queue-button')
+  const btn = (await byTestId.count()) > 0
+    ? byTestId.first()
+    : page.locator('button').filter({ hasText: /Queue|in line|ON STAGE|On deck/i }).first()
   await btn.waitFor({ state: 'visible', timeout: 10000 })
   await btn.click()
   await modal.waitFor({ state: 'visible', timeout: 10000 })
@@ -291,7 +313,7 @@ export async function hostActionOnSingerCard(host, singerName, actionLabel) {
   await page.waitForTimeout(400)
 }
 
-export async function hostDeclineSingerCard(host, singerName, reason = 'Song not available right now') {
+export async function hostDeclineSingerCard(host, singerName, reason = 'Song not available right now', { onFilled } = {}) {
   const { page } = host
   await hostActionOnSingerCard(host, singerName, 'Decline')
   const modal = page.locator('[aria-labelledby="decline-modal-title"], .modal-overlay, [role="dialog"]').last()
@@ -300,11 +322,13 @@ export async function hostDeclineSingerCard(host, singerName, reason = 'Song not
   if ((await textarea.count()) > 0) {
     await textarea.fill(reason)
   }
+  // Lets a beat capture the filled decline form before it is sent.
+  if (onFilled) await onFilled(modal)
   await modal.getByRole('button', { name: /Decline Request|Confirm|Decline/i }).last().click()
   await page.waitForTimeout(500)
 }
 
-export async function hostBroadcastAnnouncement(host, message) {
+export async function hostBroadcastAnnouncement(host, message, { onFilled } = {}) {
   const { page } = host
   const openBtn = page
     .locator('.kj-qh-toolbar')
@@ -320,6 +344,8 @@ export async function hostBroadcastAnnouncement(host, message) {
   const textarea = modal.locator('textarea').first()
   await textarea.waitFor({ state: 'visible', timeout: 5000 })
   await textarea.fill(message)
+  // Lets a beat capture the filled modal before it is sent.
+  if (onFilled) await onFilled(modal)
 
   const patchRespPromise = page.waitForResponse(
     (res) => res.url().includes('/api/v1/events') && res.request().method() === 'PATCH',
@@ -339,8 +365,13 @@ export async function hostBroadcastAnnouncement(host, message) {
 
 export async function hostTogglePause(host, action = 'pause') {
   const { page } = host
-  const pattern = action === 'pause' ? /^⏸️?\s*Pause$/i : /^▶️?\s*Resume$/i
-  await page.getByRole('button', { name: pattern }).first().click()
+  const testId = action === 'pause' ? 'host-pause' : 'host-resume'
+  const pattern = action === 'pause' ? /^(⏸️?\s*)?Pause$/i : /^(▶️?\s*)?Resume$/i
+  await page
+    .getByTestId(testId)
+    .or(page.getByRole('button', { name: pattern }))
+    .first()
+    .click()
   await page.waitForTimeout(600)
 }
 
@@ -610,4 +641,19 @@ export async function singerCancelOwnRequest(singer) {
   }
 
   await page.waitForTimeout(600)
+}
+
+/**
+ * Wait until the Stage TV board shows `names` in order: names[0] on stage
+ * (or first in line when nobody is called) and the next three after it.
+ * Uses data-testid hooks from the Stage TV so copy changes don't break it.
+ */
+export async function assertStageBoard(stage, names, { onStage = false, timeout = 15000 } = {}) {
+  await stage.page.waitForFunction(({ names, onStage }) => {
+    const headId = onStage ? 'stage-current-singer' : 'stage-first-in-line'
+    const head = document.querySelector(`[data-testid="${headId}"]`)?.textContent.trim()
+    const next = Array.from(document.querySelectorAll('[data-testid="stage-next-name"]'))
+      .map((el) => el.textContent.trim())
+    return head === names[0] && next.join('|') === names.slice(1, 4).join('|')
+  }, { names, onStage }, { timeout })
 }

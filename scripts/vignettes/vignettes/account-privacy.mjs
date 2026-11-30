@@ -1,3 +1,14 @@
+/**
+ * Scene: A host who is leaving MicUp takes their data and closes their account.
+ *
+ * User stories
+ * - As a new host, I want to register with a password and set up a book and a show so that I have real data to take with me.
+ * - As a host, I want to download my account data as JSON so that I keep a copy of my books and shows.
+ * - As a host, I want account deletion to need an explicit DELETE confirmation so that I can't do it by accident.
+ * - As a former host, I want my login and public show gone after deletion so that nothing of mine stays online.
+ *
+ * Users: one disposable local account registered through the UI and deleted by the scene; local stacks only.
+ */
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'

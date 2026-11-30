@@ -1,3 +1,14 @@
+/**
+ * Scene: A Fair Priority night where newcomers get a fair shot without jumping the people on deck.
+ *
+ * User stories
+ * - As a host, I want returning singers ordered by who sang least recently so that the night stays fair.
+ * - As a first-time singer, I want to be placed fairly among regulars so that I don't wait all night.
+ * - As a host, I want the called and on-deck singers protected from reordering so that nobody is bumped at the mic.
+ * - As a host, I want private singer weights so that I can nudge the rotation without singers seeing it.
+ *
+ * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,
@@ -8,6 +19,7 @@ import {
   singerJoinShow,
   singerOpenQueueModal,
   singerSubmitWriteInSong,
+  assertStageBoard,
 } from '../lib/micup.mjs'
 
 export const name = 'fair-priority-rotation'
@@ -30,18 +42,7 @@ async function assertQueue(host, stage, eventId, expected, onStage = false) {
   if (onStage) assert.equal(body.queue[0].status, 'up_next', `${expected[0]} is called to stage`)
 
   if (expected.length >= 3) {
-    const visibleOnStage = expected.slice(0, 7)
-    await stage.page.waitForFunction((names) => {
-      const stageName = document.querySelector('.stage-grid h1')?.textContent.trim()
-      const deckLabel = Array.from(document.querySelectorAll('.stage-grid div')).find((el) =>
-        el.textContent.trim() === 'ON DECK (UP NEXT)'
-      )
-      const rotation = Array.from(document.querySelectorAll('.stage-up-next-card div'))
-        .map((el) => el.textContent.trim())
-        .filter((text) => names.includes(text))
-      return stageName === names[0] && deckLabel?.nextElementSibling?.textContent.trim() === names[1] &&
-        rotation.join('|') === names.slice(2).join('|')
-    }, visibleOnStage, { timeout: 15000 })
+    await assertStageBoard(stage, expected, { onStage })
   }
 }
 
@@ -118,6 +119,12 @@ export async function run(runner, config) {
     await newSinger.fill('Gale')
     await newSinger.press('Enter')
     await weights.getByText('Gale', { exact: true }).waitFor({ state: 'visible' })
+    await runner.snap(
+      'weights-dialog',
+      'Host pre-sets a private weight for Gale',
+      'Private Singer Weights with the new-singer weight raised and Gale added, before saving.',
+      ['host']
+    )
     const saveResponse = host.page.waitForResponse((response) =>
       new URL(response.url()).pathname === `/api/v1/events/${show.eventId}` &&
       response.request().method() === 'PATCH'

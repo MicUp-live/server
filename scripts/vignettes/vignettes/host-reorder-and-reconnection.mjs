@@ -1,3 +1,14 @@
+/**
+ * Scene: A busy night where the host reshuffles the queue, a singer's phone drops off Wi-Fi, and the show is restarted.
+ *
+ * User stories
+ * - As a host, I want to move a request up while the called singer stays first so that I can fix the order on the fly.
+ * - As a singer whose phone went offline, I want my spot to refresh when I reconnect so that I know where I stand.
+ * - As a singer, I want to see when the show has ended so that I stop waiting.
+ * - As a host, I want to restart an ended show without clearing the queue so that a mistaken End doesn't cost anyone their spot.
+ *
+ * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,
@@ -7,6 +18,7 @@ import {
   singerOpenEvent,
   singerOpenQueueModal,
   singerSubmitWriteInSong,
+  assertStageBoard,
 } from '../lib/micup.mjs'
 
 export const name = 'host-reorder-and-reconnection'
@@ -92,6 +104,7 @@ export async function run(runner, config) {
 
     const expected = ['Avery', 'Casey', 'Blake', 'Drew']
     await assertQueue(stage, show.eventId, expected, true)
+    await assertStageBoard(stage, expected, { onStage: true })
     await runner.snap(
       'host-reorders-around-stage-lock',
       'Host moves Casey ahead while Avery stays on stage',
@@ -114,16 +127,24 @@ export async function run(runner, config) {
     await hostEndShowViaUI(host)
     await singers.Blake.page.getByText('Show Ended', { exact: true }).first()
       .waitFor({ state: 'visible', timeout: 15000 })
+    await stage.page.getByTestId('stage-ended').waitFor({ state: 'visible', timeout: 15000 })
+    assert.equal(await stage.page.getByTestId('stage-qr').count(), 0, 'Ended TV hides the join QR')
     await runner.snap(
       'show-ended-for-singer',
-      'The singer sees the show close',
-      'The singer view reflects the ended show before the host reopens it.',
-      ['host', 'Blake']
+      'The singer and TV see the show close',
+      'The singer view and the TV both show a clean ended state (no stage singer, no QR) before the host reopens it.',
+      ['host', 'stage', 'Blake']
     )
 
     await host.page.getByRole('button', { name: /Restart Show$/ }).click()
     const restartDialog = host.page.getByRole('dialog', { name: /Restart/ })
     await restartDialog.getByRole('checkbox', { name: /Start with a fresh queue/ }).uncheck()
+    await runner.snap(
+      'restart-show-dialog',
+      'Host chooses to keep the queue on restart',
+      'The Restart Show dialog with “Start with a fresh queue” unchecked.',
+      ['host']
+    )
     const restartResponse = host.page.waitForResponse(
       (response) => response.url().endsWith(`/api/v1/events/${show.eventId}/restart`) &&
         response.request().method() === 'POST'
@@ -135,6 +156,10 @@ export async function run(runner, config) {
     await assertQueue(stage, show.eventId, expected, true)
     await singers.Blake.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await singers.Blake.page.getByText(/#3 in line/).first().waitFor({ state: 'visible', timeout: 15000 })
+    // The TV polls on its own timer; wait for it to pick up the reopened show.
+    await stage.page.getByTestId('stage-now').waitFor({ state: 'visible', timeout: 15000 })
+    await stage.page.getByTestId('stage-queue-chip').filter({ hasNotText: /Show ended/i })
+      .waitFor({ state: 'visible', timeout: 15000 })
     await runner.snap(
       'show-restarted-with-queue',
       'Host reopens the show with its queue intact',

@@ -1,3 +1,17 @@
+/**
+ * Scene: A full karaoke night from launch to last call across the host desk, the TV and singers' phones.
+ *
+ * User stories
+ * - As a host, I want to launch a show with manual approval so that I review requests before they reach the rotation.
+ * - As a signed-in singer, I want my name prefilled and my key change kept so that requesting is quick.
+ * - As a guest singer, I want to join with a code and request without an account so that I can sing tonight.
+ * - As a host, I want to accept, decline with a reason, call to stage and mark done so that the rotation keeps moving.
+ * - As a host, I want to broadcast a shout-out and pause requests so that the room hears me and the queue stays manageable.
+ * - As a TV, I want to show who's on stage, who's next and the join QR so that the room follows along.
+ * - As a host, I want History and End Show so that I can review the night and close it cleanly.
+ *
+ * Users: the bootstrapped vignette host and singer plus anonymous guests; the show is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,
@@ -203,7 +217,14 @@ export async function run(runner, config) {
     const s1Label = s1.prefilledName || 'Alex (Member)'
     await hostActionOnSingerCard(host, s1Label, 'Accept')
     await hostActionOnSingerCard(host, 'Jordan (Guest)', 'Accept')
-    await hostDeclineSingerCard(host, 'Casey (Guest)', 'Already sung recently — pick another!')
+    await hostDeclineSingerCard(host, 'Casey (Guest)', 'Already sung recently — pick another!', {
+      onFilled: () => runner.snap(
+        'decline-reason',
+        'Host declines a request with a reason',
+        'The Decline dialog carries the reason the singer will see.',
+        ['host']
+      ),
+    })
 
     await hostSelectTab(host, 'active')
     await waitForPollingSync(6800)
@@ -227,12 +248,19 @@ export async function run(runner, config) {
     await runner.snap(
       'called-to-stage',
       'Singer 1 Called to Stage, Singer 2 On Deck',
-      'Verify Singer 1 sees CALLED TO STAGE alert, Singer 2 sees On Deck / #2, and Stage TV updates.',
+      'Verify Singer 1 sees ON STAGE, Singer 2 sees On Deck / #2, and Stage TV updates.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1']
     )
 
     // 7. Host broadcasts announcement
-    await hostBroadcastAnnouncement(host, 'Last call for karaoke requests in 15 minutes!')
+    await hostBroadcastAnnouncement(host, 'Last call for karaoke requests in 15 minutes!', {
+      onFilled: () => runner.snap(
+        'announcement-drafted',
+        'Host drafts a shout-out',
+        'The Shout Out modal holds the last-call message before it is broadcast.',
+        ['host']
+      ),
+    })
     await waitForPollingSync(6800)
 
     await runner.snap(

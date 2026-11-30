@@ -1,3 +1,14 @@
+/**
+ * Scene: A host loads a catalog from a CSV export and later replaces it.
+ *
+ * User stories
+ * - As a host, I want to preview a CSV import so that I can check the columns before anything changes.
+ * - As a host, I want additive imports to keep my existing songs so that I can top up my catalog.
+ * - As a host, I want a warning I can cancel before a replacement import so that I don't wipe my catalog by mistake.
+ * - As a host, I want a confirmed replacement to publish the new catalog so that singers see the current list.
+ *
+ * Users: the bootstrapped vignette host; the book is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createSongbookViaUI,

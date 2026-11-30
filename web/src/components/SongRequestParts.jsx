@@ -67,7 +67,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
                                 background: isFav ? 'var(--color-chorus-tint)' : 'var(--color-surface-subtle)',
                                 border: `1px solid ${isFav ? 'var(--color-chorus)' : 'var(--color-border)'}`,
                                 color: isFav ? 'var(--color-chorus)' : 'var(--color-text-muted)',
-                                borderRadius: 'var(--radius-full)',
+                                borderRadius: 'var(--radius-btn)',
                                 padding: '4px 12px',
                                 minHeight: '36px',
                                 fontSize: 'var(--text-xs)',
@@ -105,7 +105,7 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 'var(--radius-full)',
+                    borderRadius: 'var(--radius-btn)',
                     lineHeight: 1,
                 }}
             >

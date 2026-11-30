@@ -215,7 +215,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            borderRadius: 'var(--radius-full)',
+                            borderRadius: 'var(--radius-btn)',
                             lineHeight: 1,
                         }}
                         aria-label="Close"

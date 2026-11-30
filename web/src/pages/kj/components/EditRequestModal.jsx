@@ -159,9 +159,9 @@ export function EditRequestModal({
                                     onClick={() => setKeyChange(offset)}
                                     style={{
                                         background: keyChange === offset ? 'var(--color-accent)' : 'var(--color-surface-alt)',
-                                        border: `1px solid ${keyChange === offset ? 'var(--color-accent)' : 'var(--color-border)'}`,
+                                        border: `var(--border-width) solid ${keyChange === offset ? 'var(--color-ink-dark)' : 'var(--color-border)'}`,
                                         color: keyChange === offset ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
-                                        borderRadius: 'var(--radius-full)',
+                                        borderRadius: 'var(--radius-btn)',
                                         padding: '4px 12px',
                                         fontSize: 'var(--text-xs)',
                                         cursor: 'pointer',

@@ -382,7 +382,7 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                                     background: 'var(--color-surface-alt)',
                                     border: '1px solid var(--color-border)',
                                     color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-full)',
+                                    borderRadius: 'var(--radius-btn)',
                                     fontSize: 'var(--text-xs)',
                                     padding: '2px 8px',
                                     cursor: 'pointer'
@@ -397,7 +397,7 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                                     background: 'var(--color-surface-alt)',
                                     border: '1px solid var(--color-border)',
                                     color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-full)',
+                                    borderRadius: 'var(--radius-btn)',
                                     fontSize: 'var(--text-xs)',
                                     padding: '2px 8px',
                                     cursor: 'pointer'
@@ -412,7 +412,7 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                                     background: 'var(--color-surface-alt)',
                                     border: '1px solid var(--color-border)',
                                     color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-full)',
+                                    borderRadius: 'var(--radius-btn)',
                                     fontSize: 'var(--text-xs)',
                                     padding: '2px 8px',
                                     cursor: 'pointer'

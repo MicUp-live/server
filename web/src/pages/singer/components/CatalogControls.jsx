@@ -85,7 +85,7 @@ function FavoriteArtistChip({ artist, isSelected, onSelect }) {
             onClick={() => onSelect(isSelected ? null : artist.display_name)}
             style={{
                 ...selectedStyle,
-                borderRadius: 'var(--radius-full)',
+                borderRadius: 'var(--radius-btn)',
                 padding: '2px 10px',
                 fontSize: 'var(--text-xs)',
                 cursor: 'pointer',
@@ -139,8 +139,8 @@ function FavoriteArtistChips({ catalogFavoriteArtists, activeArtistFilter, onSel
                 onClick={() => onSelectArtistFilter(null)}
                 style={{
                     ...allChipStyle,
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-full)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-btn)',
                     padding: '2px 10px',
                     fontSize: 'var(--text-xs)',
                     cursor: 'pointer',

@@ -82,9 +82,10 @@
 }
 
 .assistant-mode-tab--active {
-    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark));
-    color: var(--color-text-bright);
-    box-shadow: var(--shadow-sm);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border: var(--border-width) solid var(--color-ink-dark);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
 .assistant-dropzone {

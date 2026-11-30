@@ -155,9 +155,8 @@ export function RestartShowModal({
                     <button
                         type="button"
                         onClick={handleRestart}
-                        class="btn btn-primary btn-sm"
+                        class="btn btn-success btn-sm"
                         disabled={restarting || rebinding || (isDetached && !replacementSongbookId)}
-                        style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
                     >
                         {restarting || rebinding ? 'Restarting...' : '🔄 Restart Show Now'}
                     </button>

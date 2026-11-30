@@ -84,7 +84,7 @@ export function DeclineRequestModal({
                                     background: declineReasonText === reason ? 'var(--color-error-tint)' : 'var(--color-surface-alt)',
                                     border: `1px solid ${declineReasonText === reason ? 'var(--color-error)' : 'var(--color-border)'}`,
                                     color: declineReasonText === reason ? 'var(--color-error)' : 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-full)',
+                                    borderRadius: 'var(--radius-btn)',
                                     padding: '4px 10px',
                                     fontSize: 'var(--text-xs)',
                                     cursor: 'pointer',
@@ -131,8 +131,7 @@ export function DeclineRequestModal({
                     </button>
                     <button
                         type="button"
-                        class="btn btn-primary"
-                        style={{ background: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                        class="btn btn-danger"
                         onClick={handleConfirm}
                         disabled={decliningInProgress || !declineReasonText.trim()}
                     >

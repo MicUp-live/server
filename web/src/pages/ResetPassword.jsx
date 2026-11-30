@@ -4,10 +4,11 @@ import { api } from '../api/client'
 import { ErrorBanner } from '../components/Banner'
 
 export function ResetPassword() {
-    const [token, setToken] = useState(() => {
+    const [tokenFromLink] = useState(() => {
         if (typeof window === 'undefined') return ''
         return new URLSearchParams(window.location.search).get('token') || ''
     })
+    const [token, setToken] = useState(tokenFromLink)
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [submitting, setSubmitting] = useState(false)
@@ -77,7 +78,7 @@ export function ResetPassword() {
                     </div>
                 ) : (
                     <form onSubmit={handleSubmit}>
-                        {!token && (
+                        {!tokenFromLink && (
                             <div style={{ marginBottom: 'var(--space-4)' }}>
                                 <label for="reset-token" style={{
                                     display: 'block', marginBottom: 'var(--space-2)',

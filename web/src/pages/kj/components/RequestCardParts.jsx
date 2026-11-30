@@ -34,9 +34,9 @@ const POSITION_BADGES = {
     },
     2: {
         label: '⏳ In the Hole',
-        background: 'var(--color-purple-tint)',
-        color: 'var(--color-purple)',
-        border: '1px solid var(--color-purple-border)',
+        background: 'var(--color-surface-alt)',
+        color: 'var(--color-text-muted)',
+        border: '1px solid var(--color-border-strong)',
     },
 }
 
@@ -48,15 +48,15 @@ const TURN_SUFFIXES = {
 export function getCardStyle(isUpNext, tab) {
     if (isUpNext) {
         return {
-            background: 'var(--color-accent-tint)',
+            background: 'var(--color-surface)',
             border: 'var(--border-width) solid var(--color-accent)',
             boxShadow: 'var(--shadow-sticker-accent)',
         }
     }
     if (tab === 'staging') {
         return {
-            background: 'var(--color-purple-tint)',
-            border: 'var(--border-width) solid var(--color-purple-border)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--color-chorus-border)',
             boxShadow: 'var(--shadow-sticker-sm)',
         }
     }
@@ -157,9 +157,9 @@ function WriteInBadges({ req }) {
             <span style={{
                 fontSize: '0.75rem',
                 fontWeight: 'var(--font-bold)',
-                background: 'var(--color-purple-tint)',
-                color: 'var(--color-purple)',
-                border: '1px solid var(--color-purple-border)',
+                background: 'var(--color-chorus-tint)',
+                color: 'var(--color-chorus-light)',
+                border: '1px solid var(--color-chorus-border)',
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-sm)',
             }}>
@@ -232,9 +232,9 @@ function SingerTurnBadge({ tab, req, singerPerformanceCounts }) {
         <span style={{
             fontSize: '0.75rem',
             fontWeight: 'var(--font-bold)',
-            background: 'var(--color-purple-tint)',
-            color: 'var(--color-purple)',
-            border: '1px solid var(--color-purple-border)',
+            background: 'var(--color-surface-alt)',
+            color: 'var(--color-text-muted)',
+            border: '1px solid var(--color-border-strong)',
             padding: '2px 8px',
             borderRadius: 'var(--radius-sm)',
         }}>

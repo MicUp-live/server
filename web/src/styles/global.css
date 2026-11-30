@@ -208,6 +208,13 @@ input::placeholder {
     box-shadow: none;
 }
 
+.btn-primary:disabled {
+    background: var(--color-surface-alt);
+    color: var(--color-text-dim);
+    border-color: var(--color-border);
+    opacity: 1;
+}
+
 @media (forced-colors: active) {
     .btn,
     .card {

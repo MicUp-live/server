@@ -1,6 +1,6 @@
 .toast-container {
     position: fixed;
-    bottom: calc(var(--queue-bar-height, 60px) + var(--space-4, 1rem));
+    top: calc(var(--space-4, 1rem) + env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 9999;
@@ -31,7 +31,7 @@
 @keyframes toast-slide-up {
     from {
         opacity: 0;
-        transform: translateY(100%);
+        transform: translateY(-100%);
     }
     to {
         opacity: 1;

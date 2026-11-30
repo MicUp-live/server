@@ -134,7 +134,7 @@ function QueueTabs({ tab, setTab, stagingCount, activeCount, historyCount }) {
                 {stagingCount > 0 && (
                     <span style={{
                         fontSize: '0.65rem',
-                        background: 'var(--color-purple)',
+                        background: 'var(--color-chorus)',
                         color: 'var(--color-on-accent)',
                         borderRadius: 'var(--radius-full)',
                         padding: '1px 5px',

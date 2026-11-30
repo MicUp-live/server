@@ -104,12 +104,12 @@ function alertOnDeck(activeMatch, buzzedSet, playChime) {
     buzzedSet.add(key)
     if (areStageAlertsEnabled()) {
         playChime()
-        void sendSingerNotification("⚠️ YOU'RE ON DECK!", {
+        void sendSingerNotification("🎤 YOU'RE ON DECK!", {
             body: `You are next after this song for "${activeMatch.song_title}". Head toward the stage!`,
             tag: `micup-ondeck-${activeMatch.id}`,
         })
     }
-    showToast(`⚠️ You're ON DECK (1 song away) for "${activeMatch.song_title}"!`, 'info')
+    showToast(`🎤 You're ON DECK (1 song away) for "${activeMatch.song_title}"!`, 'info')
 }
 
 export function resolveActiveQueueStatus(queue, targetKey, buzzedSet, playChime) {

@@ -10,7 +10,7 @@
 }
 
 .hero {
-    max-width: 520px;
+    max-width: 640px;
     position: relative;
     z-index: 1;
 }
@@ -21,36 +21,12 @@
     align-items: center;
     justify-content: center;
     margin-bottom: var(--space-5);
-    padding: var(--space-2) var(--space-8);
 }
 
 .hero-brandmark .brand-icon {
     border: var(--border-width) solid var(--color-border-strong);
     border-radius: 26px;
     box-shadow: var(--shadow-sticker);
-}
-
-.hero-symbol {
-    position: absolute;
-    pointer-events: none;
-}
-
-.hero-symbol-sparkle {
-    top: -4px;
-    left: 0;
-    transform: rotate(-8deg);
-}
-
-.hero-symbol-lines {
-    top: 8px;
-    right: -4px;
-    transform: rotate(10deg);
-}
-
-.hero-symbol-note {
-    bottom: -2px;
-    left: 6px;
-    transform: rotate(-12deg);
 }
 
 .hero-title {

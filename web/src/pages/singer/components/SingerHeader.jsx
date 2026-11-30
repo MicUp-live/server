@@ -220,7 +220,7 @@ export function SingerHeader({
     const isCalledUp = !statusInfo.isEnded && (myActiveStatus?.includes('CALLED') || myActiveStatus?.includes('UP NEXT'))
     const queueButtonLabel = getQueueButtonLabel(statusInfo, myActiveStatus, queueCount)
     const title = event?.name || songbook?.name
-    const songsLocationLabel = event && !statusInfo.isEnded ? 'on stage' : 'in catalog'
+    const songsLocationLabel = event && !statusInfo.isEnded ? 'in the book' : 'in catalog'
     const dotShadow = statusInfo.dotGlow ? `0 0 8px ${statusInfo.dotColor}` : 'none'
 
     return (

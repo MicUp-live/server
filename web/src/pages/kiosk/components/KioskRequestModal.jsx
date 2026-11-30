@@ -89,7 +89,7 @@ export function KioskRequestModal({
                     {allowKeyChange && (
                         <div style={{ marginBottom: 'var(--space-4)' }}>
                             <label style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', marginBottom: 'var(--space-1)' }}>
-                                Key / Pitch Change: {keyChange === 0 ? 'Standard Key (0)' : (keyChange > 0 ? `+${keyChange} Semitones` : `${keyChange} Semitones`)}
+                                Key / Pitch Change: {keyChange === 0 ? 'Standard Key (0)' : `${keyChange > 0 ? `+${keyChange}` : keyChange} ${Math.abs(keyChange) === 1 ? 'semitone' : 'semitones'}`}
                             </label>
                             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
                                 {[-3, -2, -1, 0, 1, 2, 3].map(k => (

@@ -166,8 +166,10 @@ export function handleSubmitError({ err, activeEventId, eventDelay, setCooldownR
 
 export function formatKeyPitchLabel(keyChange) {
     if (keyChange === 0) return 'Standard Pitch'
-    if (keyChange > 0) return `+${keyChange} Semitones Higher`
-    return `${keyChange} Semitones Lower`
+    const count = Math.abs(keyChange)
+    const unit = count === 1 ? 'semitone' : 'semitones'
+    if (keyChange > 0) return `+${keyChange} ${unit} higher`
+    return `${keyChange} ${unit} lower`
 }
 
 export function getKeyButtonStyle(isSelected, value) {

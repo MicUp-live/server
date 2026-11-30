@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import { useState, useEffect } from 'preact/hooks'
 import { Spinner } from '../../../components/Spinner.jsx'
 import { filterHostableSongbooks } from '../../../utils/songbookPermissions.js'
@@ -165,7 +166,7 @@ export function CreateShowModal({
                                 required
                             >
                                 {hostableSongbooks.map(sb => (
-                                    <option key={sb.id} value={sb.id}>{sb.name} ({sb.song_count || 0} songs)</option>
+                                    <option key={sb.id} value={sb.id}>{sb.name} ({countLabel(sb.song_count || 0, 'song')})</option>
                                 ))}
                             </select>
                             {(() => {

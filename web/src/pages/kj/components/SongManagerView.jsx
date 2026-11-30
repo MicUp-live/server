@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import { useState, useRef, useMemo, useEffect } from 'preact/hooks'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { api } from '../../../api/client.js'
@@ -114,7 +115,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
             const csvContent = generateSongbookCSV(songList)
             const safeName = (targetSongbook.name || 'songbook').replace(/[^a-zA-Z0-9_-]/g, '_')
             downloadCSV(csvContent, `${safeName}_catalog.csv`)
-            showToast(`Exported ${songList.length} songs to CSV!`)
+            showToast(`Exported ${countLabel(songList.length, 'song')} to CSV`)
         } catch (err) {
             console.error('Failed to export CSV:', err)
             showToast('Failed to export CSV', 'error')
@@ -204,7 +205,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
             await api.post(`/songbooks/${songbook.id}/songs/batch-delete`, {
                 song_ids: Array.from(selectedSongIds),
             })
-            showToast(`Deleted ${count} songs`)
+            showToast(`Deleted ${countLabel(count, 'song')}`)
             setSelectedSongIds(new Set())
             await loadSongs(songbook)
             onSongsChanged?.()
@@ -339,7 +340,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                             placeholder="Video URL (optional)"
                         />
                     </div>
-                    <button class="btn btn-primary btn-sm" style={{ minWidth: '100px' }}>+ Add Song</button>
+                    <button class="btn btn-go btn-sm" style={{ minWidth: '100px' }}>+ Add Song</button>
                 </form>
             </details>
 
@@ -418,8 +419,8 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                     <div
                                         class="card kj-sm-song-card"
                                         style={{
-                                            background: isSelected ? 'var(--color-accent-tint)' : 'var(--color-surface)',
-                                            borderColor: isSelected ? 'var(--color-accent)' : 'var(--color-border)',
+                                            background: isSelected ? 'var(--color-go-tint)' : 'var(--color-surface)',
+                                            borderColor: isSelected ? 'var(--color-go)' : 'var(--color-border)',
                                         }}
                                     >
                                         <input
@@ -445,7 +446,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                                     </span>
                                                 )}
                                                 {song.genre && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'var(--genre-accent-tint)', color: 'var(--genre-accent)', border: '1px solid var(--genre-accent-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
+                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--color-text-muted)', background: 'transparent', border: '1px solid var(--color-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
                                                         {song.genre}
                                                     </span>
                                                 )}

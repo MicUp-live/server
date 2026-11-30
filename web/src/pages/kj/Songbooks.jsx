@@ -1,3 +1,4 @@
+import { countLabel } from '../../utils/plural.js'
 import { useEffect, useState } from 'preact/hooks'
 import { api } from '../../api/client.js'
 import { AssistantImport } from '../../components/AssistantImport.jsx'
@@ -187,7 +188,7 @@ export function Songbooks() {
             const csvContent = generateSongbookCSV(songList)
             const safeName = (songbook.name || 'songbook').replace(/[^a-zA-Z0-9_-]/g, '_')
             downloadCSV(csvContent, `${safeName}_catalog.csv`)
-            showToast(`Exported ${songList.length} songs to CSV!`)
+            showToast(`Exported ${countLabel(songList.length, 'song')} to CSV`)
         } catch (err) {
             console.error('Failed to export CSV:', err)
             showToast('Failed to export CSV', 'error')

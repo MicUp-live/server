@@ -112,7 +112,7 @@ export function LiveQueue({ id }) {
     }
 
     return (
-        <div class="kj-page-shell">
+        <div class="kj-page-shell kj-live-shell">
             {/* Keep the queue, poller, and dialogs tied to the selected show. */}
             <SelectedShowQueue
                 key={selectedEventId}
@@ -218,6 +218,28 @@ function SelectedShowQueue({
         mutations.updateStatus(request, newStatus, reasonOverride)
     }, [mutations])
 
+    const nextSinger = useMemo(() => {
+        const onStage = requests.filter(r => r.status === 'up_next')
+        const waiting = requests.filter(r => r.status === 'accepted')
+        const upcoming = waiting[0] || null
+        const disabled = (onStage.length === 0 && !upcoming) || currentEvent?.status === 'ended'
+        let title = 'Nobody is waiting in the queue'
+        if (onStage.length && upcoming) title = `Mark ${onStage.map(r => r.singer_name).join(', ')} done and call ${upcoming.singer_name}`
+        else if (onStage.length) title = `Mark ${onStage.map(r => r.singer_name).join(', ')} done`
+        else if (upcoming) title = `Call ${upcoming.singer_name} to the stage`
+        return {
+            disabled,
+            title,
+            onClick: async () => {
+                for (const req of onStage) {
+                    const done = await mutations.updateStatus(req, 'completed')
+                    if (!done) return
+                }
+                if (upcoming) await mutations.updateStatus(upcoming, 'up_next')
+            },
+        }
+    }, [requests, currentEvent?.status, mutations])
+
     const singerPerformanceCounts = useMemo(() => {
         const counts = {}
         for (const r of requests) {
@@ -256,29 +278,16 @@ function SelectedShowQueue({
                 onOpenSettingsModal={() => setShowSettingsModal(true)}
                 soundEnabled={soundEnabled}
                 onToggleSound={onToggleSound}
+                nextSinger={queue ? nextSinger : null}
             />
 
             {loadError && (
-                <div class="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)', padding: 'var(--space-3) var(--space-4)', borderColor: 'var(--color-error-border)', background: 'var(--color-error-tint)', color: 'var(--color-error)' }} role="alert">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                        <span aria-hidden="true">⚠️</span>
-                        <span>{loadError}</span>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" onClick={loadHostData} disabled={loading}>
+                <div class="kj-inline-alert" role="alert">
+                    <span>{loadError}</span>
+                    <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" onClick={loadHostData} disabled={loading}>
                         {loading ? 'Retrying...' : 'Retry'}
                     </button>
                 </div>
-            )}
-
-            {currentEvent && queue && (
-                <QueueStats
-                    currentEvent={currentEvent}
-                    activeCount={activeRequests.length}
-                    completedCount={requests.filter(r => r.status === 'completed').length}
-                    totalCount={requests.length}
-                    uniqueSingersCount={uniqueSingersCount}
-                    onOpenWeightsModal={(singer = '') => setWeightsModal({ open: true, singer })}
-                />
             )}
 
             {currentEvent && !queue && !loadError && !queueError && (
@@ -286,11 +295,11 @@ function SelectedShowQueue({
             )}
 
             {currentEvent && !queue && !loadError && queueError && (
-                <div class="card" role="alert">
-                    <p>Could not load the show queue.</p>
+                <div class="kj-inline-alert" role="alert">
+                    <span>Could not load the show queue.</span>
                     <button
                         type="button"
-                        class="btn btn-secondary btn-sm"
+                        class="ui-btn ui-btn--secondary ui-btn--sm"
                         onClick={() => {
                             setQueueError(false)
                             refreshQueue()
@@ -305,6 +314,16 @@ function SelectedShowQueue({
                 <RequestList
                     tab={tab}
                     setTab={setTab}
+                    tabsAside={currentEvent && queue ? (
+                        <QueueStats
+                            currentEvent={currentEvent}
+                            activeCount={activeRequests.length}
+                            completedCount={requests.filter(r => r.status === 'completed').length}
+                            totalCount={requests.length}
+                            uniqueSingersCount={uniqueSingersCount}
+                            onOpenWeightsModal={(singer = '') => setWeightsModal({ open: true, singer })}
+                        />
+                    ) : null}
                     loading={loading}
                     loadError={loadError}
                     onRetry={loadHostData}

@@ -364,8 +364,8 @@ export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent
                     <button
                         type="button"
                         onClick={handleEndShow}
-                        class="btn btn-secondary btn-sm"
-                        style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', borderColor: 'var(--color-error-border)', minHeight: '32px', flexShrink: 0 }}
+                        class="ui-btn ui-btn--destructive ui-btn--sm"
+                        style={{ flexShrink: 0 }}
                     >
                         End Show
                     </button>

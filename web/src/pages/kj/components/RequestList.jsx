@@ -1,10 +1,11 @@
 import { Spinner } from '../../../components/Spinner.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Card, MicroLabel } from '../../../components/ui/Card.jsx'
 import { RequestCard } from './RequestCard.jsx'
 
 function getEmptyQueueContent(tab, autoAccept) {
     if (tab === 'staging') {
         return {
-            icon: '📥',
             title: 'Staging inbox is empty',
             description: autoAccept
                 ? 'Auto-Accept is ON: incoming singer requests automatically enter the active queue.'
@@ -13,13 +14,11 @@ function getEmptyQueueContent(tab, autoAccept) {
     }
     if (tab === 'active') {
         return {
-            icon: '🎤',
             title: 'No active requests in queue',
             description: 'Singers can request songs from your digital songbook URL or QR code.',
         }
     }
     return {
-        icon: '🎤',
         title: 'No history yet',
         description: 'Songs marked as completed will appear here.',
     }
@@ -27,43 +26,16 @@ function getEmptyQueueContent(tab, autoAccept) {
 
 function LoadErrorState({ loadError, loading, onRetry }) {
     return (
-        <div style={{
-            background: 'var(--color-surface)',
-            border: 'var(--border-width) solid var(--color-error-border)',
-            borderRadius: 'var(--radius-card)',
-            padding: 'var(--space-8) var(--space-6)',
-            marginTop: 'var(--space-4)',
-            marginBottom: 'var(--space-6)',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 'var(--space-4)',
-            boxShadow: 'var(--shadow-sticker)',
-        }} role="alert">
-            <div style={{ fontSize: '3.5rem' }} aria-hidden="true">⚠️</div>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                Lookup Error
-            </div>
-            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: 'var(--color-text)' }}>
-                Failed to Load Host Data
-            </h3>
-            <p style={{ margin: 0, maxWidth: '580px', fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
-                {loadError}. Please check your connection and try again.
-            </p>
+        <Card tone="error" pad="lg" class="kj-state-card" role="alert">
+            <MicroLabel>Lookup error</MicroLabel>
+            <h3 class="kj-state-title">Failed to Load Host Data</h3>
+            <p class="kj-state-copy">{loadError}. Please check your connection and try again.</p>
             {onRetry && (
-                <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center', marginTop: 'var(--space-2)' }}>
-                    <button
-                        type="button"
-                        onClick={onRetry}
-                        class="btn btn-primary"
-                        disabled={loading}
-                    >
-                        {loading ? 'Retrying...' : '🔄 Retry'}
-                    </button>
-                </div>
+                <Button variant="secondary" icon="refresh" onClick={onRetry} disabled={loading}>
+                    {loading ? 'Retrying...' : 'Retry'}
+                </Button>
             )}
-        </div>
+        </Card>
     )
 }
 
@@ -72,122 +44,67 @@ function NoEventState({ events, onLaunchShow, onSelectEventId }) {
     const firstEventLabel = firstEvent ? (firstEvent.venue_name || firstEvent.name) : ''
 
     return (
-        <div style={{
-            background: 'var(--color-surface)',
-            border: 'var(--border-width) solid var(--color-border)',
-            borderRadius: 'var(--radius-card)',
-            padding: 'var(--space-8) var(--space-6)',
-            marginTop: 'var(--space-4)',
-            marginBottom: 'var(--space-6)',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 'var(--space-4)',
-            boxShadow: 'var(--shadow-sticker)',
-        }}>
-            <div style={{ fontSize: '3.5rem' }}>🎤</div>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                Event Required For Live Queues
-            </div>
-            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: 'var(--color-text)' }}>
-                A Queue Cannot Be Started Without an Event
-            </h3>
-            <p style={{ margin: 0, maxWidth: '580px', fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
-                Songbooks are your master song catalog. Singer queues, live requests, and TV stage screens belong strictly to live events. Create a new show or select an existing show to start your queue!
+        <Card pad="lg" class="kj-state-card">
+            <MicroLabel>No show selected</MicroLabel>
+            <h3 class="kj-state-title">Start a show to open the queue</h3>
+            <p class="kj-state-copy">
+                Songbooks hold your catalog. Singer requests, the live queue, and the Stage TV belong to a show.
+                Create a new show or pick an existing one.
             </p>
-            <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center', marginTop: 'var(--space-2)' }}>
-                <button
-                    type="button"
-                    onClick={onLaunchShow}
-                    class="btn btn-primary"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: 'var(--space-3) var(--space-6)', fontSize: 'var(--text-base)' }}
-                >
-                    <span>🚀</span>
-                    <span>Launch Tonight's Show</span>
-                </button>
+            <div class="kj-state-actions">
+                <Button variant="primary" icon="plus" onClick={onLaunchShow}>
+                    Launch Tonight's Show
+                </Button>
                 {firstEvent && (
-                    <button
-                        type="button"
-                        onClick={() => onSelectEventId(firstEvent.id)}
-                        class="btn btn-secondary"
-                        style={{ padding: 'var(--space-3) var(--space-6)', fontSize: 'var(--text-base)' }}
-                    >
+                    <Button variant="secondary" onClick={() => onSelectEventId(firstEvent.id)}>
                         Select {`${firstEventLabel} (${firstEvent.join_code})`}
-                    </button>
+                    </Button>
                 )}
             </div>
-        </div>
+        </Card>
     )
 }
 
-function QueueTabs({ tab, setTab, stagingCount, activeCount, historyCount }) {
+function QueueTabs({ tab, setTab, stagingCount, activeCount, historyCount, aside }) {
+    const items = [
+        { id: 'staging', label: `Staging (${stagingCount})`, flag: stagingCount > 0 },
+        { id: 'active', label: `Queue (${activeCount})` },
+        { id: 'history', label: `History (${historyCount})` },
+    ]
     return (
-        <div class="kj-queue-tabs">
-            <button
-                type="button"
-                onClick={() => setTab('staging')}
-                class={`kj-queue-tab${tab === 'staging' ? ' is-staging-active' : ''}`}
-            >
-                <span class="kj-tab-label-full">📥 Staging Inbox ({stagingCount})</span>
-                <span class="kj-tab-label-short">📥 Staging ({stagingCount})</span>
-                {stagingCount > 0 && (
-                    <span style={{
-                        fontSize: '0.65rem',
-                        background: 'var(--color-chorus)',
-                        color: 'var(--color-on-accent)',
-                        borderRadius: 'var(--radius-full)',
-                        padding: '1px 5px',
-                        fontWeight: 'bold',
-                    }}>
-                        New
-                    </span>
-                )}
-            </button>
-            <button
-                type="button"
-                onClick={() => setTab('active')}
-                class={`kj-queue-tab${tab === 'active' ? ' is-active' : ''}`}
-            >
-                <span class="kj-tab-label-full">🎤 Active Queue ({activeCount})</span>
-                <span class="kj-tab-label-short">🎤 Queue ({activeCount})</span>
-            </button>
-            <button
-                type="button"
-                onClick={() => setTab('history')}
-                class={`kj-queue-tab${tab === 'history' ? ' is-active' : ''}`}
-            >
-                <span class="kj-tab-label-full">📜 Completed / History ({historyCount})</span>
-                <span class="kj-tab-label-short">📜 History ({historyCount})</span>
-            </button>
+        <div class="kj-tabs-row">
+            <div class="ui-tabs kj-queue-tabs" role="tablist" aria-label="Queue sections">
+                {items.map(item => (
+                    <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === item.id ? 'true' : 'false'}
+                        onClick={() => setTab(item.id)}
+                        class={`ui-tab kj-queue-tab${tab === item.id ? ' is-active' : ''}`}
+                        data-testid={`host-tab-${item.id}`}
+                    >
+                        <span>{item.label}</span>
+                        {item.flag && <span class="kj-tab-flag" aria-label="new requests" />}
+                    </button>
+                ))}
+            </div>
+            {aside}
         </div>
     )
 }
 
 function EmptyQueueState({ tab, autoAccept }) {
-    const { icon, title, description } = getEmptyQueueContent(tab, autoAccept)
-
+    const { title, description } = getEmptyQueueContent(tab, autoAccept)
     return (
-        <div style={{
-            textAlign: 'center',
-            padding: 'var(--space-12)',
-            background: 'var(--color-surface)',
-            border: '1px dashed var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
-            color: 'var(--color-text-muted)'
-        }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: 'var(--space-2)' }}>
-                {icon}
-            </div>
-            <h3 style={{ margin: 0, color: 'var(--color-text)' }}>
-                {title}
-            </h3>
-            <p style={{ margin: 'var(--space-2) 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-text-dim)' }}>
-                {description}
-            </p>
+        <div class="kj-empty" data-testid={`host-empty-${tab}`}>
+            <h3 class="kj-state-title">{title}</h3>
+            <p class="kj-state-copy">{description}</p>
         </div>
     )
 }
+
+const COLUMNS = ['#', 'Singer', 'Song', 'Key / notes', 'Wait', 'Status', '']
 
 function QueueContent({ loading, displayedRequests, tab, currentEvent, ...cardProps }) {
     if (loading) {
@@ -197,7 +114,12 @@ function QueueContent({ loading, displayedRequests, tab, currentEvent, ...cardPr
         return <EmptyQueueState tab={tab} autoAccept={Boolean(currentEvent?.auto_accept)} />
     }
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+        <div class={`kj-table kj-table--${tab}`} role="table" aria-label="Song requests" data-testid="host-queue-table">
+            <div class="kj-row kj-row--head" role="row">
+                {COLUMNS.map((label, i) => (
+                    <div key={i} class="kj-cell" role="columnheader">{label}</div>
+                ))}
+            </div>
             {displayedRequests.map((req, index) => (
                 <RequestCard
                     key={req.id}
@@ -219,24 +141,22 @@ export function RequestList({
     loadError = null,
     onRetry,
     currentEvent,
-    currentRound = 1,
     stagingRequests = [],
     activeRequests = [],
     historyRequests = [],
     singerPerformanceCounts = {},
     copiedId = null,
     onMoveRequest,
-    onUpdateRequestRound,
     onUpdateStatus,
     onDeferRequest,
     onDeleteRequest,
     onCopySongInfo,
     onEditRequest,
     onOpenWeightsModal,
-    onAdvanceRound,
     onLaunchShow,
     onSelectEventId,
     events = [],
+    tabsAside = null,
 }) {
     if (loadError) {
         return <LoadErrorState loadError={loadError} loading={loading} onRetry={onRetry} />
@@ -259,17 +179,15 @@ export function RequestList({
     const displayedRequests = tabRequests[tab] ?? historyRequests
 
     return (
-        <div>
-            {/* Tabs */}
+        <section class="kj-queue-section">
             <QueueTabs
                 tab={tab}
                 setTab={setTab}
                 stagingCount={stagingRequests.length}
                 activeCount={activeRequests.length}
                 historyCount={historyRequests.length}
+                aside={tabsAside}
             />
-
-            {/* Request Cards */}
             <QueueContent
                 loading={loading}
                 displayedRequests={displayedRequests}
@@ -277,10 +195,8 @@ export function RequestList({
                 currentEvent={currentEvent}
                 activeRequests={activeRequests}
                 singerPerformanceCounts={singerPerformanceCounts}
-                currentRound={currentRound}
                 copiedId={copiedId}
                 onMoveRequest={onMoveRequest}
-                onUpdateRequestRound={onUpdateRequestRound}
                 onUpdateStatus={onUpdateStatus}
                 onDeferRequest={onDeferRequest}
                 onDeleteRequest={onDeleteRequest}
@@ -288,6 +204,6 @@ export function RequestList({
                 onEditRequest={onEditRequest}
                 onOpenWeightsModal={onOpenWeightsModal}
             />
-        </div>
+        </section>
     )
 }

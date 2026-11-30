@@ -210,7 +210,7 @@ export function EditRequestModal({
                         </button>
                         <button
                             type="submit"
-                            class="btn btn-primary"
+                            class="btn btn-go"
                             disabled={editingInProgress || !singerName.trim() || !songTitle.trim()}
                         >
                             {editingInProgress ? 'Saving...' : 'Save Changes'}

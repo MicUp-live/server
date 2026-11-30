@@ -157,7 +157,7 @@ export function EditSongModal({ editingSong, onChange, onClose, onSave }) {
                         <button type="button" class="btn btn-secondary btn-sm" onClick={onClose}>
                             Cancel
                         </button>
-                        <button type="submit" class="btn btn-primary btn-sm">
+                        <button type="submit" class="btn btn-go btn-sm">
                             Save Changes
                         </button>
                     </div>

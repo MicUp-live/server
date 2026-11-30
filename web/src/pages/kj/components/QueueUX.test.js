@@ -87,8 +87,8 @@ test('RequestCard history tab renders status badges, decline reason, and suppres
             )
         })
         const textCompleted = rootCompleted.textContent
-        assert.match(textCompleted, /✓ Completed/)
-        assert.match(textCompleted, /✨ 1st song/)
+        assert.match(textCompleted, /DONE/)
+        assert.match(textCompleted, /1st song/)
 
         // 2. Declined card with decline reason
         const rootDeclined = new TestNode('div')
@@ -109,10 +109,10 @@ test('RequestCard history tab renders status badges, decline reason, and suppres
             )
         })
         const textDeclined = rootDeclined.textContent
-        assert.match(textDeclined, /✗ Declined/)
+        assert.match(textDeclined, /DECLINED/)
         assert.match(textDeclined, /Declined: Duplicate song in this round/)
         // Suppresses 1st song badge
-        assert.doesNotMatch(textDeclined, /✨ 1st song/)
+        assert.doesNotMatch(textDeclined, /1st song/)
 
         // 3. Cancelled card
         const rootCancelled = new TestNode('div')
@@ -127,15 +127,15 @@ test('RequestCard history tab renders status badges, decline reason, and suppres
             )
         })
         const textCancelled = rootCancelled.textContent
-        assert.match(textCancelled, /Cancelled/)
-        assert.doesNotMatch(textCancelled, /✨ 1st song/)
+        assert.match(textCancelled, /CANCELLED/)
+        assert.doesNotMatch(textCancelled, /1st song/)
     } finally {
         globalThis.document = beforeDocument
         await vite.close()
     }
 })
 
-test('SingerPublicRotation labels up_next as On Stage and the next accepted as On Deck', async () => {
+test('SingerPublicRotation labels up_next as ON STAGE and the next accepted as ON DECK', async () => {
     const vite = await createServer({
         root: fileURLToPath(new URL('../../../../', import.meta.url)),
         optimizeDeps: { noDiscovery: true, include: [] },
@@ -172,8 +172,8 @@ test('SingerPublicRotation labels up_next as On Stage and the next accepted as O
             )
         })
         const text1 = rootWithUpNext.textContent
-        assert.match(text1, /On Stage/)
-        assert.match(text1, /On Deck/)
+        assert.match(text1, /ON STAGE/)
+        assert.match(text1, /ON DECK/)
 
         // Case 2: nobody is up_next, item 0 is accepted
         const rootNoUpNext = new TestNode('div')
@@ -194,8 +194,8 @@ test('SingerPublicRotation labels up_next as On Stage and the next accepted as O
             )
         })
         const text2 = rootNoUpNext.textContent
-        assert.doesNotMatch(text2, /On Stage/)
-        assert.match(text2, /On Deck/)
+        assert.doesNotMatch(text2, /ON STAGE/)
+        assert.match(text2, /ON DECK/)
     } finally {
         globalThis.document = beforeDocument
         await vite.close()
@@ -449,8 +449,8 @@ test('SingerPublicRotation and SingerActiveRequests omit round clutter and show 
         const textRot = rootRot.textContent
         assert.match(textRot, /Full Room Rotation \(2 in line\)/)
         assert.doesNotMatch(textRot, /Round 1/)
-        assert.match(textRot, /On Stage/)
-        assert.match(textRot, /On Deck/)
+        assert.match(textRot, /ON STAGE/)
+        assert.match(textRot, /ON DECK/)
 
         // 2. Active requests wait estimates
         const rootReqs = new TestNode('div')
@@ -472,8 +472,11 @@ test('SingerPublicRotation and SingerActiveRequests omit round clutter and show 
             )
         })
         const textReqs = rootReqs.textContent
-        assert.match(textReqs, /#1 in line • Up next/)
-        assert.match(textReqs, /#2 in line • ~4m wait/)
+        assert.match(textReqs, /#1 in line/)
+        assert.match(textReqs, /Up next/)
+        assert.match(textReqs, /ON DECK/)
+        assert.match(textReqs, /#2 in line/)
+        assert.match(textReqs, /~4m wait/)
         assert.doesNotMatch(textReqs, /Round 1/)
         assert.doesNotMatch(textReqs, /In Reserve/)
     } finally {

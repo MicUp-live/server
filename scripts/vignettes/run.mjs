@@ -8,6 +8,8 @@ import { bootstrapBotAccounts } from './lib/bootstrap.mjs'
 import { VignetteRunner, findChromeExecutable, hasFailingFindings } from './lib/runner.mjs'
 import * as accountPrivacy from './vignettes/account-privacy.mjs'
 import * as favoritesAndEdgeCases from './vignettes/favorites-and-edge-cases.mjs'
+import * as doorsOpen from './vignettes/doors-open.mjs'
+import * as firstVisitAndAccount from './vignettes/first-visit-and-account.mjs'
 import * as fairPriorityRotation from './vignettes/fair-priority-rotation.mjs'
 import * as hostReorderAndReconnection from './vignettes/host-reorder-and-reconnection.mjs'
 import * as kioskPatronSession from './vignettes/kiosk-patron-session.mjs'
@@ -34,6 +36,8 @@ const VIGNETTES = {
   [songbookCatalogManagement.name]: songbookCatalogManagement,
   [songbookImportManagement.name]: songbookImportManagement,
   [accountPrivacy.name]: accountPrivacy,
+  [firstVisitAndAccount.name]: firstVisitAndAccount,
+  [doorsOpen.name]: doorsOpen,
 }
 
 function parseArgs(argv) {

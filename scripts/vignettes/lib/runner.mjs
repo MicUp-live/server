@@ -47,6 +47,29 @@ export function hasFailingFindings(findings) {
   return findings.some(({ severity }) => severity === 'high' || severity === 'medium')
 }
 
+/**
+ * Wait (max 1.5s) for finite CSS animations/transitions, such as a drawer
+ * sliding in, to finish so screenshots never catch a sheet mid-slide.
+ * Infinite animations (spinners, pulses) are ignored.
+ */
+async function settleAnimations(page) {
+  try {
+    await page.evaluate(() => {
+      const finite = document.getAnimations().filter((a) => {
+        const t = a.effect?.getComputedTiming?.()
+        return a.playState === 'running' && t && Number.isFinite(t.endTime)
+      })
+      if (finite.length === 0) return null
+      return Promise.race([
+        Promise.allSettled(finite.map((a) => a.finished)),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]).then(() => null)
+    })
+  } catch {
+    // Page navigating or closed; take the screenshot anyway.
+  }
+}
+
 export class VignetteRunner {
   constructor({ baseUrl, outDir, headed = false, slowMo = 0, vignetteName = 'vignette' }) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
@@ -59,6 +82,7 @@ export class VignetteRunner {
     this.beats = []
     this.findings = []
     this.pendingResponses = new Set()
+    this.expectedFailures = []
     this.startedAt = new Date().toISOString()
     this.beatCounter = 0
   }
@@ -123,6 +147,7 @@ export class VignetteRunner {
           text.includes('Failed to load resource: the server responded with a status of 404')
         ) return
         if (actor.expectedOffline && text.includes('net::ERR_INTERNET_DISCONNECTED')) return
+        if (this._matchExpectedConsole(id, text)) return
         if (
           text.includes('[MicUp API] POST') &&
           ((text.includes('-> 409') && text.includes('error: max_active_limit')) ||
@@ -163,6 +188,7 @@ export class VignetteRunner {
     } catch {
       // Response body unavailable
     }
+    if (this._matchExpectedResponse(actor.id, res.request().method(), status, url)) return
     if (res.request().method() === 'DELETE' && new URL(url).pathname.endsWith('/auth/me')) {
       responseBody = ''
     }
@@ -210,6 +236,40 @@ export class VignetteRunner {
     })
   }
 
+  /**
+   * Declares an HTTP failure a beat provokes on purpose (an invalid token, an
+   * unknown URL). Matching responses, the browser/API console errors they cause,
+   * and an error banner matching `alert` are not findings; say so in the beat notes.
+   * Returns a function that removes the expectation.
+   */
+  expectFailure({ actor, method = null, status, url, alert = null }) { // status: a code or a list of codes
+    const entry = { actor, method: method ? method.toUpperCase() : null, status, url, alert }
+    this.expectedFailures.push(entry)
+    return () => {
+      this.expectedFailures = this.expectedFailures.filter((item) => item !== entry)
+    }
+  }
+
+  _matchExpectedResponse(actorId, method, status, url) {
+    return this.expectedFailures.find((item) =>
+      item.actor === actorId &&
+      [].concat(item.status).includes(status) &&
+      (!item.method || item.method === method) &&
+      item.url.test(url)
+    )
+  }
+
+  _matchExpectedConsole(actorId, text) {
+    return this.expectedFailures.some((item) => {
+      if (item.actor !== actorId) return false
+      const statuses = [].concat(item.status)
+      if (statuses.some((code) => text.includes(`the server responded with a status of ${code}`))) return true
+      const api = text.match(/^\[MicUp API\] (\w+) (\S+) -> (\d+)/)
+      return Boolean(api && statuses.includes(Number(api[3])) &&
+        (!item.method || item.method === api[1]) && item.url.test(api[2]))
+    })
+  }
+
   recordFinding(finding) {
     const entry = {
       at: new Date().toISOString(),
@@ -223,10 +283,14 @@ export class VignetteRunner {
 
   async _inspectPageHealth(actor, beatTitle) {
     const { page, id } = actor
+    if (page.url() === 'about:blank') return
     try {
-      const checks = await page.evaluate(() => {
+      // Mobile contexts (isMobile) widen the layout viewport to fit overflowing
+      // content, so compare against the configured device width, not innerWidth.
+      const deviceWidth = page.viewportSize?.()?.width || null
+      const checks = await page.evaluate((configuredWidth) => {
         const doc = document.documentElement
-        const overflowPx = Math.round(doc.scrollWidth - window.innerWidth)
+        const overflowPx = Math.round(doc.scrollWidth - (configuredWidth || window.innerWidth))
         const brokenImages = Array.from(document.images)
           .filter((img) => img.complete && img.naturalWidth === 0)
           .map((img) => img.src)
@@ -236,7 +300,7 @@ export class VignetteRunner {
           .map((el) => el.textContent?.trim())
           .filter(Boolean)
         return { overflowPx, brokenImages, errorBanners, title: document.title }
-      })
+      }, deviceWidth)
 
       if (checks.overflowPx > 2) {
         this.recordFinding({
@@ -257,6 +321,7 @@ export class VignetteRunner {
         })
       }
       for (const banner of checks.errorBanners) {
+        if (this.expectedFailures.some((item) => item.actor === id && item.alert?.test(banner))) continue
         this.recordFinding({
           severity: 'info',
           category: 'ui.alert',
@@ -287,6 +352,7 @@ export class VignetteRunner {
       const relPath = path.join('shots', filename)
       const fullPath = path.join(this.outDir, relPath)
       try {
+        await settleAnimations(actor.page)
         await actor.page.screenshot({ path: fullPath, fullPage: false })
         shots.push({
           actorId: actor.id,

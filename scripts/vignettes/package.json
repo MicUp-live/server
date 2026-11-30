@@ -6,7 +6,8 @@
   "scripts": {
     "run": "node run.mjs",
     "auth": "node run.mjs --save-auth",
-    "test": "node --test 'test/*.test.mjs'"
+    "test": "node --test 'test/*.test.mjs'",
+    "coverage": "node check-coverage.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.52.0"

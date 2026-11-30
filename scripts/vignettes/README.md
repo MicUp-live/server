@@ -24,6 +24,7 @@ Use dedicated test accounts and inspect any reported cleanup failure.
 ```bash
 npm --prefix scripts/vignettes ci
 npm --prefix scripts/vignettes test
+npm --prefix scripts/vignettes run coverage   # every route and dialog is in the TASKS.md screen matrix
 ```
 
 The helper regression tests require Chrome/Chromium, as does the runner; set
@@ -80,6 +81,12 @@ node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette songb
 
 # Local-only temporary account export and deletion
 node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette account-privacy
+
+# First visit, sign-up and account screens (registers and deletes a disposable local account)
+node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette first-visit-and-account
+
+# Doors open: publish a book, start the show, TV/kiosk, guests join two ways
+node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette doors-open
 ```
 
 The import vignette requires the local import/catalog workers and LocalStack S3.

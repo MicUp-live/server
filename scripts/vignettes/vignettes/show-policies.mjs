@@ -1,3 +1,14 @@
+/**
+ * Scene: A night where singers swap songs before they are called and the host handles a singer who stepped out.
+ *
+ * User stories
+ * - As a singer, I want to swap my song before I'm called and keep my spot so that I can change my mind.
+ * - As a host, I want swaps locked once a singer is called so that the stage isn't disrupted.
+ * - As a host, I want to defer an absent singer a few spots without marking them done so that they don't lose their turn.
+ * - As a host, I want to turn song swaps off in Show Settings so that I can run a stricter night.
+ *
+ * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,
@@ -89,6 +100,12 @@ export async function run(runner, config) {
     await replaceDialog.waitFor({ state: 'visible', timeout: 10000 })
     await replaceDialog.locator('input[placeholder*="new song title"]').fill('Bohemian Rhapsody')
     await replaceDialog.locator('input[placeholder*="artist name"]').fill('Queen')
+    await runner.snap(
+      'swap-song-sheet',
+      'Avery swaps her song before being called',
+      'The swap sheet holds the new title and artist before saving.',
+      ['Avery']
+    )
 
     const swapRespPromise = singers.Avery.page.waitForResponse((res) =>
       res.url().includes('/requests/') && res.url().endsWith('/song') && res.request().method() === 'PATCH'
@@ -112,12 +129,12 @@ export async function run(runner, config) {
     // Beat 2: Host calls Avery to stage -> Swap button locks/disappears for Avery.
     await hostActionOnSingerCard(host, 'Avery', 'Call to Stage')
     await assertQueueOrder(host, stage, show.eventId, singerNames, { firstUpNext: true })
-    await singers.Avery.page.getByText(/CALLED TO STAGE/i).first().waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Avery.page.getByText(/Head to the stage|ON STAGE · Head up/).first().waitFor({ state: 'visible', timeout: 15000 })
     await swapBtn.waitFor({ state: 'hidden', timeout: 10000 })
     await runner.snap(
       'called-to-stage-locks-swap',
       'Calling Avery to stage locks self-replacement',
-      'Avery sees CALLED TO STAGE and can no longer self-swap the song.',
+      'Avery sees ON STAGE and can no longer self-swap the song.',
       ['host', 'stage', 'Avery']
     )
 
@@ -137,7 +154,7 @@ export async function run(runner, config) {
     assert.equal(averyEntry?.song_title, 'Bohemian Rhapsody', 'Deferred singer retained swapped song')
 
     // Confirm History tab has 0 completed/history items (defer did not mark completed).
-    await host.page.getByRole('button', { name: /History \(0\)/i }).first().waitFor({ state: 'visible', timeout: 10000 })
+    await host.page.getByRole('tab', { name: /History \(0\)/i }).first().waitFor({ state: 'visible', timeout: 10000 })
     await singers.Avery.page.getByText(/#4 in line/).first().waitFor({ state: 'visible', timeout: 15000 })
     await swapBtn.waitFor({ state: 'visible', timeout: 10000 })
     await runner.snap(
@@ -160,6 +177,12 @@ export async function run(runner, config) {
     const replacementCheckbox = settingsDialog.getByRole('checkbox', { name: /Allow Pre-Call Song Changes/i })
     assert.equal(await replacementCheckbox.isChecked(), true, 'Allow Pre-Call Song Changes starts checked')
     await replacementCheckbox.uncheck()
+    await runner.snap(
+      'show-settings',
+      'Host turns off pre-call song changes',
+      'Show Settings with Allow Pre-Call Song Changes unchecked, just before saving.',
+      ['host']
+    )
 
     const saveSettingsResp = host.page.waitForResponse((res) =>
       new URL(res.url()).pathname === `/api/v1/events/${show.eventId}` && res.request().method() === 'PATCH'

@@ -44,7 +44,7 @@ test('song submission selects the requested pitch and sends it', async (t) => {
     }
     await route.fulfill({ contentType: 'text/html', body: `
       <input placeholder="anthem">
-      <button class="btn-primary btn-sm" onclick="document.querySelector('[role=dialog]').hidden = false">Request</button>
+      <button class="btn-go-outline btn-sm" onclick="document.querySelector('[role=dialog]').hidden = false">Request</button>
       <div role="dialog" aria-labelledby="song-request-title" hidden>
         <h1 id="song-request-title">Song</h1>
         <input placeholder="Freddie">

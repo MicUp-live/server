@@ -1,3 +1,14 @@
+/**
+ * Scene: A venue tablet taking requests from walk-up patrons.
+ *
+ * User stories
+ * - As a patron at the venue tablet, I want to search, request and see that I'm in line so that I don't need my phone.
+ * - As the next patron, I want the kiosk reset to a clean search so that I don't see someone else's request.
+ * - As a venue, I want an idle kiosk to clear itself after 45 seconds so that abandoned forms don't linger.
+ * - As a host, I want a PIN to exit kiosk mode so that patrons can't leave it.
+ *
+ * Users: the bootstrapped vignette host and an anonymous kiosk; the show is deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,
@@ -36,6 +47,12 @@ export async function run(runner, config) {
     const request = kiosk.page.getByRole('dialog', { name: 'Request Song' })
     await request.waitFor({ state: 'visible' })
     await request.locator('#kiosk-singer-name').fill('Patron One')
+    await runner.snap(
+      'kiosk-request-sheet',
+      'A patron fills in the kiosk request',
+      'The kiosk Request Song sheet with the patron name entered.',
+      ['kiosk']
+    )
     const submitResponse = kiosk.page.waitForResponse(
       (response) => response.url().includes('/requests') && response.request().method() === 'POST'
     )
@@ -85,6 +102,12 @@ export async function run(runner, config) {
     const exitModal = kiosk.page.getByRole('dialog', { name: 'Exit Kiosk Mode' })
     await exitModal.waitFor({ state: 'visible' })
     await exitModal.locator('#kiosk-exit-pin').fill('2468')
+    await runner.snap(
+      'kiosk-exit-pin',
+      'The host enters the kiosk exit PIN',
+      'Exit Kiosk Mode asks for the host PIN before unlocking.',
+      ['kiosk']
+    )
     const pinResponse = kiosk.page.waitForResponse(
       (response) => response.url().includes('/kiosk/verify-pin') && response.request().method() === 'POST'
     )

@@ -172,3 +172,27 @@ test('temporary event cleanup surfaces failed deletes', async () => {
   const host = { page: { evaluate: async () => ({ ok: false, status: 500, body: 'unavailable' }) } }
   await assert.rejects(hostDeleteEventViaApi(host, 'event-1'), /event-1 \(500\): unavailable/)
 })
+
+test('declared expected failures are not findings, and only for the declared actor and URL', async () => {
+  const runner = new VignetteRunner({ baseUrl: 'http://localhost', outDir: '.' })
+  const visitor = { id: 'visitor', authenticated: true, page: { url: () => 'http://localhost/verify-email' } }
+  const other = { id: 'other', authenticated: true, page: { url: () => 'http://localhost/' } }
+  const response = {
+    status: () => 400,
+    url: () => 'http://localhost/api/v1/auth/verify-email',
+    request: () => ({ method: () => 'POST' }),
+    text: async () => 'invalid token',
+  }
+  const clear = runner.expectFailure({ actor: 'visitor', method: 'post', status: 400, url: /\/auth\/verify-email$/ })
+  await runner._inspectResponse(visitor, response)
+  await runner._inspectResponse(other, response)
+  assert.deepEqual(runner.findings.map((f) => [f.actor, f.severity, f.category]), [
+    ['other', 'medium', 'http.400'],
+  ])
+  assert.equal(runner._matchExpectedConsole('visitor', 'Failed to load resource: the server responded with a status of 400 (Bad Request)'), true)
+  assert.equal(runner._matchExpectedConsole('visitor', '[MicUp API] POST /auth/verify-email -> 400: invalid'), true)
+  assert.equal(runner._matchExpectedConsole('visitor', '[MicUp API] POST /auth/login -> 400: invalid'), false)
+  clear()
+  await runner._inspectResponse(visitor, response)
+  assert.equal(runner.findings.at(-1).category, 'http.400')
+})

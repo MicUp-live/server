@@ -1,3 +1,16 @@
+/**
+ * Scene: a singer's favorites follow them across devices while guests write in and cancel requests.
+ *
+ * User stories
+ * - As a signed-in singer, I want to star songs during a show so that I can find them next time.
+ * - As a signed-in singer, I want my favorites on a second device and on my Favorites page so that they follow my account.
+ * - As a singer on a shared device, I want signing out to clear my favorites so that the next person can't see them.
+ * - As a guest singer, I want to open a song's request sheet, and to write in a song the book lacks, so that I can ask for it anyway.
+ * - As a guest singer, I want to cancel my own request so that I can change my mind.
+ * - As a host, I want to see write-ins and cancellations in my queue so that I stay in sync.
+ *
+ * Users: the bootstrapped vignette host and singer plus anonymous guests; the show is deleted at the end.
+ */
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -7,9 +20,11 @@ import {
   logoutViaUI,
   singerCancelOwnRequest,
   singerCloseQueueModal,
+  singerCloseRequestSheet,
   singerFavoriteSong,
   singerJoinShow,
   singerOpenQueueModal,
+  singerOpenRequestSheet,
   singerSubmitWriteInSong,
   waitForPollingSync,
 } from '../lib/micup.mjs'
@@ -100,6 +115,24 @@ export async function run(runner, config) {
 
     // 3. Singer 1 (Device A) joins show and favorites a song from the catalog
     await singerJoinShow(singerAuthA, createdEvent.joinCode)
+
+    // 3a. Open the request sheet for the first catalog song and capture it, then close without submitting
+    const requestSheet = await singerOpenRequestSheet(singerAuthA, 0)
+    await runner.snap(
+      'request-sheet-open',
+      'Singer opened the song request sheet',
+      'Request sheet for the first catalog song: name, key, notes and the cyan submit action. Closed without submitting.',
+      ['singer-auth-a']
+    )
+    if (!(await requestSheet.locator('button[type="submit"]').first().isVisible().catch(() => false))) {
+      runner.recordFinding({
+        severity: 'medium',
+        category: 'ui.request_sheet_submit_missing',
+        actor: 'singer-auth-a',
+        message: 'Request sheet opened but its submit button was not visible.',
+      })
+    }
+    await singerCloseRequestSheet(singerAuthA)
 
     // Set up listener for PUT /api/v1/auth/favorites before clicking favorite toggle
     let putFavoritesPromise = null
@@ -228,6 +261,19 @@ export async function run(runner, config) {
       )
     }
 
+    // 4a. Device B opens the Favorites page to see the saved repertoire outside the show
+    if (singerAuthB.authenticated && favorited?.title) {
+      await singerAuthB.page.goto('/favorites', { waitUntil: 'domcontentloaded' })
+      await singerAuthB.page.locator('#favorites-songs-heading').waitFor({ timeout: 15000 })
+      await singerAuthB.page.getByText(favorited.title).first().waitFor({ timeout: 15000 })
+      await runner.snap(
+        'favorites-page',
+        'Device B opens the Favorites page',
+        `The account's saved repertoire, including "${favorited.title}", is on /favorites with no show open.`,
+        ['singer-auth-b']
+      )
+    }
+
     // 5. Singer 1 logs out on Device A — verify shared-device isolation (favorites cleared)
     if (singerAuthA.authenticated) {
       await logoutViaUI(singerAuthA)
@@ -307,6 +353,16 @@ export async function run(runner, config) {
     // 9. Host verifies request is removed from Staging and logged in History
     await waitForPollingSync(6800)
     await hostSelectTab(host, 'history')
+    try {
+      await host.page.getByText('Ziggy Stardust (Acoustic)').first().waitFor({ state: 'visible', timeout: 10000 })
+    } catch {
+      runner.recordFinding({
+        severity: 'high',
+        category: 'flow.cancelled_missing_from_history',
+        actor: 'host',
+        message: 'Singer-cancelled write-in did not appear in host History.',
+      })
+    }
 
     await runner.snap(
       'host-verified-cancellation',

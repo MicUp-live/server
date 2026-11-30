@@ -1,3 +1,14 @@
+/**
+ * Scene: A Round Robin night with house rules on how many songs each singer can have waiting.
+ *
+ * User stories
+ * - As a host, I want Round Robin to keep everyone's first song in round one so that every singer gets a turn before repeats.
+ * - As a singer, I want a clear message when I hit the active-request limit so that I know to wait.
+ * - As a singer, I want a clear cooldown message when I request too soon so that I know when I can ask again.
+ * - As a TV, I want to show the rounds in order so that the room sees a fair rotation.
+ *
+ * Users: the bootstrapped vignette host plus anonymous guests; the shows are deleted at the end.
+ */
 import assert from 'node:assert/strict'
 import {
   createShowViaUI,

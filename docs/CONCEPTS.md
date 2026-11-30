@@ -127,7 +127,7 @@ merge/prune tests referenced in CONTRACTS.md.
 
 Preserve zero-account singer access, public/private data separation, existing
 integration compatibility, and affordable static catalog browsing. Current
-project constraints are a modular monolith, DynamoDB operational state, immutable
+project constraints are a modular monolith, PostgreSQL-compatible operational state (Aurora DSQL in production), immutable
 S3/CDN catalogs, client-side search, and polling suitable for venue networks.
 Changing these is an architecture decision, not incidental refactoring. See
 [TASKS.md](../TASKS.md), including its explicit architectural non-goals.

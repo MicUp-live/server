@@ -46,7 +46,7 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
 | HTTP API (browser, developer API, OpenKJ, compatibility routes) | Lambda `micup-production-api` (`timeout = 29s`) | Record current setting with `aws lambda get-function-concurrency --function-name micup-production-api`, then set `aws lambda put-function-concurrency --function-name micup-production-api --reserved-concurrent-executions 0` | Wait at least the $29\text{s}$ timeout ceiling **and** confirm `ConcurrentExecutions == 0` in CloudWatch Metrics plus matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-api` (note: `tofu apply` clears out-of-band reserved concurrency unless set in `infra/lambda.tf`) |
 | Scheduled import reconciler | EventBridge rule `micup-production-import-reconciler` (`rate(5 minutes)`) -> Lambda `micup-production-import-reconciler` (`timeout = 60s`) | `aws events disable-rule --name micup-production-import-reconciler` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-import-reconciler` (up to $60\text{s}$ execution ceiling) |
 | Scheduled catalog compaction | EventBridge rule `micup-production-catalog-compaction` (`rate(1 hour)`) -> Lambda `micup-production-compaction-dispatcher` (`timeout = 60s`) | `aws events disable-rule --name micup-production-catalog-compaction` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-compaction-dispatcher` (up to $60\text{s}$ execution ceiling) |
-| Scheduled catalog GC | EventBridge rule `micup-production-catalog-gc` (`rate(7 days)`) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`) | `aws events disable-rule --name micup-production-catalog-gc` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
+| Scheduled catalog GC | EventBridge rule `micup-production-catalog-gc` (`cron(0 3 ? * SUN *)`, weekly Sunday 03:00 UTC) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`) | `aws events disable-rule --name micup-production-catalog-gc` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
 | Background import worker | SQS `micup-production-import-jobs` EventSourceMapping -> Lambda `micup-production-import-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-import-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-import-worker` (up to $900\text{s}$ max timeout) |
 | Background catalog builder | SQS `micup-production-catalog-build` EventSourceMapping -> Lambda `micup-production-catalog-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-catalog-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-catalog-worker` (up to $900\text{s}$ max timeout) |
 
@@ -92,7 +92,7 @@ Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`i
 - **Reservation lock (`status = deleting`)**: The version is locked in `deleting` status with a time-bounded lease (`LeaseExpiresAt`, default 10 minutes) and unique lease token. Concurrent publications (`PublishCatalogVersion`) are rejected by transactional status checks (`status = 'ready'`), preventing any live songbook from pointing to assets being deleted.
 - **Orphan prefix exclusion protocol**: For unmapped S3 prefixes without `catalog_versions` rows, `PurgeOrphanCatalogPrefix` claims an atomic reservation placeholder (`status = 'deleting'`, primary-key uniqueness guard returning `ErrCatalogDeletionConflict`) in PostgreSQL / Aurora DSQL before deleting S3 objects. This fences concurrent builders (`CreateCatalogVersion` / `PublishCatalogVersion`) from racing with S3 deletion.
 - **Durable detachment in account deletion**: User songbooks are durably deleted in PostgreSQL / Aurora DSQL (`DeleteSongbook`) *before* unreferenced catalog versions are purged. If songbook deletion fails on any book, the cascade aborts immediately, leaving all catalog assets and versions intact.
-- **Strongly consistent verification**: Before any S3 objects are deleted, `IsCatalogVersionReferenced` queries `songbooks` inside a transaction. If any active songbook references the version, the reservation is automatically rolled back to `ready` and S3 assets remain untouched.
+- **Reference verification**: Before any S3 objects are deleted, `IsCatalogVersionReferenced` runs `SELECT EXISTS(… FROM songbooks WHERE catalog_version_id = $1)` against the primary (a plain read; the `deleting` reservation is what fences publishers). If any active songbook references the version, the reservation is automatically rolled back to `ready` and S3 assets remain untouched.
 - **Partial S3 failure or worker interruption**: If S3 object deletion encounters transient failures (network timeouts, AWS errors) or the worker crashes mid-cleanup, the catalog version remains safely quarantined in `deleting` status with its lease token. No live songbook references it, and no publisher can attach to it.
 - **Automatic recovery paths**:
   1. *Subsequent GC run*: The next scheduled `catalog-gc` invocation scans for candidate versions, including those in `deleting` status with expired leases (`lease_expires_at <= now`). `ReserveCatalogVersionForDeletion` atomically reclaims the lease, re-verifies references, idempotently completes prefix asset purging (S3 `DeleteObjects` is idempotent), and deletes the `catalog_versions` record.
@@ -152,8 +152,10 @@ Account deletion (`DELETE /api/v1/auth/me`) is a multi-step cascade that immedia
 ### Remove a bad event or request
 
 Use the KJ Live Queue to reject, complete, or delete a request. End an event
-from its event controls; ended events and their queue history expire after the
-configured retention period. Delete a test event from the host event controls.
+from its event controls; ending stamps `expires_at` (now + queue retention, default 14 days) on the
+event and its requests, but nothing deletes expired rows yet (see TASKS M1), so ended data
+stays until it is deleted explicitly. Delete a test event from the host event
+controls.
 
 ## Logs and cost budget
 
@@ -195,8 +197,10 @@ health and the affected route.
 
 MicUp enforces distributed multi-instance rate limits across API Lambda containers via the `rate_limits` table in Aurora DSQL (PostgreSQL 16 locally):
 
-- **Authentication Endpoints** (`/api/v1/auth/*`): 10 requests / minute per client IP.
-- **Public Endpoints** (Singer requests `/api/v1/events/{id}/requests`, Kiosk PIN check `/api/v1/events/{id}/kiosk/verify-pin`, Join code lookup `/api/v1/events/code/{code}`): 12 requests / minute per client IP.
+- **Authentication Endpoints** (`auth` bucket: register, login, forgot/reset password, email-verification request, passkey register/login options and verify, and invitation preview): 10 requests / minute per client IP, shared across all of these routes. `refresh`, `me`, `logout`, and favorites are not rate limited.
+- **Invitations** (`invite` bucket: create and resend songbook invitations): 10 requests / minute per client IP.
+- **Public Endpoints** (`request` bucket: singer requests `POST /api/v1/events/{id}/requests`, song replacement `PATCH /api/v1/events/{id}/requests/{requestID}/song`, kiosk PIN check `POST /api/v1/events/{id}/kiosk/verify-pin`, join-code lookup `GET /api/v1/join/{code}`): 12 requests / minute per client IP, shared across all of these routes.
+- *Caveat (TASKS H1, not yet confirmed in production logs):* the "client IP" is `requestContext.http.sourceIp`, which behind CloudFront is likely the edge address, so many venues can share one bucket.
 
 ### Investigating HTTP 429 (Too Many Requests)
 

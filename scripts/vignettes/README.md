@@ -66,6 +66,9 @@ node scripts/vignettes/run.mjs --base-url http://localhost:3000
 # Fair Priority with the host, Stage TV, and guest singers
 node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette fair-priority-rotation
 
+# Show policies: pre-call song swap, call-to-stage lock, host Defer, disabling swap
+node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette show-policies
+
 # Kiosk patron session, Round Robin/admission rules, and host reorder/reconnection
 node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette kiosk-patron-session
 node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette round-robin-and-admission

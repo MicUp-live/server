@@ -10,7 +10,7 @@ Hosted on AWS S3 & CloudFront (Vite + Preact).
 - **Singer Experience:** Optimized for mobile with zero mandatory login. Uses **MiniSearch** and **TanStack Virtual** to provide instant fuzzy search over 50,000+ songs with sub-millisecond local filtering.
 - **Universal Repertoire:** Starred favorites and pitch transposition memory (`-3♭` to `+3♯`) persist across venues using normalized `(artist, title)` keys in `localStorage`.
 - **Off-main-thread Search:** MiniSearch indexing runs in `web/src/search/catalogWorker.js`, keeping large catalog parsing and search work off the mobile UI thread.
-- **Live Rotation Tracking & Stage Alerts:** Displays live position in tonight's queue, requests Screen WakeLock to keep devices awake in dark venues, and fires background Web Notifications ("On Deck" and "Up Next on Stage") with audio fallbacks.
+- **Live Rotation Tracking & Stage Alerts:** Displays live position in tonight's queue, requests a Screen Wake Lock to keep devices awake in dark venues, and fires Web Notifications ("On Deck" and "Up Next on Stage") with audio fallbacks. Alerts are driven by in-page polling, so they stop once the tab is hidden or the phone sleeps (no Web Push yet; see TASKS H3).
 - **Performance History:** Logs "Songs Sung Tonight" with a 1-click `↻ Sing Again` re-request button.
 - **Stage & Kiosk Displays:**
   - Fullscreen TV Stage view (`/stage/event/:id`) for bar monitors with visual Stage Shift motion cues, live ticker announcements, now-playing/up-next banners, and large QR codes.
@@ -28,12 +28,12 @@ High-performance Go 1.26 runtime targeting ARM64 AWS Lambda (HTTP API Gateway) o
   - `internal/auth`: Password-reset token issuance, delivery, validation, and atomic replacement orchestration. Login, registration, and email verification still live in `AuthHandler`.
 - **Protocol Convergence**: Browser routes, developer REST endpoints (`/api/v1/events/...`), and the OpenKJ integration adapter (`internal/handlers/openkj.go`) all converge onto the same application services, preventing duplicate logic or divergent state transitions.
 - **Invariants & Contracts**: Behavioral guarantees, acceptance scenarios, and concurrency boundaries are defined in [`docs/CONTRACTS.md`](./docs/CONTRACTS.md) and [`docs/openapi.yaml`](./docs/openapi.yaml).
-- **Asynchronous Workers:** Import Worker consumes durable SQS jobs and validates S3 manifests; Catalog Worker compiles manifests into immutable S3 assets and atomically publishes catalog versions. `cmd/catalog-gc` performs operator-run cleanup audits.
+- **Asynchronous Workers:** Import Worker consumes durable SQS jobs and validates S3 manifests; Catalog Worker compiles manifests into immutable S3 assets and atomically publishes catalog versions. `cmd/catalog-gc` runs weekly from EventBridge (`cron(0 3 ? * SUN *)`, `GC_DRY_RUN=false` in production; the CLI defaults to `--dry-run=true`) and doubles as the operator CLI for cleanup audits and account-deletion recovery.
 
 ### 3. Cloud Storage (S3 + CloudFront + Aurora DSQL)
 S3 and CloudFront are the source of truth for mostly-static song catalogs; Amazon Aurora DSQL (PostgreSQL 16 locally) stores operational state via `pgx/v5`:
 - **Immutable Catalogs:** Imports and periodic edits produce versioned manifests, letter shards, and compressed search assets in S3. Songbook pointers switch atomically only after a complete build.
-- **Pending Changes:** Recent KJ additions and edits may be held temporarily in `catalog_changes` and layered over the active S3 catalog until periodic compaction publishes the next version. Catalog builds currently run event-driven through SQS; a scheduler for batching edits is planned.
+- **Pending Changes:** Recent KJ additions and edits may be held temporarily in `catalog_changes` and layered over the active S3 catalog until periodic compaction publishes the next version. Catalog builds run event-driven through SQS, and `cmd/compaction-dispatcher` runs hourly (EventBridge `rate(1 hour)`) to enqueue compactions for books with pending changes.
 - **Decoupled Events:** Shows are decoupled from songbooks, allowing KJs to run multiple weekly gigs sharing one master library.
 - **Atomic Queue Ordering:** Queue items are stored individually with rank timestamps and transactional updates, avoiding write-collision bottlenecks.
 
@@ -48,7 +48,7 @@ S3 and CloudFront are the source of truth for mostly-static song catalogs; Amazo
 - Requests browser Web Notification permissions on user interaction.
 - Fires OS-level alerts when the singer is "On Deck" (1 song away) or "Up Next on Stage".
 - Synthesizes two-tone Web Audio chimes as instant fallbacks when audio/vibration is enabled.
-- Uses the Screen WakeLock API while viewing queue or when active in rotation to prevent phone sleep in venue environments.
+- Uses the Screen Wake Lock API while the singer queue modal is open (`useSingerQueue.js`) and on each queue poll that finds an active request (`publicBookHelpers.js`) to prevent phone sleep in venue environments. Browsers release the lock when the tab is hidden; the modal path does not re-acquire it on `visibilitychange`, and there is no background push (see TASKS H3).
 
 ### 3. Singer Performance History (`singerHistory`)
 - Records completed songs sung during the active event.
@@ -119,7 +119,7 @@ retry/error information, and completion timestamps. It is independent of the
 browser session.
 
 ### 4. PostgreSQL / Aurora DSQL Table Architecture
-Operational state uses a 15-table Aurora DSQL-compatible PostgreSQL schema defined in [`internal/store/postgres/migrations/0001_initial.sql`](./internal/store/postgres/migrations/0001_initial.sql) and applied idempotently by `cmd/pg-migrate` (which rewrites `CREATE [UNIQUE] INDEX` statements to `ASYNC` when `POSTGRES_DSQL_MODE=true`). The backend connects via `pgx/v5`, using `FOR UPDATE` row fencing and bounded `SQLSTATE 40001` optimistic concurrency control (OCC) retries. In production, Lambdas authenticate to Aurora DSQL over TLS using short-lived IAM auth tokens (`aws-sdk-go-v2/feature/dsql/auth`) with zero static database passwords and no VPC required:
+Operational state uses a 15-table Aurora DSQL-compatible PostgreSQL schema defined in [`internal/store/postgres/migrations/0001_initial.sql`](./internal/store/postgres/migrations/0001_initial.sql) (plus additive column migrations such as `0002_show_policies.sql`; all embedded `migrations/*.sql` files are applied in order) and applied idempotently by `cmd/pg-migrate` (which rewrites `CREATE [UNIQUE] INDEX` statements to `ASYNC` when `POSTGRES_DSQL_MODE=true`). The backend connects via `pgx/v5`, using `FOR UPDATE` row fencing and bounded `SQLSTATE 40001` optimistic concurrency control (OCC) retries. In production, Lambdas authenticate to Aurora DSQL over TLS using short-lived IAM auth tokens (`aws-sdk-go-v2/feature/dsql/auth`) with zero static database passwords and no VPC required:
 1. `users`: Internal host profiles, email (unique partial index `idx_users_email` when non-empty), stage names, password hashes, `auth_epoch`, deletion workflow state, and account favorites (`favorite_songs`, `favorite_artists` JSONB).
 2. `auth_sessions`: Refresh session tokens (SHA-256 `token_hash`), `user_id`, `auth_epoch`, and `expires_at` timestamp.
 3. `passkey_credentials`: FIDO2 / WebAuthn public key credentials for biometrics.
@@ -140,7 +140,7 @@ Operational state uses a 15-table Aurora DSQL-compatible PostgreSQL schema defin
 - **Authentication:** Dual-stack supporting FIDO2 / WebAuthn Biometric Passkeys (Touch ID, Face ID, Windows Hello) and standard email/password with bcrypt hashing and email verification. Password resets conditionally replace the password and advance an authentication epoch in the existing user record. Earlier reset links and bearer access/refresh sessions become invalid; existing user reads enforce the epoch without another authentication read. Revoked refresh rows carry an `expires_at` timestamp in `auth_sessions`. See [authentication recovery](RUNBOOK.md#password-reset-authentication-epochs).
 - **Distributed Multi-Instance Rate Limiting:** Operational protection across concurrent Lambda microVMs:
   - Backed by PostgreSQL / Aurora DSQL atomic upserts (`INSERT INTO rate_limits ... ON CONFLICT (bucket_key) DO UPDATE SET hits = rate_limits.hits + 1 RETURNING hits`) inside `withTx` with `SQLSTATE 40001` retries, keyed by `rl#<scope>#<key>#<bucket>` with an `expires_at` timestamp.
-  - Robust client IP extraction validates `r.RemoteAddr` (set from API Gateway's `requestContext.http.sourceIp` in production) with `net.ParseIP` and deliberately ignores `X-Forwarded-For` / `X-Real-IP` forwarding headers to prevent IP spoofing or rate-limit key pollution.
+  - Robust client IP extraction validates `r.RemoteAddr` (set from API Gateway's `requestContext.http.sourceIp` in production) with `net.ParseIP` and deliberately ignores `X-Forwarded-For` / `X-Real-IP` forwarding headers to prevent IP spoofing or rate-limit key pollution. *Caveat (TASKS H1, not yet confirmed in production logs):* API traffic reaches API Gateway through CloudFront, so `sourceIp` is likely the CloudFront edge address rather than the singer's device, which would make one bucket shared across many clients.
   - Fail-safe resilience: If PostgreSQL / Aurora DSQL encounters transient latency or connection failures, the rate limiter logs a warning and gracefully falls back to local in-memory token buckets, ensuring uninterrupted availability.
   - Standard compliance: Emits standard `RateLimit-Limit`, `RateLimit-Remaining`, and `Retry-After` HTTP headers on protected endpoints.
 - **Queue Authorization:** Requests are issued a cryptographic HMAC-SHA256 cancellation token. Deleting a request requires either a valid cancellation token or authenticated event ownership.

@@ -43,7 +43,7 @@
 
 - [ ] **Vignette Boundary and Recovery Follow-up (VB1)**
   - Browser vignettes should cover cross-boundary journeys: replacement-import confirmation and resulting catalog, and recovery after interruption, plus isolated account export/deletion and show restart. Existing reconnect coverage is one recovery case, not exhaustive. Invitation acceptance and changed permissions are a [manual vignette](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration), not an automation or mail-capture task.
-  - Keep concurrency, transaction conflicts, migrations, and publication fencing primarily in deterministic backend/DynamoDB tests; browser journeys may illustrate outcomes but do not prove these guarantees. Add vignettes for configurable show policies and catalog comparison only when those features exist.
+  - Keep concurrency, transaction conflicts, migrations, and publication fencing primarily in deterministic backend/PostgreSQL tests; browser journeys may illustrate outcomes but do not prove these guarantees. Tier 1 show policies have the `show-policies` vignette; add catalog-comparison vignettes only when that feature exists.
   - Use temporary, dedicated accounts and resources; never reset local data or use production. Record local report paths and unresolved gaps in [COVERAGE.md](scripts/vignettes/COVERAGE.md).
   - Working invariant: a replacement import changes the catalog only after confirmed worker publication; callers are the importer UI and managed/public catalog readers. A canceled warning must not dispatch; failure must remain visible and not appear as success. Browser assertions cover cancel/confirm and resulting catalog; concurrency and retry fencing remain backend evidence.
   - **Local progress, 2026-11-25:** `songbook-import-management` now asserts cancel without dispatch and confirmed replacement (5 beats, one expected informational no-prior-job finding); `host-reorder-and-reconnection` asserts end/restart without clearing (4 beats, zero findings); `account-privacy` creates a disposable host, exports its book and show, deletes the account and checks login/show denial (3 beats, zero findings). Report paths and evidence boundaries are in [COVERAGE.md](scripts/vignettes/COVERAGE.md). The collaboration vignette is documented for manual execution and has not been run. Changed files: `scripts/vignettes/run.mjs`, `lib/runner.mjs`, `test/runner.test.mjs`, `vignettes/account-privacy.mjs`, `vignettes/host-reorder-and-reconnection.mjs`, `vignettes/songbook-import-management.mjs`, `README.md`, and `COVERAGE.md`. Next: cover interruption recovery beyond a clean restart.
@@ -62,7 +62,7 @@
   - Add subtle client-side challenge/honeypot fields to public song request submissions to curb automated spam without degrading singer UX.
 
 - [ ] **P2 — Cross-Repository Contract Fixtures (`micup-hoster`)**
-  - Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) and router/DynamoDB Local contract tests (`internal/app/contract_fixtures_test.go`) are complete and passing.
+  - Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) and router/PostgreSQL contract tests (`internal/app/contract_fixtures_test.go`) are complete and passing.
   - Remaining external work: consume `testdata/contracts/*.json` in Rust `micup-client` (`micup-hoster` repository) and verify its cargo test suite.
 
 - [ ] **External: `micup-store` (`micup-hoster`) & YouTube Player Handoff (`micup-player`)**

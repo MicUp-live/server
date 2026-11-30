@@ -1,3 +1,4 @@
+import { countLabel } from '../../../utils/plural.js'
 import {
     detectDelimiter,
     parseDelimitedText,
@@ -43,7 +44,7 @@ export function getSpreadsheetLoadedMessage(fileName, songCount, isVirtualDJ) {
     if (isVirtualDJ) {
         return `Loaded ${songCount} karaoke songs from VirtualDJ database.xml`
     }
-    return `Loaded ${songCount} songs from ${fileName}`
+    return `Loaded ${countLabel(songCount, 'song')} from ${fileName}`
 }
 
 /**

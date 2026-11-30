@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks'
+import { Icon } from './ui/Icon.jsx'
 import {
     FAVORITE_SONGS_STORAGE_KEY,
     FAVORITE_ARTISTS_STORAGE_KEY,
@@ -490,46 +491,40 @@ export function HeaderDropdown({ loggedIn, ...props }) {
     )
 }
 
+const VERIFY_BANNER_DISMISS_KEY = 'micup:verify-banner-dismissed'
+
+function readBannerDismissed() {
+    try {
+        return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(VERIFY_BANNER_DISMISS_KEY) === '1'
+    } catch {
+        return false
+    }
+}
+
 export function EmailVerificationBanner({ loggedIn, currentUser, sendingVerification, onSendVerification }) {
-    if (!loggedIn || !currentUser?.email || currentUser.email_verified) {
+    const [dismissed, setDismissed] = useState(readBannerDismissed)
+    if (!loggedIn || !currentUser?.email || currentUser.email_verified || dismissed) {
         return null
     }
+    const dismiss = () => {
+        try { sessionStorage.setItem(VERIFY_BANNER_DISMISS_KEY, '1') } catch { /* private mode */ }
+        setDismissed(true)
+    }
     return (
-        <div
-            id="email-verification-banner"
-            style={{
-                background: 'var(--color-warning-tint)',
-                borderBottom: '1px solid var(--color-warning-border)',
-                padding: '8px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '12px',
-                fontSize: 'var(--text-xs)',
-                color: 'var(--color-text)',
-                textAlign: 'center',
-                flexWrap: 'wrap',
-            }}
-        >
-            <span>✉️ Your email (<strong>{currentUser.email}</strong>) is unverified.</span>
+        <div id="email-verification-banner" class="verify-banner" role="status">
+            <span class="verify-banner__text">Verify your email to keep your favorites and history.</span>
             <button
                 id="btn-header-verify-resend"
                 type="button"
+                class="verify-banner__action"
                 onClick={onSendVerification}
                 disabled={sendingVerification}
-                style={{
-                    background: 'var(--color-chorus-tint-strong)',
-                    border: '1px solid var(--color-chorus-border)',
-                    color: 'var(--color-chorus-light)',
-                    padding: '4px 12px',
-                    minHeight: '32px',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: 'var(--text-xs)',
-                }}
+                title={`Send a verification link to ${currentUser.email}`}
             >
-                {sendingVerification ? 'Sending...' : 'Resend Verification Link'}
+                {sendingVerification ? 'Sending...' : 'Resend link'}
+            </button>
+            <button type="button" class="verify-banner__close" onClick={dismiss} aria-label="Dismiss for now">
+                <Icon name="x" size={16} />
             </button>
         </div>
     )

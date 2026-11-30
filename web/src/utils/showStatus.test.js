@@ -21,7 +21,6 @@ test('getShowStatusInfo provides consistent paused, ended, active, and unset met
     assert.equal(active.isPaused, false)
     assert.equal(active.isEnded, false)
     assert.equal(active.canRequest, true)
-    assert.equal(active.dotGlow, true)
     assert.match(active.emptyQueueTitle, /mic is wide open/i)
 
     const paused = getShowStatusInfo({ status: 'paused' })
@@ -29,7 +28,6 @@ test('getShowStatusInfo provides consistent paused, ended, active, and unset met
     assert.equal(paused.isPaused, true)
     assert.equal(paused.isEnded, false)
     assert.equal(paused.canRequest, false)
-    assert.equal(paused.dotGlow, false)
     assert.equal(paused.badgeLabel, 'Requests Paused')
     assert.match(paused.requestBlockedMessage, /paused/i)
     assert.match(paused.emptyQueueTitle, /paused/i)
@@ -40,7 +38,6 @@ test('getShowStatusInfo provides consistent paused, ended, active, and unset met
     assert.equal(ended.isPaused, false)
     assert.equal(ended.isEnded, true)
     assert.equal(ended.canRequest, false)
-    assert.equal(ended.dotGlow, false)
     assert.equal(ended.badgeLabel, 'Show Ended')
     assert.match(ended.requestBlockedMessage, /ended/i)
     assert.match(ended.emptyQueueTitle, /ended/i)

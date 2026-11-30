@@ -29,15 +29,15 @@
 }
 
 .letter-pill:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-go);
   color: var(--color-text);
 }
 
 .letter-pill.active {
-  border-color: var(--color-ink-dark);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  box-shadow: var(--shadow-sticker-sm);
+  border-color: var(--color-go);
+  background: var(--color-go-tint);
+  color: var(--color-go);
+  box-shadow: none;
 }
 
 .letter-pill:disabled {

@@ -146,21 +146,23 @@ input::placeholder {
 }
 
 .btn-primary {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-    border-color: var(--color-ink-dark);
-    box-shadow: var(--shadow-sticker-sm);
+    background: transparent;
+    color: var(--color-accent-text);
+    border-color: var(--color-accent);
+    box-shadow: none;
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: var(--color-accent-hover);
-    box-shadow: var(--shadow-sticker);
-    transform: translate(-1px, -1px);
+    background: var(--color-accent-tint);
+    border-color: var(--color-accent-hover);
+    box-shadow: none;
+    transform: none;
     opacity: 1;
 }
 
 .btn-primary:active:not(:disabled) {
-    transform: translate(1px, 1px);
+    background: var(--color-accent-tint-strong);
+    transform: none;
     box-shadow: none;
 }
 
@@ -172,23 +174,81 @@ input::placeholder {
 }
 
 .btn-secondary:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-elevated);
     box-shadow: var(--shadow-sticker);
     transform: translate(-1px, -1px);
     opacity: 1;
 }
 
 .btn-success {
-    background: var(--color-success);
-    color: var(--color-on-accent);
-    border-color: var(--color-ink-dark);
+    background: transparent;
+    color: var(--color-success);
+    border-color: var(--color-success-border);
+    box-shadow: none;
 }
 
 .btn-danger {
-    background: var(--color-error);
+    background: transparent;
+    color: var(--color-error);
+    border-color: var(--color-error);
+}
+
+/* Solid cyan: the positive main action on a song screen (Request song, Submit, Save, Add). */
+.btn-go {
+    background: var(--color-go);
     color: var(--color-on-accent);
-    border-color: var(--color-ink-dark);
+    border-color: var(--color-go);
+    box-shadow: none;
+}
+
+.btn-go:hover:not(:disabled) {
+    background: var(--color-go-hover);
+    border-color: var(--color-go-hover);
+    transform: none;
+}
+
+.btn-go:disabled {
+    background: var(--color-surface-alt);
+    color: var(--color-text-dim);
+    border-color: var(--color-border);
+    opacity: 1;
+}
+
+/* Cyan outline: per-row / secondary positive actions on song screens. */
+.btn-go-outline {
+    background: transparent;
+    color: var(--color-go);
+    border-color: var(--color-go);
+    box-shadow: none;
+}
+
+.btn-go-outline:hover:not(:disabled) {
+    background: var(--color-go-tint);
+    border-color: var(--color-go-hover);
+    transform: none;
+    box-shadow: none;
+}
+
+/* Solid yellow: the one main action on a screen (see fill rule in ui.css). */
+.btn-main {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-color: var(--color-accent);
+    box-shadow: none;
+}
+
+.btn-main:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+    transform: none;
+}
+
+.btn-main:disabled {
+    background: var(--color-surface-alt);
+    color: var(--color-text-dim);
+    border-color: var(--color-border);
+    opacity: 1;
 }
 
 .btn-lg {
@@ -209,7 +269,7 @@ input::placeholder {
 }
 
 .btn-primary:disabled {
-    background: var(--color-surface-alt);
+    background: transparent;
     color: var(--color-text-dim);
     border-color: var(--color-border);
     opacity: 1;
@@ -298,12 +358,6 @@ input::placeholder {
     animation: pulse-live 2s infinite;
 }
 
-.badge-chorus {
-    background: var(--genre-accent-tint);
-    color: var(--genre-accent);
-    border: 1px solid var(--genre-accent-border);
-}
-
 .badge-hot {
     background: var(--color-accent-tint);
     color: var(--color-accent);
@@ -372,7 +426,13 @@ input::placeholder {
     box-shadow: none;
 }
 
-.btn-success:hover:not(:disabled),
+.btn-success:hover:not(:disabled) {
+    background: var(--color-success-tint);
+    border-color: var(--color-success);
+    box-shadow: none;
+    transform: none;
+}
+
 .btn-danger:hover:not(:disabled) {
     box-shadow: var(--shadow-sticker);
     transform: translate(-1px, -1px);
@@ -410,6 +470,91 @@ input::placeholder {
 
 .song-catalog-meta {
     flex-wrap: wrap;
+    min-width: 0;
+}
+
+/* Titles win over chips: chips stay small and truncate, titles clamp at 2 lines. */
+.song-catalog-meta > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+}
+
+.song-catalog-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.catalog-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    max-width: 420px;
+    margin: var(--space-6) auto;
+    padding: 0 var(--space-4);
+    text-align: center;
+}
+
+.catalog-empty__text {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.verify-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface-alt);
+    border-bottom: var(--border-width) solid var(--color-border);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.verify-banner__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.verify-banner__action {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-chorus);
+    font: inherit;
+    font-weight: var(--font-semibold);
+    text-decoration: underline;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.verify-banner__action:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.verify-banner__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: none;
+    border: none;
+    color: var(--color-text-dim);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.verify-banner__close:hover {
+    color: var(--color-text);
+    background: var(--color-surface-hover);
 }
 
 .public-book-shell {

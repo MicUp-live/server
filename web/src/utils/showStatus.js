@@ -24,15 +24,13 @@ export function getShowStatusInfo(eventOrStatus) {
             isEnded: false,
             canRequest: false,
             badgeLabel: 'Requests Paused',
-            dotColor: 'var(--color-chorus)',
-            dotGlow: false,
             bannerIcon: '⏸️',
             bannerTitle: 'Requests Paused',
             bannerMessage: 'The host has paused new song requests while working through the current queue. You can still browse and save favorites.',
             compactBannerMessage: 'Song requests are currently paused by the host.',
             requestBlockedMessage: 'Song requests are currently paused by the host.',
             requestButtonLabel: '⏸ Paused',
-            submitButtonLabel: '⏸ Requests Paused',
+            submitButtonLabel: 'Paused by the host',
             queueHeaderLabel: 'Stage Rotation • Requests Paused',
             queueFooterMessage: 'New requests are paused while the host runs the current queue.',
             emptyQueueTitle: 'Requests are currently paused',
@@ -49,15 +47,13 @@ export function getShowStatusInfo(eventOrStatus) {
             isEnded: true,
             canRequest: false,
             badgeLabel: 'Show Ended',
-            dotColor: 'var(--color-danger)',
-            dotGlow: false,
             bannerIcon: '🏁',
             bannerTitle: 'Show Ended',
             bannerMessage: 'This show has ended and song requests are closed. You can still browse the songbook and manage your favorites.',
             compactBannerMessage: 'This show has ended and is no longer accepting song requests.',
             requestBlockedMessage: 'This show has ended and is no longer accepting song requests.',
             requestButtonLabel: 'Show Ended',
-            submitButtonLabel: 'Show Ended',
+            submitButtonLabel: 'Show ended',
             queueHeaderLabel: 'Show Ended',
             queueFooterMessage: 'Thanks for singing! This show has ended.',
             emptyQueueTitle: 'This show has ended',
@@ -74,15 +70,13 @@ export function getShowStatusInfo(eventOrStatus) {
             isEnded: false,
             canRequest: true,
             badgeLabel: 'Live',
-            dotColor: 'var(--color-success)',
-            dotGlow: true,
             bannerIcon: '',
             bannerTitle: '',
             bannerMessage: '',
             compactBannerMessage: '',
             requestBlockedMessage: '',
-            requestButtonLabel: '🎤 Request',
-            submitButtonLabel: '🎤 Send Request',
+            requestButtonLabel: 'Request',
+            submitButtonLabel: 'Send Request',
             queueHeaderLabel: 'Live Stage Rotation',
             queueFooterMessage: 'Enjoying the show? Grab a drink and cheer on the singers!',
             emptyQueueTitle: 'The mic is wide open!',
@@ -98,15 +92,13 @@ export function getShowStatusInfo(eventOrStatus) {
         isEnded: false,
         canRequest: false,
         badgeLabel: '',
-        dotColor: 'var(--color-text-dim)',
-        dotGlow: false,
         bannerIcon: '',
         bannerTitle: '',
         bannerMessage: '',
         compactBannerMessage: '',
         requestBlockedMessage: '',
-        requestButtonLabel: '🎤 Request',
-        submitButtonLabel: '🎤 Send Request',
+        requestButtonLabel: 'Request',
+        submitButtonLabel: 'Send Request',
         queueHeaderLabel: 'Live Stage Rotation',
         queueFooterMessage: 'Enjoying the show? Grab a drink and cheer on the singers!',
         emptyQueueTitle: 'The mic is wide open!',
@@ -121,16 +113,16 @@ export function getStatusTransitionToast(prevStatus, nextStatus) {
     if (!prev || !next || prev === next) return null
 
     if (next === 'paused') {
-        return { message: '⏸️ The host has paused new song requests.', type: 'info' }
+        return { message: 'The host paused new song requests.', type: 'info' }
     }
     if (next === 'ended') {
-        return { message: '🏁 This show has ended. Song requests are now closed.', type: 'info' }
+        return { message: 'This show has ended. Song requests are closed.', type: 'info' }
     }
     if (next === 'active' && prev === 'paused') {
-        return { message: '🎤 Song requests are open again!', type: 'success' }
+        return { message: 'Song requests are open again.', type: 'success' }
     }
     if (next === 'active' && prev === 'ended') {
-        return { message: '🎤 The show has reopened and is accepting requests!', type: 'success' }
+        return { message: 'The show has reopened and is taking requests.', type: 'success' }
     }
     return null
 }

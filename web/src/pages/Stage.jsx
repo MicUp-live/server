@@ -71,7 +71,7 @@ export function Stage({ id }) {
     return (
         <div class="stage-view" style={{
             minHeight: '100vh',
-            background: 'radial-gradient(ellipse at 50% 10%, #1c1328 0%, #0b0b10 70%)',
+            background: 'var(--color-bg)',
             color: 'var(--color-text)',
             display: 'flex',
             flexDirection: 'column',

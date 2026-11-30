@@ -21,9 +21,9 @@ export function SingerDeclinedRequests({ declinedRequests, onDismiss }) {
                     <div
                         key={req.id}
                         style={{
-                            background: 'rgba(239, 68, 68, 0.08)',
-                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                            borderRadius: 'var(--radius-lg)',
+                            background: 'var(--color-error-tint)',
+                            border: 'var(--border-width) solid var(--color-error-border)',
+                            borderRadius: 'var(--radius-card)',
                             padding: 'var(--space-3) var(--space-4)',
                         }}
                     >
@@ -56,10 +56,10 @@ export function SingerDeclinedRequests({ declinedRequests, onDismiss }) {
                         <div style={{
                             marginTop: 'var(--space-2)',
                             padding: '6px 10px',
-                            background: 'rgba(239, 68, 68, 0.12)',
+                            background: 'var(--color-error-tint)',
                             borderRadius: 'var(--radius-md)',
                             fontSize: 'var(--text-xs)',
-                            color: '#fca5a5',
+                            color: 'var(--color-error)',
                             display: 'flex',
                             alignItems: 'center',
                             gap: '6px',

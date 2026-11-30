@@ -3,22 +3,22 @@ import { getShowStatusInfo } from '../../../utils/showStatus.js'
 
 const ROW_THEMES = {
     stage: {
-        rowBackground: 'rgba(255, 42, 95, 0.08)',
-        rowBorder: '1px solid var(--color-accent)',
+        rowBackground: 'var(--color-accent-tint)',
+        rowBorder: 'var(--border-width) solid var(--color-accent)',
         numberBackground: 'var(--color-accent)',
-        numberColor: '#ffffff',
+        numberColor: 'var(--color-on-accent)',
         nameColor: 'var(--color-accent)',
     },
     deck: {
-        rowBackground: 'rgba(245, 158, 11, 0.08)',
-        rowBorder: '1px solid var(--color-chorus)',
+        rowBackground: 'var(--color-chorus-tint)',
+        rowBorder: 'var(--border-width) solid var(--color-chorus)',
         numberBackground: 'var(--color-chorus)',
-        numberColor: '#0b0b10',
-        nameColor: 'var(--color-chorus)',
+        numberColor: 'var(--color-on-accent)',
+        nameColor: 'var(--color-chorus-light)',
     },
     default: {
         rowBackground: 'var(--color-surface-alt)',
-        rowBorder: '1px solid var(--color-border)',
+        rowBorder: 'var(--border-width) solid var(--color-border)',
         numberBackground: 'var(--color-surface)',
         numberColor: 'var(--color-text-muted)',
         nameColor: 'var(--color-text)',
@@ -83,7 +83,7 @@ function NoEventState({ joinCodeInput, onJoinCodeInput, onJoin, joining }) {
             border: '1px dashed var(--color-border)',
         }}>
             <div style={{ fontSize: '2.5rem', marginBottom: 'var(--space-2)' }}>🎪</div>
-            <div style={{ fontWeight: 'var(--font-bold)', color: '#fff', fontSize: 'var(--text-base)' }}>
+            <div style={{ fontWeight: 'var(--font-bold)', color: 'var(--color-text)', fontSize: 'var(--text-base)' }}>
                 A Queue Requires an Event
             </div>
             <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', margin: 'var(--space-2) auto var(--space-4)', maxWidth: '300px' }}>
@@ -202,7 +202,7 @@ function RotationItem({ item, index, isOnStage, isOnDeck }) {
                 {isOnStage && (
                     <StatusBadge
                         label="On Stage"
-                        color="#ffffff"
+                        color="var(--color-on-accent)"
                         background="var(--color-accent)"
                         borderColor="var(--color-accent)"
                     />

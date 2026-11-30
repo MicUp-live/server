@@ -41,8 +41,7 @@ function FavoriteButton({ isFav, titleText, onClick }) {
                 fontSize: '1.25rem',
                 cursor: 'pointer',
                 padding: '0 2px 0 0',
-                color: isFav ? '#facc15' : 'rgba(255, 255, 255, 0.2)',
-                filter: isFav ? 'drop-shadow(0 0 6px rgba(250, 204, 21, 0.6))' : 'none',
+                color: isFav ? 'var(--color-chorus-light)' : 'var(--color-text-dim)',
                 lineHeight: 1,
                 flexShrink: 0,
             }}
@@ -93,9 +92,9 @@ function SongMetaBadges({ song, prefKey, allowKeyChange }) {
             {showGenre && (
                 <span
                     style={{
-                        background: 'rgba(245, 158, 11, 0.15)',
-                        color: 'var(--color-chorus)',
-                        border: '1px solid rgba(245, 158, 11, 0.25)',
+                        background: 'var(--genre-accent-tint)',
+                        color: 'var(--genre-accent)',
+                        border: '1px solid var(--genre-accent-border)',
                         padding: '0 var(--space-2)',
                         borderRadius: 'var(--radius-sm)',
                         fontSize: '0.75em',
@@ -110,9 +109,9 @@ function SongMetaBadges({ song, prefKey, allowKeyChange }) {
             {showPrefKey && (
                 <span
                     style={{
-                        background: 'rgba(59, 130, 246, 0.2)',
-                        color: '#93c5fd',
-                        border: '1px solid rgba(59, 130, 246, 0.4)',
+                        background: 'var(--color-info-tint)',
+                        color: 'var(--color-info)',
+                        border: '1px solid var(--color-info-border)',
                         padding: '0 6px',
                         borderRadius: 'var(--radius-sm)',
                         fontSize: '0.75em',
@@ -206,8 +205,8 @@ function CatalogSongRow({
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: `1px solid ${isFav ? 'rgba(234, 179, 8, 0.35)' : 'var(--color-border)'}`,
-                    borderRadius: 'var(--radius-lg)',
+                    border: `var(--border-width) solid ${isFav ? 'var(--color-chorus-border)' : 'var(--color-border)'}`,
+                    borderRadius: 'var(--radius-card)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',

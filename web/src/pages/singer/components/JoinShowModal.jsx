@@ -44,7 +44,7 @@ export function JoinShowModal({
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.85)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -60,15 +60,15 @@ export function JoinShowModal({
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '420px',
                     maxHeight: 'min(90vh, 500px)',
                     overflowY: 'auto',
                     WebkitOverflowScrolling: 'touch',
                     padding: 'var(--space-6)',
-                    boxShadow: '0 20px 40px rgba(0,0,0,0.7), 0 0 30px var(--color-accent-glow)',
+                    boxShadow: 'var(--shadow-sticker-accent)',
                 }}
                 onClick={e => e.stopPropagation()}
             >
@@ -90,16 +90,23 @@ export function JoinShowModal({
                     A live queue requires an active event. Enter the Show Code from your KJ to connect to tonight's queue:
                 </p>
                 {joinError && (
-                    <div style={{
-                        padding: 'var(--space-2) var(--space-3)',
-                        background: 'rgba(239, 68, 68, 0.15)',
-                        border: '1px solid var(--color-danger)',
-                        borderRadius: 'var(--radius-md)',
-                        color: '#fca5a5',
-                        fontSize: 'var(--text-xs)',
-                        marginBottom: 'var(--space-3)',
-                    }}>
-                        {joinError}
+                    <div
+                        role="alert"
+                        style={{
+                            padding: 'var(--space-2) var(--space-3)',
+                            background: 'var(--color-error-tint)',
+                            border: 'var(--border-width) solid var(--color-error-border)',
+                            borderRadius: 'var(--radius-btn)',
+                            color: 'var(--color-error)',
+                            fontSize: 'var(--text-xs)',
+                            marginBottom: 'var(--space-3)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 'var(--space-2)',
+                        }}
+                    >
+                        <span aria-hidden="true">⚠</span>
+                        <span>{joinError}</span>
                     </div>
                 )}
                 <form onSubmit={handleSubmit}>

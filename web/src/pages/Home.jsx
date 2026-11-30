@@ -2,6 +2,7 @@ import { useState, useEffect } from 'preact/hooks'
 import { route } from 'preact-router'
 import { isLoggedIn, isHost } from '../auth/store'
 import { BrandIcon } from '../components/BrandIcon'
+import { SparkleSymbol, ExcitementLinesSymbol, MusicNoteSymbol } from '../components/EmotionSymbols'
 import { api } from '../api/client'
 import {
     FAVORITE_SONGS_STORAGE_KEY,
@@ -74,19 +75,17 @@ export function Home() {
     return (
         <div class="home container-narrow">
             <div class="hero">
-                <div class="stage-tagline">
-                    <span class="live-dot"></span> The Stage Is Calling
-                </div>
                 <div class="hero-brandmark">
-                    <BrandIcon size={56} glowing />
+                    <SparkleSymbol size={34} class="hero-symbol hero-symbol-sparkle" />
+                    <BrandIcon size={112} />
+                    <ExcitementLinesSymbol size={30} class="hero-symbol hero-symbol-lines" />
+                    <MusicNoteSymbol size={28} class="hero-symbol hero-symbol-note" />
                 </div>
                 <h1 class="hero-title">
-                    The mic is hot.<br />
-                    <span class="hero-highlight">The room is ready.</span>
+                    Scream it out. Skip the binder.
                 </h1>
                 <p class="hero-desc">
-                    Your entire karaoke library in every pocket in the room.
-                    Instant search, zero binders, and no app download required.
+                    Browse the host’s karaoke book from your seat, pick your key, and track the lineup with zero app downloads.
                 </p>
             </div>
 
@@ -109,7 +108,7 @@ export function Home() {
                             spellCheck={false}
                         />
                         <button type="submit" class="btn btn-primary stage-code-btn" disabled={!bookCode.trim() || searching}>
-                            {searching ? 'Joining...' : 'Explore 🎤'}
+                            {searching ? 'Joining...' : 'Open Songbook'}
                         </button>
                     </div>
                 </form>

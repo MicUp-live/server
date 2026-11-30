@@ -51,7 +51,7 @@ export function EditSongModal({ editingSong, onChange, onClose, onSave }) {
                 </div>
                 <form onSubmit={onSave} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
                     <div class="kj-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                        <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', padding: '8px 10px' }}>
+                        <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', padding: '8px 10px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
                                 <span style={{ fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-dim)' }}>
                                     Original File / Path

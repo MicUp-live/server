@@ -58,16 +58,16 @@ export function ShowSettingsModal({
         >
             <div
                 class="modal-sheet modal-sheet-wide"
-                style={{ boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(168, 85, 247, 0.2)' }}
+                style={{ boxShadow: 'var(--shadow-sticker)' }}
                 onClick={e => e.stopPropagation()}
             >
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'linear-gradient(180deg, rgba(168, 85, 247, 0.15) 0%, transparent 100%)' }}
+                    style={{ background: 'var(--color-purple-tint)' }}
                 >
                     <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 'var(--text-xs)', color: '#c084fc', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-purple)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                             Show Settings
                         </div>
                         <h3 id="settings-modal-title" style={{ margin: '2px 0 0', fontSize: 'var(--text-xl)', color: 'var(--color-text)' }}>
@@ -266,7 +266,7 @@ export function ShowSettingsModal({
                             type="submit"
                             class="btn btn-primary"
                             disabled={savingSettings}
-                            style={{ minWidth: '140px', background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)', borderColor: '#7c3aed' }}
+                            style={{ minWidth: '140px' }}
                         >
                             {savingSettings ? <Spinner size="sm" label="Saving..." inline /> : 'Save Rules'}
                         </button>

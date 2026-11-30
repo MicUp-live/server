@@ -219,8 +219,8 @@
 }
 
 .kj-queue-tab.is-staging-active {
-    border-bottom-color: #a855f7;
-    color: #c084fc;
+    border-bottom-color: var(--color-purple);
+    color: var(--color-purple);
     font-weight: var(--font-bold);
 }
 
@@ -385,9 +385,9 @@
 }
 
 .kj-sm-batch-bar {
-    background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(220, 38, 38, 0.1));
-    border: 1px solid var(--color-danger);
-    border-radius: var(--radius-lg);
+    background: var(--color-error-tint);
+    border: var(--border-width) solid var(--color-error);
+    border-radius: var(--radius-card);
     padding: var(--space-3) var(--space-4);
     margin-bottom: var(--space-4);
     display: flex;
@@ -395,17 +395,17 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sticker-sm);
 }
 
 .kj-sm-list-viewport {
     height: min(580px, 65dvh);
     overflow-y: auto;
     position: relative;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
     padding: var(--space-2);
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--color-bg);
 }
 
 .kj-sm-song-card {

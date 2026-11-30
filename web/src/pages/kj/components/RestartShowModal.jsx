@@ -59,7 +59,7 @@ export function RestartShowModal({
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'linear-gradient(180deg, rgba(34, 197, 94, 0.15) 0%, transparent 100%)' }}
+                    style={{ background: 'var(--color-success-tint)' }}
                 >
                     <div>
                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-success)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
@@ -86,9 +86,9 @@ export function RestartShowModal({
 
                     {isDetached && (
                         <div style={{
-                            background: 'rgba(245, 158, 11, 0.1)',
-                            border: '1px solid rgba(245, 158, 11, 0.35)',
-                            borderRadius: 'var(--radius-lg)',
+                            background: 'var(--color-warning-tint)',
+                            border: '1px solid var(--color-warning-border)',
+                            borderRadius: 'var(--radius-card)',
                             padding: 'var(--space-4)',
                             marginBottom: 'var(--space-4)',
                         }}>
@@ -109,8 +109,8 @@ export function RestartShowModal({
                                     ))}
                                 </select>
                             ) : (
-                                <div style={{ fontSize: 'var(--text-xs)', color: '#f87171' }}>
-                                    You have no authorized songbooks available for hosting. Create or obtain hosting access to a songbook first.
+                                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)' }}>
+                                    ⚠ You have no authorized songbooks available for hosting. Create or obtain hosting access to a songbook first.
                                 </div>
                             )}
                         </div>

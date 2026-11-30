@@ -1,15 +1,15 @@
 const HISTORY_STATUS_BADGES = {
     completed: {
         label: '✓ Completed',
-        background: 'rgba(34, 197, 94, 0.15)',
-        color: '#86efac',
-        border: '1px solid rgba(34, 197, 94, 0.3)',
+        background: 'var(--color-success-tint)',
+        color: 'var(--color-success)',
+        border: '1px solid var(--color-success-border)',
     },
     rejected: {
         label: '✗ Declined',
-        background: 'rgba(239, 68, 68, 0.15)',
-        color: '#fca5a5',
-        border: '1px solid rgba(239, 68, 68, 0.3)',
+        background: 'var(--color-error-tint)',
+        color: 'var(--color-error)',
+        border: '1px solid var(--color-error-border)',
     },
 }
 
@@ -24,19 +24,19 @@ const POSITION_BADGES = {
     0: {
         label: '🎤 On Stage',
         background: 'var(--color-accent)',
-        color: '#fff',
+        color: 'var(--color-on-accent)',
     },
     1: {
         label: '👀 On Deck',
-        background: 'rgba(245, 158, 11, 0.18)',
-        color: 'var(--color-chorus)',
-        border: '1px solid rgba(245, 158, 11, 0.35)',
+        background: 'var(--color-chorus-tint)',
+        color: 'var(--color-chorus-light)',
+        border: '1px solid var(--color-chorus-border)',
     },
     2: {
         label: '⏳ In the Hole',
-        background: 'rgba(168, 85, 247, 0.15)',
-        color: '#c084fc',
-        border: '1px solid rgba(168, 85, 247, 0.35)',
+        background: 'var(--color-purple-tint)',
+        color: 'var(--color-purple)',
+        border: '1px solid var(--color-purple-border)',
     },
 }
 
@@ -48,21 +48,21 @@ const TURN_SUFFIXES = {
 export function getCardStyle(isUpNext, tab) {
     if (isUpNext) {
         return {
-            background: 'rgba(255, 42, 95, 0.08)',
-            border: '1px solid var(--color-accent)',
-            boxShadow: '0 0 20px rgba(255, 42, 95, 0.2)',
+            background: 'var(--color-accent-tint)',
+            border: 'var(--border-width) solid var(--color-accent)',
+            boxShadow: 'var(--shadow-sticker-accent)',
         }
     }
     if (tab === 'staging') {
         return {
-            background: 'rgba(168, 85, 247, 0.06)',
-            border: '1px solid rgba(168, 85, 247, 0.3)',
-            boxShadow: 'none',
+            background: 'var(--color-purple-tint)',
+            border: 'var(--border-width) solid var(--color-purple-border)',
+            boxShadow: 'var(--shadow-sticker-sm)',
         }
     }
     return {
         background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
+        border: 'var(--border-width) solid var(--color-border)',
         boxShadow: 'none',
     }
 }
@@ -113,7 +113,7 @@ function QueuePositionBadge({ isUpNext, tab, req, activeRequests }) {
                 fontSize: '0.7rem',
                 fontWeight: 'var(--font-bold)',
                 background: 'var(--color-accent)',
-                color: '#fff',
+                color: 'var(--color-on-accent)',
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-sm)',
                 textTransform: 'uppercase',
@@ -157,9 +157,9 @@ function WriteInBadges({ req }) {
             <span style={{
                 fontSize: '0.75rem',
                 fontWeight: 'var(--font-bold)',
-                background: 'rgba(236, 72, 153, 0.15)',
-                color: '#f472b6',
-                border: '1px solid rgba(236, 72, 153, 0.35)',
+                background: 'var(--color-purple-tint)',
+                color: 'var(--color-purple)',
+                border: '1px solid var(--color-purple-border)',
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-sm)',
             }}>
@@ -172,9 +172,9 @@ function WriteInBadges({ req }) {
                 style={{
                     fontSize: '0.75rem',
                     fontWeight: 'var(--font-semibold)',
-                    background: 'rgba(239, 68, 68, 0.12)',
-                    color: '#fca5a5',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                    background: 'var(--color-error-tint)',
+                    color: 'var(--color-error)',
+                    border: '1px solid var(--color-error-border)',
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-sm)',
                     textDecoration: 'none',
@@ -193,9 +193,9 @@ function KeyChangeBadge({ keyChange }) {
         <span style={{
             fontSize: '0.75rem',
             fontWeight: 'var(--font-bold)',
-            background: 'rgba(245, 158, 11, 0.15)',
-            color: 'var(--color-chorus)',
-            border: '1px solid rgba(245, 158, 11, 0.3)',
+            background: 'var(--color-chorus-tint)',
+            color: 'var(--color-chorus-light)',
+            border: '1px solid var(--color-chorus-border)',
             padding: '2px 8px',
             borderRadius: 'var(--radius-sm)',
         }}>
@@ -216,9 +216,9 @@ function SingerTurnBadge({ tab, req, singerPerformanceCounts }) {
             <span style={{
                 fontSize: '0.75rem',
                 fontWeight: 'var(--font-bold)',
-                background: 'rgba(34, 197, 94, 0.12)',
-                color: '#86efac',
-                border: '1px solid rgba(34, 197, 94, 0.25)',
+                background: 'var(--color-success-tint)',
+                color: 'var(--color-success)',
+                border: '1px solid var(--color-success-border)',
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-sm)',
             }}>
@@ -232,9 +232,9 @@ function SingerTurnBadge({ tab, req, singerPerformanceCounts }) {
         <span style={{
             fontSize: '0.75rem',
             fontWeight: 'var(--font-bold)',
-            background: 'rgba(147, 51, 234, 0.15)',
-            color: '#c084fc',
-            border: '1px solid rgba(147, 51, 234, 0.3)',
+            background: 'var(--color-purple-tint)',
+            color: 'var(--color-purple)',
+            border: '1px solid var(--color-purple-border)',
             padding: '2px 8px',
             borderRadius: 'var(--radius-sm)',
         }}>
@@ -252,9 +252,9 @@ function SingerWeightBadge({ singerWeight, singerName, onOpenWeightsModal }) {
             style={{
                 fontSize: '0.75rem',
                 fontWeight: 'var(--font-bold)',
-                background: isPositive ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
-                color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
-                border: `1px solid ${isPositive ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
+                background: isPositive ? 'var(--color-success-tint)' : 'var(--color-error-tint)',
+                color: isPositive ? 'var(--color-success)' : 'var(--color-error)',
+                border: `1px solid ${isPositive ? 'var(--color-success-border)' : 'var(--color-error-border)'}`,
                 padding: '2px 8px',
                 borderRadius: 'var(--radius-sm)',
                 cursor: 'pointer',
@@ -345,10 +345,10 @@ export function RequestInfo({
             {declineReason && (
                 <div style={{
                     fontSize: 'var(--text-xs)',
-                    color: '#fca5a5',
+                    color: 'var(--color-error)',
                     marginTop: '4px',
-                    background: 'rgba(239, 68, 68, 0.1)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
+                    background: 'var(--color-error-tint)',
+                    border: '1px solid var(--color-error-border)',
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-sm)',
                     display: 'inline-block',

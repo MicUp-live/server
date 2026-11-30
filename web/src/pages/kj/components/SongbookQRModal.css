@@ -26,7 +26,7 @@
 }
 
 .songbook-qr-dialog::backdrop {
-    background: rgba(5, 7, 13, 0.78);
+    background: var(--color-overlay-backdrop);
     backdrop-filter: blur(4px);
     overflow: hidden;
     overscroll-behavior: contain;
@@ -39,7 +39,7 @@
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
     border-bottom: 1px solid var(--color-border);
-    background: linear-gradient(180deg, rgba(255, 42, 95, 0.14) 0%, transparent 100%);
+    background: var(--color-accent-tint);
 }
 
 .songbook-qr-eyebrow {
@@ -87,7 +87,7 @@
 }
 
 .songbook-qr-preview-card {
-    background: #ffffff;
+    background: var(--color-qr-bg);
     border-radius: var(--radius-lg);
     padding: var(--space-3);
     box-shadow: var(--shadow-md);

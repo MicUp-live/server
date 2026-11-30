@@ -68,7 +68,7 @@ function RotationModeOption({ mode, selected, onSelect }) {
             padding: 'var(--space-3)',
             borderRadius: 'var(--radius-md)',
             border: `1px solid ${selected ? 'var(--color-accent)' : 'var(--color-border)'}`,
-            background: selected ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface)',
+            background: selected ? 'var(--color-accent-tint)' : 'var(--color-surface)',
             cursor: 'pointer',
         }}>
             <input
@@ -91,7 +91,7 @@ function RotationModeOption({ mode, selected, onSelect }) {
                             padding: '1px 6px',
                             borderRadius: 'var(--radius-full)',
                             background: 'var(--color-accent)',
-                            color: '#fff',
+                            color: 'var(--color-on-accent)',
                             textTransform: 'uppercase',
                         }}>
                             {mode.badge}
@@ -158,7 +158,7 @@ function MaxActivePresetButton({ preset, active, onSelect }) {
             onClick={() => onSelect(preset.val)}
             style={{
                 background: active ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: active ? '#fff' : 'var(--color-text-muted)',
+                color: active ? 'var(--color-on-accent)' : 'var(--color-text-muted)',
                 border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '4px 10px',
@@ -191,11 +191,11 @@ export function MaxActivePerSingerSection({ maxActive, onChangeMaxActive }) {
                 <span style={{
                     fontSize: 'var(--text-xs)',
                     fontWeight: 'bold',
-                    color: isUnlimited ? '#86efac' : 'var(--color-chorus)',
-                    background: isUnlimited ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                    color: isUnlimited ? 'var(--color-success)' : 'var(--color-chorus-light)',
+                    background: isUnlimited ? 'var(--color-success-tint)' : 'var(--color-chorus-tint)',
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-sm)',
-                    border: `1px solid ${isUnlimited ? 'rgba(34, 197, 94, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+                    border: `1px solid ${isUnlimited ? 'var(--color-success-border)' : 'var(--color-chorus-border)'}`,
                 }}>
                     {isUnlimited ? '✨ Unlimited' : `Max ${maxActive} Active`}
                 </span>
@@ -278,9 +278,9 @@ export function OpenKJSyncSection({ openkjKey, rotatingKey, onRotateOpenKJKey })
                     fontWeight: 'bold',
                     padding: '2px 8px',
                     borderRadius: 'var(--radius-full)',
-                    background: 'rgba(59, 130, 246, 0.15)',
-                    color: '#93c5fd',
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                    background: 'var(--color-info-tint)',
+                    color: 'var(--color-info)',
+                    border: '1px solid var(--color-info-border)',
                 }}>
                     Ready to Connect
                 </span>
@@ -350,11 +350,11 @@ export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent
                     style={{
                         marginTop: 'var(--space-6)',
                         paddingTop: 'var(--space-4)',
-                        borderTop: '1px solid rgba(239, 68, 68, 0.2)',
+                        borderTop: '1px solid var(--color-error-border)',
                     }}
                 >
                     <div>
-                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-danger)' }}>
+                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-error)' }}>
                             End Tonight's Show
                         </div>
                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)' }}>
@@ -365,7 +365,7 @@ export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent
                         type="button"
                         onClick={handleEndShow}
                         class="btn btn-secondary btn-sm"
-                        style={{ fontSize: 'var(--text-xs)', color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.4)', minHeight: '32px', flexShrink: 0 }}
+                        style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', borderColor: 'var(--color-error-border)', minHeight: '32px', flexShrink: 0 }}
                     >
                         End Show
                     </button>
@@ -374,7 +374,7 @@ export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent
 
             <div
                 class="kj-modal-row"
-                style={{ marginTop: 'var(--space-6)', paddingTop: 'var(--space-4)', borderTop: '1px solid rgba(239, 68, 68, 0.2)' }}
+                style={{ marginTop: 'var(--space-6)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--color-error-border)' }}
             >
                 <div>
                     <div style={{ fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-danger)' }}>Delete Event</div>

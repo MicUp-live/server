@@ -57,7 +57,7 @@ export function EditRequestModal({
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'linear-gradient(180deg, rgba(255, 42, 95, 0.12) 0%, transparent 100%)' }}
+                    style={{ background: 'var(--color-accent-tint)' }}
                 >
                     <div>
                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
@@ -160,7 +160,7 @@ export function EditRequestModal({
                                     style={{
                                         background: keyChange === offset ? 'var(--color-accent)' : 'var(--color-surface-alt)',
                                         border: `1px solid ${keyChange === offset ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                                        color: keyChange === offset ? '#fff' : 'var(--color-text-dim)',
+                                        color: keyChange === offset ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
                                         borderRadius: 'var(--radius-full)',
                                         padding: '4px 12px',
                                         fontSize: 'var(--text-xs)',

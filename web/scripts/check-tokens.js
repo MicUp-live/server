@@ -85,6 +85,48 @@ function scanTarget(targetPath) {
     }
 }
 
+function collectUndeclaredTokens(line, lineNumber, relPath, localDefined) {
+    const varRegex = /var\(\s*(--[a-zA-Z0-9_-]+)/g
+    let varMatch
+    while ((varMatch = varRegex.exec(line)) !== null) {
+        const tokenName = varMatch[1]
+        if (!localDefined.has(tokenName)) {
+            undeclaredUsages.push({
+                file: relPath,
+                line: lineNumber,
+                token: tokenName,
+                snippet: line.trim(),
+            })
+        }
+    }
+}
+
+function isValidHexMatch(cleaned, match) {
+    if (!VALID_HEX_LENGTHS.has(match[1].length)) return false
+    const before = match.index === 0 ? '' : cleaned[match.index - 1]
+    const after = cleaned[match.index + match[0].length] || ''
+    return (before === '' || HEX_PREFIX_CHARS.has(before)) && (after === '' || HEX_SUFFIX_CHARS.has(after))
+}
+
+function findHardcodedColors(cleaned) {
+    const hexColorRegex = /#([0-9a-fA-F]{3,8})/g
+    const fnColorRegex = /\b(?:rgba?|hsla?)\s*\(/g
+    const found = []
+
+    let hexMatch
+    while ((hexMatch = hexColorRegex.exec(cleaned)) !== null) {
+        if (isValidHexMatch(cleaned, hexMatch)) {
+            found.push(hexMatch[0])
+        }
+    }
+
+    let fnMatch
+    while ((fnMatch = fnColorRegex.exec(cleaned)) !== null) {
+        found.push(`${fnMatch[0].slice(0, -1).trimEnd()}(...)`)
+    }
+    return found
+}
+
 function checkFile(filePath) {
     const content = fs.readFileSync(filePath, 'utf8')
     const relPath = path.relative(webRoot, filePath).replaceAll('\\', '/')
@@ -94,29 +136,11 @@ function checkFile(filePath) {
     const localDefined = new Set(definedTokens)
     collectDefinedTokens(content, localDefined)
 
-    const varRegex = /var\(\s*(--[a-zA-Z0-9_-]+)/g
-    const hexColorRegex = /#([0-9a-fA-F]{3,8})/g
-    const fnColorRegex = /\b(?:rgba?|hsla?)\s*\(/g
-
     const checkColors = colorCheckExtensions.has(ext) && !isColorAllowlisted(relPath)
     let inBlockComment = false
 
     lines.forEach((line, idx) => {
-        // Check var(--token) references
-        let varMatch
-        varRegex.lastIndex = 0
-        while ((varMatch = varRegex.exec(line)) !== null) {
-            const tokenName = varMatch[1]
-            if (!localDefined.has(tokenName)) {
-                undeclaredUsages.push({
-                    file: relPath,
-                    line: idx + 1,
-                    token: tokenName,
-                    snippet: line.trim(),
-                })
-            }
-        }
-
+        collectUndeclaredTokens(line, idx + 1, relPath, localDefined)
         if (!checkColors) return
 
         const trimmed = line.trim()
@@ -131,32 +155,12 @@ function checkFile(filePath) {
         if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('{/*')) {
             return
         }
-
         if (line.includes('check-tokens-ignore:')) {
             ignoredColorLines++
             return
         }
 
-        const cleaned = sanitizeLineForColorScan(line)
-        const found = []
-
-        let hexMatch
-        hexColorRegex.lastIndex = 0
-        while ((hexMatch = hexColorRegex.exec(cleaned)) !== null) {
-            if (!VALID_HEX_LENGTHS.has(hexMatch[1].length)) continue
-            const before = hexMatch.index === 0 ? '' : cleaned[hexMatch.index - 1]
-            const after = cleaned[hexMatch.index + hexMatch[0].length] || ''
-            if ((before === '' || HEX_PREFIX_CHARS.has(before)) && (after === '' || HEX_SUFFIX_CHARS.has(after))) {
-                found.push(hexMatch[0])
-            }
-        }
-
-        let fnMatch
-        fnColorRegex.lastIndex = 0
-        while ((fnMatch = fnColorRegex.exec(cleaned)) !== null) {
-            found.push(`${fnMatch[0].slice(0, -1).trimEnd()}(...)`)
-        }
-
+        const found = findHardcodedColors(sanitizeLineForColorScan(line))
         if (found.length > 0) {
             hardcodedColors.push({
                 file: relPath,

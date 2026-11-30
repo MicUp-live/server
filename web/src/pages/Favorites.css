@@ -39,7 +39,6 @@
 
 .favorites-star-accent {
     color: var(--color-chorus);
-    text-shadow: 0 0 14px var(--color-chorus-glow);
 }
 
 .favorites-subtitle {
@@ -203,7 +202,7 @@
     inset-inline-end: var(--space-2);
     min-width: 36px;
     min-height: 36px;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-btn);
     background: transparent;
     border: none;
     color: var(--color-text-muted);
@@ -228,7 +227,7 @@
 .favorites-tab {
     min-height: 40px;
     padding: var(--space-1) var(--space-4);
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-btn);
     border: var(--border-width) solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text-muted);

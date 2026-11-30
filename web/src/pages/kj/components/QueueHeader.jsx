@@ -75,7 +75,6 @@ function EventStatusBadge({ currentEvent }) {
                 height: '6px',
                 borderRadius: '50%',
                 background: 'currentColor',
-                boxShadow: isActive ? '0 0 8px currentColor' : 'none',
             }}></span>
             <span>{badge.label}</span>
         </span>
@@ -144,12 +143,10 @@ function EventStatusActionButton({ status, onUpdateEventStatus, onOpenRestartMod
             <button
                 type="button"
                 onClick={() => onUpdateEventStatus('active')}
-                class="btn btn-primary btn-sm"
+                class="btn btn-success btn-sm"
                 style={{
                     fontSize: 'var(--text-xs)',
                     padding: '4px 10px',
-                    background: 'var(--color-success)',
-                    borderColor: 'var(--color-success)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
@@ -166,12 +163,10 @@ function EventStatusActionButton({ status, onUpdateEventStatus, onOpenRestartMod
         <button
             type="button"
             onClick={onOpenRestartModal}
-            class="btn btn-primary btn-sm"
+            class="btn btn-success btn-sm"
             style={{
                 fontSize: 'var(--text-xs)',
                 padding: '4px 10px',
-                background: 'var(--color-success)',
-                borderColor: 'var(--color-success)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',

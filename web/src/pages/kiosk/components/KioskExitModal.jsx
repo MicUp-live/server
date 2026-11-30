@@ -64,8 +64,9 @@ export function KioskExitModal({
                 />
 
                 {pinError && (
-                    <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-xs)', margin: '0 0 var(--space-3) 0' }}>
-                        {pinError}
+                    <p role="alert" style={{ color: 'var(--color-error)', fontSize: 'var(--text-xs)', margin: '0 0 var(--space-3) 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-1)' }}>
+                        <span aria-hidden="true">⚠</span>
+                        <span>{pinError}</span>
                     </p>
                 )}
 

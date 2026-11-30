@@ -38,7 +38,7 @@ export function SingerQueueHeader({
                         alignItems: 'center',
                         gap: 'var(--space-2)'
                     }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: headerAccent, display: 'inline-block', boxShadow: statusInfo.isActive ? `0 0 8px ${headerAccent}` : 'none' }}></span>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: headerAccent, display: 'inline-block' }}></span>
                         <span>{statusInfo.queueHeaderLabel}</span>
                     </div>
                     <h3 id="singer-queue-title" style={{ margin: '4px 0 0', fontSize: 'var(--text-xl)', color: 'var(--color-text)' }}>
@@ -54,7 +54,7 @@ export function SingerQueueHeader({
                                 background: alertsEnabled ? 'var(--color-success-tint)' : 'var(--color-surface-alt)',
                                 border: `1px solid ${alertsEnabled ? 'var(--color-success-border)' : 'var(--color-border)'}`,
                                 color: alertsEnabled ? 'var(--color-success)' : 'var(--color-text-muted)',
-                                borderRadius: 'var(--radius-full)',
+                                borderRadius: 'var(--radius-btn)',
                                 padding: '4px 10px',
                                 minHeight: '36px',
                                 fontSize: 'var(--text-xs)',
@@ -86,7 +86,7 @@ export function SingerQueueHeader({
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            borderRadius: 'var(--radius-full)',
+                            borderRadius: 'var(--radius-btn)',
                             lineHeight: 1,
                         }}
                     >

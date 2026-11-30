@@ -20,9 +20,7 @@ export function NotFound() {
                 fontWeight: 800,
                 letterSpacing: '-0.02em',
                 marginBottom: 'var(--space-3)',
-                background: 'linear-gradient(135deg, var(--color-text), var(--color-text-muted))',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
+                color: 'var(--color-text-bright)',
             }}>
                 Page Not Found
             </h1>

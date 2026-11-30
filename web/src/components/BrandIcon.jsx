@@ -1,3 +1,5 @@
+import { useId } from 'preact/hooks'
+
 /**
  * MicUp.live sticker-style stage microphone brand mark.
  * Vectorized from the canonical brand emblem: warm black tile, tilted yellow
@@ -6,6 +8,7 @@
  */
 export function BrandIcon({ size = 28, glowing = false, class: className = '', showTile = true }) {
     void glowing
+    const grilleClipId = `micupGrilleClip-${useId().replace(/:/g, '')}`
     return (
         <svg
             width={size}
@@ -18,7 +21,7 @@ export function BrandIcon({ size = 28, glowing = false, class: className = '', s
             aria-hidden="true"
         >
             <defs>
-                <clipPath id="micupGrilleClip">
+                <clipPath id={grilleClipId}>
                     <circle cx="62" cy="34" r="20.5" />
                 </clipPath>
             </defs>
@@ -146,7 +149,7 @@ export function BrandIcon({ size = 28, glowing = false, class: className = '', s
                     fill="#575d68"
                 />
                 {/* Diamond wire mesh lattice clipped to grille */}
-                <g clipPath="url(#micupGrilleClip)" stroke="#f3e3b0" strokeWidth="1.5" opacity="0.88">
+                <g clipPath={`url(#${grilleClipId})`} stroke="#f3e3b0" strokeWidth="1.5" opacity="0.88">
                     <g transform="translate(-10 -8)">
                         <path d="M40 16 L84 60 M48 12 L90 54 M36 24 L76 64 M58 10 L92 44 M34 34 L66 66" />
                         <path d="M84 16 L40 60 M76 12 L34 54 M88 24 L48 64 M66 10 L32 44 M90 34 L58 66" />

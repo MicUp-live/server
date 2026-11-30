@@ -20,11 +20,20 @@ export function Banner({ type = 'info', message, children }) {
     if (!message && !children) return null
     const icon = BANNER_ICONS[type] || BANNER_ICONS.info
 
+    if (type === 'error') {
+        return (
+            <div class={`banner banner-${type}`} role="alert">
+                <span class="banner-icon" aria-hidden="true">{icon}</span>
+                <span class="banner-body">{message || children}</span>
+            </div>
+        )
+    }
+
     return (
-        <div class={`banner banner-${type}`} role={type === 'error' ? 'alert' : 'status'}>
+        <output class={`banner banner-${type}`}>
             <span class="banner-icon" aria-hidden="true">{icon}</span>
             <span class="banner-body">{message || children}</span>
-        </div>
+        </output>
     )
 }
 

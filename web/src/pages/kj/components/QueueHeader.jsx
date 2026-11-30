@@ -54,7 +54,6 @@ function formatEventOptionLabel(ev) {
 
 function EventStatusBadge({ currentEvent }) {
     const badge = getEventBadgeConfig(currentEvent)
-    const isActive = currentEvent?.status === 'active'
     return (
         <span style={{
             display: 'inline-flex',

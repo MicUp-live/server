@@ -509,19 +509,19 @@ test('Stage TV renders wait estimate in top bar and omits round clutter', async 
         json: async () => ({ event: { id: 'evt-1' }, queue: [] }),
     })
 
+    const root = new TestNode('div')
     try {
         const { Stage } = await vite.ssrLoadModule('/src/pages/Stage.jsx')
-        const root = new TestNode('div')
         await act(async () => {
             render(h(Stage, { id: 'evt-1' }), root)
         })
         const text = root.textContent
-        assert.match(text, /Stage Open/)
+        assert.match(text, /Queue Open/)
         assert.doesNotMatch(text, /Round/)
+    } finally {
         act(() => {
             render(null, root)
         })
-    } finally {
         globalThis.document = beforeDocument
         globalThis.window = beforeWindow
         globalThis.fetch = beforeFetch

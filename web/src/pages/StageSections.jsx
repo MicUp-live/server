@@ -1,4 +1,5 @@
 import { BrandIcon } from '../components/BrandIcon'
+import { SparkleSymbol, MusicNoteSymbol } from '../components/EmotionSymbols'
 import { Spinner } from '../components/Spinner'
 import { QRCodeDisplay } from '../components/QRCodeDisplay'
 import { formatWaitEstimate } from '../utils/waitTime.js'
@@ -19,11 +20,6 @@ export function StageStyles() {
                 75% { transform: translate(-2px, 1px) rotate(0deg); }
                 100% { transform: translate(0, 0) rotate(0deg); }
             }
-            @keyframes stagePulseGlow {
-                0% { box-shadow: 0 0 50px rgba(255, 42, 95, 0.35); }
-                50% { box-shadow: 0 0 95px rgba(255, 42, 95, 0.95), 0 0 40px rgba(245, 158, 11, 0.85); }
-                100% { box-shadow: 0 0 50px rgba(255, 42, 95, 0.35); }
-            }
             @keyframes stageBadgePop {
                 0% { transform: scale(0.6); opacity: 0; }
                 60% { transform: scale(1.1); opacity: 1; }
@@ -43,19 +39,19 @@ export function StageStyles() {
 
 export function StageHeader({ event, isShaking, queueLength, currentTime, onShowQr, onToggleFullscreen }) {
     const subtitle = event?.venue_name ? `${event.venue_name} — ${event.name}` : 'Live Stage Monitor'
-    const queueLabel = queueLength > 0 ? `${queueLength} in line • ${formatWaitEstimate(queueLength)}` : 'Stage Open'
+    const queueLabel = queueLength > 0 ? `${queueLength} in line • ${formatWaitEstimate(queueLength)}` : 'Queue Open'
 
     return (
         <header class="stage-header" style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+            borderBottom: 'var(--border-width) solid var(--color-border)',
             paddingBottom: 'var(--space-4)',
             marginBottom: 'var(--space-8)',
         }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                <BrandIcon size={36} glowing />
+                <BrandIcon size={36} />
                 <div>
                     <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--font-bold)', fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>
                         MicUp<span style={{ color: 'var(--color-accent)' }}>.live</span>
@@ -69,21 +65,22 @@ export function StageHeader({ event, isShaking, queueLength, currentTime, onShow
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-6)' }}>
                 {isShaking && (
                     <div style={{
-                        background: 'linear-gradient(90deg, #ff2a5f 0%, #f59e0b 100%)',
-                        color: '#fff',
+                        background: 'var(--color-accent)',
+                        color: 'var(--color-on-accent)',
+                        border: 'var(--border-width) solid var(--color-ink-dark)',
                         padding: '6px 14px',
                         borderRadius: 'var(--radius-full)',
                         fontSize: 'var(--text-sm)',
                         fontWeight: 'var(--font-bold)',
                         letterSpacing: '0.06em',
                         textTransform: 'uppercase',
-                        boxShadow: '0 0 25px rgba(255, 42, 95, 0.8)',
+                        boxShadow: 'var(--shadow-sticker-sm)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
                         animation: 'stageBadgePop 0.3s ease-out',
                     }}>
-                        <span>⚡</span>
+                        <span aria-hidden="true">⚡</span>
                         <span>ROTATION UPDATE</span>
                     </div>
                 )}
@@ -93,24 +90,22 @@ export function StageHeader({ event, isShaking, queueLength, currentTime, onShow
                     gap: '6px',
                     padding: '6px 14px',
                     borderRadius: 'var(--radius-full)',
-                    background: 'rgba(255, 42, 95, 0.12)',
-                    border: '1px solid var(--color-accent)',
-                    color: '#fff',
+                    background: 'var(--color-accent-tint)',
+                    border: 'var(--border-width) solid var(--color-accent)',
+                    color: 'var(--color-text-bright)',
                     fontSize: 'var(--text-sm)',
                     fontWeight: 'var(--font-bold)',
                     letterSpacing: '0.06em',
                     textTransform: 'uppercase',
-                    boxShadow: '0 0 15px rgba(255, 42, 95, 0.25)',
                 }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', boxShadow: '0 0 8px var(--color-accent)' }}></span>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)' }}></span>
                     <span>{queueLabel}</span>
                 </div>
                 <div style={{
                     fontSize: 'var(--text-3xl)',
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 'var(--font-bold)',
-                    color: 'var(--color-chorus)',
-                    textShadow: '0 0 20px var(--color-chorus-glow)',
+                    color: 'var(--genre-accent)',
                 }}>
                     {currentTime}
                 </div>
@@ -121,7 +116,7 @@ export function StageHeader({ event, isShaking, queueLength, currentTime, onShow
                     title="Enlarge QR Code for the Room"
                     style={{ fontSize: '1rem', padding: '6px 14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                    <span>📱</span>
+                    <span aria-hidden="true">📱</span>
                     <span>Show QR</span>
                 </button>
                 <button
@@ -131,7 +126,7 @@ export function StageHeader({ event, isShaking, queueLength, currentTime, onShow
                     title="Toggle Fullscreen"
                     style={{ fontSize: '1rem', padding: '6px 12px' }}
                 >
-                    ⛶ Fullscreen
+                    Fullscreen
                 </button>
             </div>
         </header>
@@ -142,26 +137,29 @@ function NowSingingContent({ currentSinger }) {
     return (
         <div>
             <h1 style={{
-                margin: '0 0 var(--space-2)',
-                fontSize: '3rem',
+                margin: '0 0 var(--space-3)',
+                fontSize: 'clamp(2.75rem, 4.5vw, 4rem)',
                 fontFamily: 'var(--font-display)',
                 fontWeight: '800',
-                color: '#fff',
-                lineHeight: 1.1,
-                textShadow: '0 0 30px rgba(255, 255, 255, 0.2)',
+                color: 'var(--color-text-bright)',
+                lineHeight: 1.05,
+                letterSpacing: '-0.02em',
             }}>
                 {currentSinger.singer_name}
             </h1>
             <div style={{
-                fontSize: 'var(--text-2xl)',
-                color: 'var(--color-chorus)',
-                fontWeight: 'var(--font-semibold)',
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(1.5rem, 2.4vw, 2.15rem)',
+                color: 'var(--genre-accent)',
+                fontWeight: 'var(--font-bold)',
                 marginTop: 'var(--space-2)',
+                borderLeft: '4px solid var(--genre-accent)',
+                paddingLeft: 'var(--space-3)',
             }}>
                 {currentSinger.song_title}
             </div>
             {currentSinger.song_artist && (
-                <div style={{ fontSize: 'var(--text-lg)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: 'var(--text-lg)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)', paddingLeft: 'calc(4px + var(--space-3))' }}>
                     {currentSinger.song_artist}
                 </div>
             )}
@@ -172,15 +170,14 @@ function NowSingingContent({ currentSinger }) {
                     alignItems: 'center',
                     gap: '6px',
                     marginTop: 'var(--space-4)',
-                    background: 'rgba(245, 158, 11, 0.2)',
-                    color: 'var(--color-chorus)',
-                    border: '1px solid var(--color-chorus)',
+                    background: 'var(--genre-accent-tint)',
+                    color: 'var(--genre-accent)',
+                    border: 'var(--border-width) solid var(--genre-accent-border)',
                     padding: '4px 14px',
                     borderRadius: 'var(--radius-full)',
                     fontSize: 'var(--text-sm)',
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 'var(--font-bold)',
-                    boxShadow: '0 0 14px var(--color-chorus-glow)',
                 }}>
                     <span>Pitch:</span>
                     <span>{formatPitchLabel(currentSinger.key_change)}</span>
@@ -202,24 +199,25 @@ function StageOpenContent({ joinUrl, joinCode, showQrModal, onToggleEnlarge }) {
             <div style={{ flex: '1 1 240px' }}>
                 <h2 style={{
                     margin: '0 0 var(--space-2)',
-                    fontSize: '2.4rem',
+                    fontSize: 'clamp(2.2rem, 3.6vw, 3rem)',
                     fontFamily: 'var(--font-display)',
                     fontWeight: '800',
-                    color: '#fff',
-                    lineHeight: 1.15,
+                    color: 'var(--color-text-bright)',
+                    lineHeight: 1.1,
+                    letterSpacing: '-0.02em',
                 }}>
-                    The Stage is Open!
+                    Queue Open
                 </h2>
                 <div style={{
                     fontSize: 'var(--text-lg)',
-                    color: 'var(--color-chorus)',
+                    color: 'var(--genre-accent)',
                     fontWeight: 'var(--font-semibold)',
                     marginBottom: 'var(--space-3)',
                 }}>
-                    Take the mic & become tonight's superstar.
+                    Scan to browse the songbook and request a song.
                 </div>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
-                    Point your camera at the QR code to browse the catalog and submit your song request.
+                    Point your phone camera at the QR code to get in the lineup.
                 </div>
             </div>
             <div style={{ flexShrink: 0 }}>
@@ -243,41 +241,60 @@ function StageOpenContent({ joinUrl, joinCode, showQrModal, onToggleEnlarge }) {
 function StageNowSingingCard({ currentSinger, isShaking, joinUrl, joinCode, showQrModal, onToggleEnlarge }) {
     return (
         <div style={{
-            background: 'linear-gradient(135deg, rgba(255, 42, 95, 0.18) 0%, rgba(19, 19, 28, 0.9) 100%)',
-            border: '2px solid var(--color-accent)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--color-accent)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-8)',
-            boxShadow: '0 0 50px rgba(255, 42, 95, 0.35)',
+            boxShadow: 'var(--shadow-sticker-accent)',
             position: 'relative',
             overflow: 'hidden',
-            animation: isShaking ? 'stageShiftShake 0.7s cubic-bezier(.36,.07,.19,.97) both, stagePulseGlow 0.8s ease-out' : 'none',
+            animation: isShaking ? 'stageShiftShake 0.7s cubic-bezier(.36,.07,.19,.97) both' : 'none',
         }}>
+            {!isShaking && (
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        top: 'var(--space-5)',
+                        right: 'var(--space-5)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 'var(--space-2)',
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <MusicNoteSymbol size={24} />
+                    <SparkleSymbol size={26} />
+                </div>
+            )}
             {isShaking && (
                 <div style={{
                     position: 'absolute',
                     top: 'var(--space-4)',
                     right: 'var(--space-4)',
-                    background: 'linear-gradient(90deg, #ff2a5f 0%, #f59e0b 100%)',
-                    color: '#fff',
+                    background: 'var(--color-accent)',
+                    color: 'var(--color-on-accent)',
+                    border: 'var(--border-width) solid var(--color-ink-dark)',
                     padding: '6px 14px',
                     borderRadius: 'var(--radius-full)',
                     fontSize: 'var(--text-xs)',
                     fontWeight: '900',
                     letterSpacing: '0.1em',
                     textTransform: 'uppercase',
-                    boxShadow: '0 0 25px rgba(255, 42, 95, 0.8)',
+                    boxShadow: 'var(--shadow-sticker-sm)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
                     animation: 'stageBadgePop 0.4s ease-out',
                     zIndex: 10,
                 }}>
-                    <span>⚡</span>
+                    <span aria-hidden="true">⚡</span>
                     <span>STAGE SHIFT</span>
                 </div>
             )}
             <div style={{
                 fontSize: 'var(--text-sm)',
+                fontFamily: 'var(--font-display)',
                 fontWeight: 'var(--font-bold)',
                 color: 'var(--color-accent)',
                 textTransform: 'uppercase',
@@ -287,8 +304,8 @@ function StageNowSingingCard({ currentSinger, isShaking, joinUrl, joinCode, show
                 gap: 'var(--space-2)',
                 marginBottom: 'var(--space-4)',
             }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block', boxShadow: '0 0 12px var(--color-accent)' }}></span>
-                <span>NOW ON STAGE</span>
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block' }}></span>
+                <span>NOW SINGING</span>
             </div>
 
             {currentSinger ? (
@@ -311,30 +328,33 @@ function StageOnDeckCard({ singer }) {
 
     return (
         <div style={{
-            background: 'rgba(19, 19, 28, 0.8)',
-            border: '1px solid var(--color-chorus)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--genre-accent)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-6)',
-            boxShadow: '0 0 30px rgba(245, 158, 11, 0.15)',
+            boxShadow: 'var(--shadow-sticker-genre)',
         }}>
             <div style={{
                 fontSize: 'var(--text-xs)',
+                fontFamily: 'var(--font-display)',
                 fontWeight: 'var(--font-bold)',
-                color: 'var(--color-chorus)',
+                color: 'var(--genre-accent)',
                 textTransform: 'uppercase',
                 letterSpacing: '0.1em',
                 marginBottom: 'var(--space-2)',
             }}>
-                ON DECK (UP NEXT)
+                UP NEXT
             </div>
             <div style={{
-                fontSize: 'var(--text-2xl)',
-                fontWeight: 'var(--font-bold)',
-                color: 'var(--color-text)',
+                fontFamily: 'var(--font-display)',
+                fontSize: 'var(--text-3xl)',
+                fontWeight: '800',
+                color: 'var(--color-text-bright)',
+                lineHeight: 1.15,
             }}>
                 {singer.singer_name}
             </div>
-            <div style={{ fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+            <div style={{ fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
                 {singer.song_title} {artistSuffix}
             </div>
         </div>
@@ -345,19 +365,21 @@ function StageRotationList({ upcomingQueue }) {
     return (
         <div class="stage-up-next-card" style={{
             background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
+            border: 'var(--border-width) solid var(--color-border-strong)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-6)',
+            boxShadow: 'var(--shadow-sticker)',
         }}>
             <div style={{
                 fontSize: 'var(--text-sm)',
+                fontFamily: 'var(--font-display)',
                 fontWeight: 'var(--font-bold)',
                 color: 'var(--color-text-muted)',
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em',
                 marginBottom: 'var(--space-4)',
             }}>
-                Coming Up In Rotation
+                Up Next in Rotation
             </div>
 
             {upcomingQueue.length <= 1 ? (
@@ -375,8 +397,9 @@ function StageRotationList({ upcomingQueue }) {
                                 gap: 'var(--space-3)',
                                 padding: 'var(--space-3)',
                                 background: 'var(--color-surface-alt)',
-                                borderRadius: 'var(--radius-lg)',
-                                border: '1px solid var(--color-border)',
+                                borderRadius: 'var(--radius-card)',
+                                border: 'var(--border-width) solid var(--color-border)',
+                                borderLeft: '4px solid var(--genre-accent)',
                             }}
                         >
                             <div style={{
@@ -384,7 +407,9 @@ function StageRotationList({ upcomingQueue }) {
                                 height: '28px',
                                 borderRadius: '50%',
                                 background: 'var(--color-surface)',
+                                border: 'var(--border-width) solid var(--color-border-strong)',
                                 color: 'var(--color-text-muted)',
+                                fontFamily: 'var(--font-mono)',
                                 fontWeight: 'bold',
                                 fontSize: 'var(--text-xs)',
                                 display: 'flex',
@@ -415,15 +440,15 @@ function StageSideQrCard({ visible, joinUrl, joinCode, showQrModal, onToggleEnla
 
     return (
         <div class="stage-side-qr" style={{
-            background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(19, 19, 28, 0.95) 100%)',
-            border: '1px solid rgba(245, 158, 11, 0.3)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--genre-accent-border)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-6)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             textAlign: 'center',
-            boxShadow: '0 0 30px rgba(0, 0, 0, 0.5)',
+            boxShadow: 'var(--shadow-sticker-genre)',
         }}>
             <QRCodeDisplay
                 url={joinUrl}
@@ -501,21 +526,21 @@ export function StageAnnouncementBanner({ announcement }) {
     return (
         <div style={{
             marginTop: 'var(--space-6)',
-            background: 'linear-gradient(90deg, rgba(255, 42, 95, 0.3) 0%, rgba(245, 158, 11, 0.3) 100%)',
-            border: '2px solid var(--color-accent)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-accent-tint)',
+            border: 'var(--border-width) solid var(--color-accent)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-4) var(--space-6)',
             display: 'flex',
             alignItems: 'center',
             gap: 'var(--space-4)',
-            boxShadow: '0 0 30px rgba(255, 42, 95, 0.3)',
+            boxShadow: 'var(--shadow-sticker-accent)',
         }}>
-            <span style={{ fontSize: '2rem' }}>📢</span>
+            <span style={{ fontSize: '2rem' }} aria-hidden="true">📢</span>
             <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-chorus)', fontWeight: 'var(--font-bold)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--genre-accent)', fontWeight: 'var(--font-bold)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
                     Host Announcement
                 </div>
-                <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--font-bold)', color: '#fff', marginTop: '2px' }}>
+                <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--font-bold)', color: 'var(--color-text-bright)', marginTop: '2px' }}>
                     {announcement}
                 </div>
             </div>

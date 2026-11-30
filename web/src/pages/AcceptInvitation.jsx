@@ -38,12 +38,12 @@ function InvitationPreviewCard({ preview }) {
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
                 {preview.can_edit_catalog && (
-                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.35)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--color-brand-discord-tint)', border: '1px solid var(--color-brand-discord-border)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
                         Edit catalog
                     </span>
                 )}
                 {preview.can_host_shows && (
-                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.35)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--color-success-tint)', border: '1px solid var(--color-success-border)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
                         Host shows
                     </span>
                 )}

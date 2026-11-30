@@ -180,7 +180,7 @@ function KioskArtistGroupCard({
                                 padding: 'var(--space-2) var(--space-4)',
                                 borderBottom: si < groupSongs.length - 1 ? '1px solid var(--color-border)' : 'none',
                                 cursor: statusInfo.isEnded ? 'default' : 'pointer',
-                                background: 'rgba(0,0,0,0.15)',
+                                background: 'var(--color-bg)',
                             }}
                         >
                             <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text)' }}>

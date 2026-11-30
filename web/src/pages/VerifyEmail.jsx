@@ -58,13 +58,13 @@ export function VerifyEmail() {
         }}>
             <div style={{
                 background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-xl)',
+                border: 'var(--border-width) solid var(--color-border)',
+                borderRadius: 'var(--radius-card)',
                 width: '100%',
                 maxWidth: '480px',
                 padding: 'var(--space-8)',
                 textAlign: 'center',
-                boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(99, 102, 241, 0.1)',
+                boxShadow: 'var(--shadow-sticker)',
             }}>
                 {status === 'verifying' && (
                     <div>
@@ -86,8 +86,8 @@ export function VerifyEmail() {
                             width: '64px',
                             height: '64px',
                             borderRadius: 'var(--radius-full)',
-                            background: 'rgba(34, 197, 94, 0.15)',
-                            border: '1px solid rgba(34, 197, 94, 0.4)',
+                            background: 'var(--color-success-tint)',
+                            border: 'var(--border-width) solid var(--color-success-border)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -96,7 +96,7 @@ export function VerifyEmail() {
                         }}>
                             ✅
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: '#4ade80', marginBottom: 'var(--space-2)' }}>
+                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-success)', marginBottom: 'var(--space-2)' }}>
                             Email Verified!
                         </h2>
                         <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
@@ -120,8 +120,8 @@ export function VerifyEmail() {
                             width: '64px',
                             height: '64px',
                             borderRadius: 'var(--radius-full)',
-                            background: 'rgba(239, 68, 68, 0.15)',
-                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                            background: 'var(--color-error-tint)',
+                            border: 'var(--border-width) solid var(--color-error-border)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -130,7 +130,7 @@ export function VerifyEmail() {
                         }}>
                             ⚠️
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: '#f87171', marginBottom: 'var(--space-2)' }}>
+                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-error)', marginBottom: 'var(--space-2)' }}>
                             Verification Link Expired
                         </h2>
                         <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
@@ -168,8 +168,8 @@ export function VerifyEmail() {
                             width: '64px',
                             height: '64px',
                             borderRadius: 'var(--radius-full)',
-                            background: 'rgba(99, 102, 241, 0.15)',
-                            border: '1px solid rgba(99, 102, 241, 0.4)',
+                            background: 'var(--color-brand-discord-tint)',
+                            border: 'var(--border-width) solid var(--color-brand-discord-border)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',

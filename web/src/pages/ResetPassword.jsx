@@ -47,7 +47,7 @@ export function ResetPassword() {
 
     return (
         <div class="container-narrow" style={{ paddingTop: 'var(--space-12)' }}>
-            <div class="card" style={{ maxWidth: '440px', margin: '0 auto', boxShadow: '0 20px 40px rgba(0,0,0,0.6), 0 0 30px rgba(99, 102, 241, 0.1)' }}>
+            <div class="card" style={{ maxWidth: '440px', margin: '0 auto' }}>
                 <h2 style={{ marginBottom: 'var(--space-2)', textAlign: 'center' }}>
                     🔑 Set New Password
                 </h2>
@@ -63,7 +63,7 @@ export function ResetPassword() {
                 {success ? (
                     <div style={{ textAlign: 'center', padding: 'var(--space-4) 0' }}>
                         <div style={{ fontSize: '3rem', marginBottom: 'var(--space-2)' }}>🎉</div>
-                        <h3 style={{ margin: '0 0 var(--space-2) 0', color: '#10b981' }}>Password Updated!</h3>
+                        <h3 style={{ margin: '0 0 var(--space-2) 0', color: 'var(--color-success)' }}>Password Updated!</h3>
                         <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-6)' }}>
                             Your password has been reset successfully. You can now sign in with your new credentials.
                         </p>

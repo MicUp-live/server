@@ -6,7 +6,7 @@ export function KioskSuccessSplash({ successSinger, countdown, onReset }) {
             flexDirection: 'column',
             justifyContent: 'center',
             alignItems: 'center',
-            background: 'radial-gradient(circle at center, #241438 0%, #0b0b10 80%)',
+            background: 'var(--color-bg)',
             padding: 'var(--space-6)',
             textAlign: 'center',
             boxSizing: 'border-box',
@@ -21,7 +21,8 @@ export function KioskSuccessSplash({ successSinger, countdown, onReset }) {
 
             <div style={{ marginBottom: 'var(--space-8)' }}>
                 <span style={{
-                    background: 'rgba(255, 255, 255, 0.08)',
+                    background: 'var(--color-surface-alt)',
+                    border: 'var(--border-width) solid var(--color-border)',
                     padding: 'var(--space-3) var(--space-6)',
                     borderRadius: 'var(--radius-full)',
                     fontSize: 'var(--text-sm)',

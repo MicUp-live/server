@@ -698,12 +698,13 @@ export function Docs({ section }) {
                     <div style={{
                         marginTop: 'var(--space-6)',
                         padding: 'var(--space-6)',
-                        background: 'linear-gradient(135deg, rgba(88, 101, 242, 0.12) 0%, rgba(20, 20, 30, 0.95) 100%)',
-                        border: '1px solid rgba(88, 101, 242, 0.35)',
-                        borderRadius: 'var(--radius-xl)',
+                        background: 'var(--color-brand-discord-tint)',
+                        border: 'var(--border-width) solid var(--color-brand-discord-border)',
+                        borderRadius: 'var(--radius-card)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 'var(--space-3)',
+                        boxShadow: 'var(--shadow-sticker)',
                     }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                             <span style={{ fontSize: '1.75rem' }}>💬</span>
@@ -726,9 +727,9 @@ export function Docs({ section }) {
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '6px',
-                                    background: '#5865F2',
-                                    borderColor: '#5865F2',
-                                    color: '#ffffff',
+                                    background: 'var(--color-brand-discord)',
+                                    borderColor: 'var(--color-ink-dark)',
+                                    color: 'var(--color-on-accent)',
                                 }}
                             >
                                 <span>Join Discord Support</span>

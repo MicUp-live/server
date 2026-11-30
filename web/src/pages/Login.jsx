@@ -34,10 +34,11 @@ const PASSKEY_BUTTON_STYLE = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: '10px',
-    background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    boxShadow: '0 4px 15px rgba(79, 70, 229, 0.4)',
-    fontWeight: 600,
+    background: 'var(--color-brand-discord)',
+    color: 'var(--color-on-accent)',
+    border: 'var(--border-width) solid var(--color-ink-dark)',
+    boxShadow: 'var(--shadow-sticker-sm)',
+    fontWeight: 700,
 }
 
 const LINK_BUTTON_STYLE = {
@@ -518,7 +519,7 @@ export function Login({ returnTo }) {
 
     return (
         <div class="container-narrow" style={{ paddingTop: 'var(--space-12)' }}>
-            <div class="card" style={{ maxWidth: '440px', margin: '0 auto', boxShadow: '0 20px 40px rgba(0,0,0,0.6), 0 0 30px rgba(99, 102, 241, 0.1)' }}>
+            <div class="card" style={{ maxWidth: '440px', margin: '0 auto' }}>
                 <h2 style={{ marginBottom: 'var(--space-2)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                     {copy.title}
                 </h2>
@@ -534,9 +535,9 @@ export function Login({ returnTo }) {
                     <div style={{
                         padding: 'var(--space-3) var(--space-4)',
                         borderRadius: 'var(--radius-md)',
-                        background: 'rgba(16, 185, 129, 0.1)',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        color: '#10b981',
+                        background: 'var(--color-success-tint)',
+                        border: '1px solid var(--color-success-border)',
+                        color: 'var(--color-success)',
                         fontSize: 'var(--text-sm)',
                         marginBottom: 'var(--space-4)',
                         textAlign: 'center',

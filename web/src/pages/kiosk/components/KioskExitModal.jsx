@@ -13,7 +13,7 @@ export function KioskExitModal({
         <div style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.85)',
+            background: 'var(--color-overlay-backdrop)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',

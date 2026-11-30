@@ -21,7 +21,7 @@ MicUp.live solves the "binder problem" for local KJs by turning messy local medi
 
 1.  **For the KJ:** An Assistant that scans local media folders and imports software catalogs (VirtualDJ `database.xml`, PCDJ, SongbookDB, OpenKJ, MTU Hoster) with deduplication, soft-pruning, and cloud sync in seconds.
 2.  **For the Live Show:** Decoupled events with custom Show Codes (e.g. `OMALLEY`), live queue rotation, bump reordering, TV Stage displays with QR codes, and performance history tracking.
-3.  **For the Singer:** Fast, zero-app mobile catalog search, universal favorites and pitch memory (`-3♭` to `+3♯`) that follow singers across every show, collapsible artist accordions, background web notifications ("On Deck" and "Up Next"), and screen wake lock.
+3.  **For the Singer:** Fast, zero-app mobile catalog search, universal favorites and pitch memory (`-3♭` to `+3♯`) that follow singers across every show, collapsible artist accordions, in-page web notifications ("On Deck" and "Up Next"), and a screen wake lock while the page is open (no background push yet; see TASKS H3).
 
 ## Tech Stack (Serverless & Static-First)
 
@@ -32,7 +32,7 @@ MicUp.live solves the "binder problem" for local KJs by turning messy local medi
 | **Database** | Amazon Aurora DSQL | Serverless PostgreSQL-compatible cloud database with IAM token auth (`postgres:16-alpine` locally). |
 | **Search & Virtualization** | MiniSearch + TanStack Virtual | Instant client-side fuzzy search and smooth scrolling over 50,000+ tracks. |
 | **Singer Repertoire** | Web LocalStorage + Normalized Hash | Universal favorites and pitch memory persisted across venues with zero login wall. |
-| **Alerts & Display** | Web Notifications + Audio + WakeLock | Screen wake lock and OS-level alerts when singers are on deck or up next. |
+| **Alerts & Display** | Web Notifications + Audio + WakeLock | Screen wake lock while the queue is open or a request is active, and OS-level alerts driven by in-page polling when singers are on deck or up next. Alerts stop when the tab is hidden or the phone sleeps (no Web Push yet; see TASKS H3). |
 
 ## Key Workflows
 

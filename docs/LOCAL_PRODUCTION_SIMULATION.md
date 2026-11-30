@@ -22,7 +22,8 @@ docker compose ps
 `local:up` starts both containers, waits for their health checks, lets LocalStack
 create the bucket, queues, DLQs, redrive policies, and SES test identity, then
 applies the 15-table PostgreSQL / Aurora DSQL schema
-(`internal/store/postgres/migrations/0001_initial.sql`) via `cmd/local-bootstrap`.
+(all embedded `internal/store/postgres/migrations/*.sql`, currently
+`0001_initial.sql` and `0002_show_policies.sql`) via `cmd/local-bootstrap`.
 All published ports are bound to loopback. The compose services are joined to the
 `micup-local` Docker network.
 SAM's Lambda containers must join that network so the service DNS names in

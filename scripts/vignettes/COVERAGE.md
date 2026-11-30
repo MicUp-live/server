@@ -208,14 +208,14 @@ Do not use production resources or reset local data.
    Delete only the temporary show, songbook, and dedicated accounts created for
    this vignette. Record outcomes without secrets.
 
-This manual flow illustrates the user experience; router and DynamoDB tests
+This manual flow illustrates the user experience; router and PostgreSQL store tests
 remain the primary evidence for authorization and commit-time revocation races.
 
 ## 4. Remaining Gaps & Roadmap
 
 - **Evidence boundary (VB1):** Browser vignettes cover observable cross-boundary user journeys such as replacement-import confirmation and catalog results, reconnect/recovery, and isolated account export/deletion and show restart. Invitation acceptance and permission changes are manual. Prioritize user journeys over testing internals through the UI.
-- Deterministic backend and real DynamoDB tests remain the primary evidence for concurrent admission, transaction conflicts, migrations, and publication fencing. Browser scenarios can illustrate outcomes but cannot prove those guarantees. Add browser coverage for configurable show policies and catalog comparison when implemented, not before.
+- Deterministic backend and real PostgreSQL 16 tests remain the primary evidence for concurrent admission, transaction conflicts, migrations, and publication fencing. Browser scenarios can illustrate outcomes but cannot prove those guarantees. Tier 1 show policies are covered by `show-policies`; add browser coverage for catalog comparison when implemented, not before.
 - The new browser assertions cover the previously listed kiosk, multi-round Round Robin, admission limit/cooldown, host reorder, and reconnect scenarios against local services. They do not prove concurrency/transaction guarantees; those remain covered by backend tests in C02/C03.
 - The collaboration manual vignette has not been run. Songbook vignettes do not cover all replacement/pruning paths or catalog recovery failures. Account deletion covers one successful cascade, not partial failures or recovery.
 - C09 still needs targeted checks for unchanged polling responses, long backoff, stale event results, and cleanup across every view lifecycle.
-- C11's configurable show-policy acceptance scenarios remain out of scope because that policy is not implemented.
+- C11 is partial: `show-policies` covers the Tier 1 swap/defer/disable journeys; capability-token separation, write-in fencing, and idempotency replay remain backend evidence. Policies beyond Tier 1 are not implemented.

@@ -1,19 +1,18 @@
 import { ActionPopover } from '../../../components/ui/ActionPopover.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
 import {
-    RequestInfo,
-    getCardStyle,
+    KeyNotesCell,
+    RowStatus,
+    SingerCell,
+    SongCell,
     getMoveBounds,
+    getRowStatus,
+    getRowWait,
     getSingerWeight,
 } from './RequestCardParts.jsx'
 
-function formatWeightLabel(singerWeight) {
-    if (singerWeight === 0) {
-        return 'Weight'
-    }
-    return singerWeight > 0 ? `+${singerWeight}` : `${singerWeight}`
-}
-
-function ReorderControls({ index, group, isUpNext, canMoveUp, canMoveDown, onMoveRequest }) {
+function ReorderControls({ index, group, canMoveUp, canMoveDown, onMoveRequest }) {
     return (
         <div class="kj-request-reorder">
             <button
@@ -21,226 +20,36 @@ function ReorderControls({ index, group, isUpNext, canMoveUp, canMoveDown, onMov
                 onClick={() => onMoveRequest(index, -1, group)}
                 disabled={!canMoveUp}
                 class="kj-request-reorder-btn"
-                style={{
-                    color: !canMoveUp ? 'var(--color-border)' : 'var(--color-text-dim)',
-                    cursor: !canMoveUp ? 'default' : 'pointer',
-                }}
                 title="Bump Up"
                 aria-label="Move request up"
             >
-                ▲
+                <Icon name="chevronUp" size={16} />
             </button>
-            <span style={{
-                fontSize: 'var(--text-sm)',
-                fontWeight: 'var(--font-bold)',
-                color: isUpNext ? 'var(--color-accent)' : 'var(--color-chorus)',
-            }}>
-                #{index + 1}
-            </span>
+            <span class="kj-row-pos">{index + 1}</span>
             <button
                 type="button"
                 onClick={() => onMoveRequest(index, 1, group)}
                 disabled={!canMoveDown}
                 class="kj-request-reorder-btn"
-                style={{
-                    color: !canMoveDown ? 'var(--color-border)' : 'var(--color-text-dim)',
-                    cursor: !canMoveDown ? 'default' : 'pointer',
-                }}
                 title="Move Down"
                 aria-label="Move request down"
             >
-                ▼
+                <Icon name="chevronDown" size={16} />
             </button>
         </div>
     )
 }
 
-function StagingIcon() {
+function MenuItem({ icon, children, onClick, tone, title }) {
     return (
-        <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '50%',
-            background: 'var(--color-chorus-tint)',
-            color: 'var(--color-chorus-light)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '1rem',
-            flexShrink: 0,
-        }}>
-            📥
-        </div>
+        <button type="button" class={`kj-action-item${tone ? ` kj-action-item-${tone}` : ''}`} onClick={onClick} title={title}>
+            <Icon name={icon} size={16} />
+            <span>{children}</span>
+        </button>
     )
 }
 
-function StagingActions({ req, onUpdateStatus }) {
-    return (
-        <>
-            <button
-                type="button"
-                onClick={() => onUpdateStatus(req, 'accepted')}
-                class="btn btn-primary btn-sm"
-                style={{ background: 'var(--color-success)', borderColor: 'var(--color-ink-dark)', color: 'var(--color-on-accent)' }}
-                title="Accept request into active rotation"
-            >
-                ✓ Accept
-            </button>
-            <button
-                type="button"
-                onClick={() => onUpdateStatus(req, 'up_next')}
-                class="btn btn-primary btn-sm kj-desktop-only"
-                title="Call directly to the stage"
-            >
-                ⬆ Call to Stage
-            </button>
-            <button
-                type="button"
-                onClick={() => onUpdateStatus(req, 'rejected')}
-                class="btn btn-secondary btn-sm"
-                style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
-                title="Decline request"
-            >
-                ✗ Decline
-            </button>
-        </>
-    )
-}
-
-function ActiveActions({ req, isUpNext, onUpdateStatus, onDeferRequest }) {
-    return (
-        <>
-            {!isUpNext ? (
-                <button
-                    type="button"
-                    onClick={() => onUpdateStatus(req, 'up_next')}
-                    class="btn btn-primary btn-sm"
-                    title="Call singer to stage"
-                >
-                    🎤 Call to Stage
-                </button>
-            ) : (
-                <button
-                    type="button"
-                    onClick={() => onUpdateStatus(req, 'accepted')}
-                    class="btn btn-secondary btn-sm"
-                    title="Return singer to waiting rotation"
-                >
-                    Standby / Return
-                </button>
-            )}
-
-            {onDeferRequest && (
-                <button
-                    type="button"
-                    onClick={() => onDeferRequest(req)}
-                    class="btn btn-secondary btn-sm kj-desktop-only"
-                    title="Absent singer: bump down 3 spots without marking sung"
-                >
-                    ⏭ Defer
-                </button>
-            )}
-
-            <button
-                type="button"
-                onClick={() => onUpdateStatus(req, 'completed')}
-                class="btn btn-secondary btn-sm"
-                style={{ color: 'var(--color-success)', borderColor: 'var(--color-success-border)' }}
-                title="Mark as sung"
-            >
-                ✓ Done
-            </button>
-        </>
-    )
-}
-
-function RequestActionMenu({
-    req,
-    tab,
-    isFairPriority,
-    singerWeight,
-    copiedId,
-    onCopySongInfo,
-    onEditRequest,
-    onOpenWeightsModal,
-    onUpdateStatus,
-    onDeferRequest,
-    onDeleteRequest,
-}) {
-    const isCopied = copiedId === req.id
-    const weightText = singerWeight > 0 ? `+${singerWeight}` : singerWeight
-
-    return (
-        <div class="kj-mobile-only">
-            <ActionPopover
-                label={`More actions for ${req.singer_name}`}
-                panelTitle={req.singer_name}
-            >
-                {(close) => (
-                    <>
-                        {tab === 'staging' && (
-                            <button
-                                type="button"
-                                class="kj-action-item kj-action-item-accent"
-                                onClick={() => { close(); onUpdateStatus(req, 'up_next') }}
-                            >
-                                <span>⬆</span>
-                                <span>Call Directly to Stage</span>
-                            </button>
-                        )}
-                        {tab === 'active' && onDeferRequest && (
-                            <button
-                                type="button"
-                                class="kj-action-item"
-                                onClick={() => { close(); onDeferRequest(req) }}
-                            >
-                                <span>⏭</span>
-                                <span>Defer Absent Singer (Down 3)</span>
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            class="kj-action-item"
-                            onClick={() => { onCopySongInfo(req); close() }}
-                        >
-                            <span>{isCopied ? '✓' : '📋'}</span>
-                            <span>{isCopied ? 'Copied Song Info' : 'Copy Song Info'}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="kj-action-item"
-                            onClick={() => { close(); onEditRequest?.(req) }}
-                        >
-                            <span>✏️</span>
-                            <span>Edit Request Details</span>
-                        </button>
-                        {isFairPriority && onOpenWeightsModal && (
-                            <button
-                                type="button"
-                                class="kj-action-item"
-                                onClick={() => { close(); onOpenWeightsModal(req.singer_name) }}
-                            >
-                                <span>⚖️</span>
-                                <span>Private Singer Weight ({weightText})</span>
-                            </button>
-                        )}
-                        <hr class="kj-action-divider" />
-                        <button
-                            type="button"
-                            class="kj-action-item kj-action-item-danger"
-                            onClick={() => { close(); onDeleteRequest(req) }}
-                        >
-                            <span>🗑️</span>
-                            <span>Delete Request</span>
-                        </button>
-                    </>
-                )}
-            </ActionPopover>
-        </div>
-    )
-}
-
-function RequestActions({
+function RowMenu({
     req,
     tab,
     isUpNext,
@@ -251,97 +60,112 @@ function RequestActions({
     onEditRequest,
     onOpenWeightsModal,
     onUpdateStatus,
-    onDeferRequest,
     onDeleteRequest,
 }) {
     const isCopied = copiedId === req.id
-
+    const weightText = singerWeight > 0 ? `+${singerWeight}` : singerWeight
     return (
-        <div class="kj-request-actions">
-            <button
-                type="button"
-                onClick={() => onCopySongInfo(req)}
-                class="btn btn-secondary btn-sm kj-desktop-only"
-                title="Copy song for your karaoke player"
-                style={{ alignItems: 'center', gap: '4px' }}
-            >
-                <span>{isCopied ? '✓' : '📋'}</span>
-                <span>{isCopied ? 'Copied' : 'Copy'}</span>
-            </button>
-
-            <button
-                type="button"
-                onClick={() => onEditRequest?.(req)}
-                class="btn btn-secondary btn-sm kj-desktop-only"
-                title="Edit request details"
-                style={{ alignItems: 'center', gap: '4px' }}
-            >
-                <span>✏️</span>
-                <span>Edit</span>
-            </button>
-
-            {isFairPriority && onOpenWeightsModal && (
-                <button
-                    type="button"
-                    onClick={() => onOpenWeightsModal(req.singer_name)}
-                    class="btn btn-secondary btn-sm kj-desktop-only"
-                    title="Adjust private priority weight for this singer"
-                    style={{ alignItems: 'center', gap: '4px' }}
-                >
-                    <span>⚖️</span>
-                    <span>{formatWeightLabel(singerWeight)}</span>
-                </button>
+        <ActionPopover
+            label={`More actions for ${req.singer_name}`}
+            panelTitle={req.singer_name}
+            triggerText={<Icon name="more" size={18} />}
+            triggerClass="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon-only kj-more-btn"
+        >
+            {(close) => (
+                <>
+                    {tab === 'staging' && (
+                        <MenuItem icon="mic" tone="accent" onClick={() => { close(); onUpdateStatus(req, 'up_next') }}>
+                            Call to stage now
+                        </MenuItem>
+                    )}
+                    {tab === 'active' && !isUpNext && (
+                        <MenuItem icon="check" onClick={() => { close(); onUpdateStatus(req, 'completed') }} title="Mark as sung">
+                            Mark as sung
+                        </MenuItem>
+                    )}
+                    {tab === 'active' && isUpNext && (
+                        <MenuItem icon="undo" onClick={() => { close(); onUpdateStatus(req, 'accepted') }} title="Return singer to waiting rotation">
+                            Return to waiting
+                        </MenuItem>
+                    )}
+                    <MenuItem icon={isCopied ? 'check' : 'copy'} onClick={() => { onCopySongInfo(req); close() }} title="Copy song for your karaoke player">
+                        {isCopied ? 'Copied song info' : 'Copy song info'}
+                    </MenuItem>
+                    {tab !== 'history' && (
+                        <MenuItem icon="edit" onClick={() => { close(); onEditRequest?.(req) }} title="Edit request details">
+                            Edit request details
+                        </MenuItem>
+                    )}
+                    {isFairPriority && onOpenWeightsModal && (
+                        <MenuItem icon="users" onClick={() => { close(); onOpenWeightsModal(req.singer_name) }}>
+                            Private singer weight ({weightText})
+                        </MenuItem>
+                    )}
+                    <hr class="kj-action-divider" />
+                    <MenuItem icon="trash" tone="danger" onClick={() => { close(); onDeleteRequest(req) }} title="Remove request">
+                        Remove request
+                    </MenuItem>
+                </>
             )}
-
-            {tab === 'staging' && <StagingActions req={req} onUpdateStatus={onUpdateStatus} />}
-
-            {tab === 'active' && (
-                <ActiveActions
-                    req={req}
-                    isUpNext={isUpNext}
-                    onUpdateStatus={onUpdateStatus}
-                    onDeferRequest={onDeferRequest}
-                />
-            )}
-
-            {tab === 'history' && (
-                <button
-                    type="button"
-                    onClick={() => onUpdateStatus(req, 'accepted')}
-                    class="btn btn-secondary btn-sm"
-                >
-                    ↩ Restore
-                </button>
-            )}
-
-            <button
-                type="button"
-                onClick={() => onDeleteRequest(req)}
-                class="btn btn-secondary btn-sm kj-desktop-only"
-                style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
-                aria-label="Remove request"
-                title="Remove request"
-            >
-                Remove
-            </button>
-
-            <RequestActionMenu
-                req={req}
-                tab={tab}
-                isFairPriority={isFairPriority}
-                singerWeight={singerWeight}
-                copiedId={copiedId}
-                onCopySongInfo={onCopySongInfo}
-                onEditRequest={onEditRequest}
-                onOpenWeightsModal={onOpenWeightsModal}
-                onUpdateStatus={onUpdateStatus}
-                onDeferRequest={onDeferRequest}
-                onDeleteRequest={onDeleteRequest}
-            />
-        </div>
+        </ActionPopover>
     )
 }
 
+function RowActions({ req, tab, isUpNext, onUpdateStatus, onDeferRequest }) {
+    if (tab === 'staging') {
+        return (
+            <>
+                <Button size="sm" variant="secondary" icon="check" onClick={() => onUpdateStatus(req, 'accepted')} title="Accept request into active rotation">
+                    Accept
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => onUpdateStatus(req, 'rejected')} title="Decline request">
+                    Decline
+                </Button>
+            </>
+        )
+    }
+    if (tab === 'history') {
+        // The singer withdrew it; only they can ask again.
+        if (req.status === 'cancelled') return null
+        return (
+            <Button size="sm" variant="secondary" icon="undo" onClick={() => onUpdateStatus(req, 'accepted')}>
+                Restore
+            </Button>
+        )
+    }
+    if (isUpNext) {
+        return (
+            <>
+                <Button size="sm" variant="secondary" icon="check" onClick={() => onUpdateStatus(req, 'completed')} title="Mark as sung" class="kj-btn-done">
+                    Done
+                </Button>
+                {onDeferRequest && (
+                    <Button size="sm" variant="ghost" onClick={() => onDeferRequest(req)} title="Absent singer: bump down 3 spots without marking sung">
+                        Defer
+                    </Button>
+                )}
+            </>
+        )
+    }
+    return (
+        <>
+            <Button size="sm" variant="secondary" icon="mic" onClick={() => onUpdateStatus(req, 'up_next')} title="Call singer to stage">
+                Call to Stage
+            </Button>
+            {onDeferRequest && (
+                <Button size="sm" variant="ghost" onClick={() => onDeferRequest(req)} title="Absent singer: bump down 3 spots without marking sung">
+                    Defer
+                </Button>
+            )}
+        </>
+    )
+}
+
+/**
+ * One host queue row (staging, active, or history). Rendered as a grid row so
+ * it reads as a table on desktop and stacks on narrow screens. Keeps the
+ * `kj-request-card` class as a stable hook for vignettes.
+ */
 export function RequestCard({
     req,
     index,
@@ -350,10 +174,8 @@ export function RequestCard({
     activeRequests = [],
     singerPerformanceCounts = {},
     currentEvent,
-    currentRound = 1,
     copiedId = null,
     onMoveRequest,
-    onUpdateRequestRound,
     onUpdateStatus,
     onDeferRequest,
     onDeleteRequest,
@@ -365,54 +187,67 @@ export function RequestCard({
     const isFairPriority = currentEvent?.rotation_mode === 'fair_priority'
     const singerWeight = getSingerWeight(req, currentEvent)
     const { canMoveUp, canMoveDown } = getMoveBounds(req, index, group, activeRequests)
+    const status = getRowStatus(req, tab, activeRequests)
 
     return (
         <div
-            key={req.id}
-            class="kj-request-card"
-            style={getCardStyle(isUpNext, tab)}
+            class={`kj-request-card kj-row kj-row--${tab} is-${status.key}`}
+            role="row"
+            data-testid="host-queue-row"
+            data-status={status.key}
+            data-request-id={req.id}
         >
-            <div class="kj-request-main">
-                {tab === 'active' && (
+            <div class="kj-cell kj-cell-pos" role="cell">
+                {tab === 'active' && onMoveRequest ? (
                     <ReorderControls
                         index={index}
                         group={group}
-                        isUpNext={isUpNext}
                         canMoveUp={canMoveUp}
                         canMoveDown={canMoveDown}
                         onMoveRequest={onMoveRequest}
                     />
+                ) : (
+                    <span class="kj-row-pos">{index + 1}</span>
                 )}
-
-                {tab === 'staging' && <StagingIcon />}
-
-                <RequestInfo
+            </div>
+            <div class="kj-cell" role="cell">
+                <SingerCell
                     req={req}
                     tab={tab}
-                    isUpNext={isUpNext}
-                    activeRequests={activeRequests}
                     singerPerformanceCounts={singerPerformanceCounts}
                     isFairPriority={isFairPriority}
                     singerWeight={singerWeight}
                     onOpenWeightsModal={onOpenWeightsModal}
                 />
             </div>
-
-            {/* Actions */}
-            <RequestActions
-                req={req}
-                tab={tab}
-                isUpNext={isUpNext}
-                isFairPriority={isFairPriority}
-                singerWeight={singerWeight}
-                copiedId={copiedId}
-                onCopySongInfo={onCopySongInfo}
-                onEditRequest={onEditRequest}
-                onOpenWeightsModal={onOpenWeightsModal}
-                onUpdateStatus={onUpdateStatus}
-                onDeferRequest={onDeferRequest}
-                onDeleteRequest={onDeleteRequest}
-            />
+            <div class="kj-cell" role="cell"><SongCell req={req} /></div>
+            <div class="kj-cell" role="cell"><KeyNotesCell req={req} tab={tab} /></div>
+            <div class="kj-cell kj-cell-wait" role="cell">
+                {tab === 'active' ? getRowWait(req, activeRequests) : ''}
+            </div>
+            <div class="kj-cell kj-cell-status" role="cell"><RowStatus status={status} /></div>
+            <div class="kj-cell kj-request-actions" role="cell">
+                <RowActions
+                    req={req}
+                    tab={tab}
+                    isUpNext={isUpNext}
+                    onUpdateStatus={onUpdateStatus}
+                    onDeferRequest={onDeferRequest}
+                />
+                <RowMenu
+                    req={req}
+                    tab={tab}
+                    isUpNext={isUpNext}
+                    isFairPriority={isFairPriority}
+                    singerWeight={singerWeight}
+                    copiedId={copiedId}
+                    onCopySongInfo={onCopySongInfo || (() => {})}
+                    onEditRequest={onEditRequest}
+                    onOpenWeightsModal={onOpenWeightsModal}
+                    onUpdateStatus={onUpdateStatus}
+                    onDeleteRequest={onDeleteRequest || (() => {})}
+                />
+            </div>
         </div>
     )
 }

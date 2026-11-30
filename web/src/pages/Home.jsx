@@ -72,31 +72,33 @@ export function Home() {
     }
 
     return (
-        <div class="home container-narrow">
-            <div class="hero">
+        <div class="home">
+            <section class="hero">
                 <div class="hero-brandmark">
-                    <BrandIcon size={112} />
+                    <BrandIcon size={88} />
                 </div>
+                <p class="hero-kicker ui-micro">Karaoke night, minus the binder</p>
                 <h1 class="hero-title">
-                    Scream it out.<br />
-                    Skip the binder.
+                    <span>Clock out.</span>
+                    <span>Queue up<span class="hero-title__dot">.</span></span>
                 </h1>
                 <p class="hero-desc">
-                    Browse the host’s karaoke book from your seat, pick your key, and track the lineup with zero app downloads.
+                    Browse the songbook from your seat, request a song, and watch your spot in line. No app to download.
                 </p>
-            </div>
+            </section>
 
             <div class="home-actions">
-                <form onSubmit={handleOpenBook} class="card stage-code-card">
+                <form onSubmit={handleOpenBook} class="stage-code-card" data-testid="home-entry-card">
                     <label htmlFor="book-code-input" class="stage-code-label">
-                        Sing tonight? Enter show code, songbook code, or link
+                        Singing tonight?
                     </label>
+                    <p class="stage-code-hint">Enter the show code, songbook code, or link from the venue.</p>
                     <div class="stage-code-input-group">
                         <input
                             id="book-code-input"
                             type="text"
                             class="stage-code-input"
-                            placeholder="e.g. OMALLEY or link"
+                            placeholder="Show code or link"
                             value={bookCode}
                             onInput={(e) => setBookCode(e.target.value)}
                             aria-label="Show code, songbook code, or link"
@@ -104,29 +106,28 @@ export function Home() {
                             autoCapitalize="characters"
                             spellCheck={false}
                         />
-                        <button type="submit" class="btn btn-primary stage-code-btn" disabled={!bookCode.trim() || searching}>
+                        <button type="submit" class="ui-btn ui-btn--main ui-btn--lg stage-code-btn" disabled={!bookCode.trim() || searching}>
                             {searching ? 'Joining...' : 'Open Songbook'}
                         </button>
                     </div>
+                    <div class="home-secondary">
+                        <a href="/favorites" class="home-text-link home-favorites-cta">
+                            <span>My Favorites</span>
+                            {favoritesCount > 0 && (
+                                <span class="home-favorites-badge">{favoritesCount}</span>
+                            )}
+                        </a>
+                        {isLoggedIn.value && isHost.value && (
+                            <a href="/kj/songbooks" class="home-text-link">
+                                Manage Songbooks
+                            </a>
+                        )}
+                    </div>
                 </form>
-
-                <a href="/favorites" class="btn btn-secondary btn-lg btn-full home-favorites-cta">
-                    <span class="home-favorites-star" aria-hidden="true">★</span>
-                    <span>My Favorites</span>
-                    {favoritesCount > 0 && (
-                        <span class="home-favorites-badge">{favoritesCount}</span>
-                    )}
-                </a>
-
-                {isLoggedIn.value && isHost.value && (
-                    <a href="/kj/songbooks" class="btn btn-secondary btn-lg btn-full">
-                        📚 Manage Songbooks
-                    </a>
-                )}
 
                 {!isLoggedIn.value && (
                     <p class="home-host-cta">
-                        Hosting tonight? <a href="/login">Sign in</a> to sync your library & run the show.
+                        Hosting tonight? <a href="/login">Sign in</a> to sync your library and run the show.
                     </p>
                 )}
 

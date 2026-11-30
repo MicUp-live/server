@@ -237,25 +237,28 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                     >
                         <ShowStatusBanner status={eventStatus} compact />
                         {error && !statusInfo.isPaused && !statusInfo.isEnded && (
-                            <div style={{
-                                padding: 'var(--space-3) var(--space-4)',
-                                background: 'rgba(239, 68, 68, 0.15)',
-                                border: '1px solid var(--color-danger)',
-                                borderRadius: 'var(--radius-md)',
-                                color: '#fca5a5',
-                                fontSize: 'var(--text-sm)',
-                                marginBottom: 'var(--space-4)',
-                            }}>
-                                {error}
+                            <div
+                                role="alert"
+                                style={{
+                                    padding: 'var(--space-3) var(--space-4)',
+                                    background: 'var(--color-error-tint)',
+                                    border: 'var(--border-width) solid var(--color-error-border)',
+                                    borderRadius: 'var(--radius-md)',
+                                    color: 'var(--color-error)',
+                                    fontSize: 'var(--text-sm)',
+                                    marginBottom: 'var(--space-4)',
+                                }}
+                            >
+                                <span aria-hidden="true">⚠ </span>{error}
                             </div>
                         )}
 
                     {/* Event Required: If singer is requesting from a browse-only catalog, require show code */}
                     {!eventId && (
                         <div style={{
-                            background: 'rgba(255, 42, 95, 0.08)',
-                            border: '1px solid var(--color-accent)',
-                            borderRadius: 'var(--radius-lg)',
+                            background: 'var(--color-accent-tint)',
+                            border: 'var(--border-width) solid var(--color-accent)',
+                            borderRadius: 'var(--radius-card)',
                             padding: 'var(--space-4)',
                             marginBottom: 'var(--space-5)',
                         }}>

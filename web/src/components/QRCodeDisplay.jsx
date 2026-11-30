@@ -35,8 +35,8 @@ export function QRCodeDisplay({
             margin: 1,
             errorCorrectionLevel: 'H', // 30% error correction so center logo doesn't disrupt scanning
             color: {
-                dark: '#090d16',
-                light: '#ffffff',
+                dark: '#090d16', // check-tokens-ignore: qrcode library requires hex color strings
+                light: '#ffffff', // check-tokens-ignore: qrcode library requires hex color strings
             },
         })
             .then((dataUrl) => {

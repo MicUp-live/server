@@ -116,7 +116,7 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.85)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -134,14 +134,14 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '560px',
                     maxHeight: 'min(90vh, 720px)',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(6, 182, 212, 0.15)',
+                    boxShadow: 'var(--shadow-sticker)',
                     overflow: 'hidden',
                     position: 'relative',
                 }}
@@ -150,7 +150,7 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                 <div
                     style={{
                         padding: 'var(--space-4) var(--space-6)',
-                        background: 'linear-gradient(180deg, rgba(6, 182, 212, 0.12) 0%, transparent 100%)',
+                        background: 'var(--color-info-tint)',
                         borderBottom: '1px solid var(--color-border)',
                         display: 'flex',
                         alignItems: 'center',
@@ -164,8 +164,8 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: 'var(--radius-full)',
-                                background: 'rgba(6, 182, 212, 0.15)',
-                                border: '1px solid rgba(6, 182, 212, 0.4)',
+                                background: 'var(--color-info-tint)',
+                                border: '1px solid var(--color-info-border)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -274,16 +274,17 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
 
                     {error && (
                         <div
+                            role="alert"
                             style={{
-                                color: 'var(--color-danger)',
+                                color: 'var(--color-error)',
                                 fontSize: 'var(--text-xs)',
-                                background: 'rgba(239, 68, 68, 0.1)',
+                                background: 'var(--color-error-tint)',
                                 padding: '8px 12px',
                                 borderRadius: 'var(--radius-md)',
-                                border: '1px solid rgba(239, 68, 68, 0.2)',
+                                border: '1px solid var(--color-error-border)',
                             }}
                         >
-                            {error}
+                            <span aria-hidden="true">⚠ </span>{error}
                         </div>
                     )}
 
@@ -291,14 +292,14 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                     {createdKey && createdKey.raw_key && (
                         <div
                             style={{
-                                background: 'rgba(234, 179, 8, 0.12)',
-                                border: '1px solid rgba(234, 179, 8, 0.4)',
+                                background: 'var(--color-warning-tint)',
+                                border: '1px solid var(--color-warning-border)',
                                 borderRadius: 'var(--radius-md)',
                                 padding: '12px 14px',
                             }}
                         >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
-                                <span style={{ fontWeight: 'bold', color: '#fde047', fontSize: 'var(--text-sm)' }}>
+                                <span style={{ fontWeight: 'bold', color: 'var(--color-warning)', fontSize: 'var(--text-sm)' }}>
                                     ⚠️ Secret Key Generated — Copy it now!
                                 </span>
                                 <button
@@ -411,8 +412,8 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                                         style={{
                                             fontSize: 'var(--text-xs)',
                                             padding: '4px 8px',
-                                            color: 'var(--color-danger)',
-                                            borderColor: 'rgba(239, 68, 68, 0.3)',
+                                            color: 'var(--color-error)',
+                                            borderColor: 'var(--color-error-border)',
                                             flexShrink: 0,
                                         }}
                                     >
@@ -429,7 +430,7 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                     style={{
                         padding: 'var(--space-4) var(--space-6)',
                         borderTop: '1px solid var(--color-border)',
-                        background: 'rgba(255, 255, 255, 0.02)',
+                        background: 'var(--color-surface-subtle)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',

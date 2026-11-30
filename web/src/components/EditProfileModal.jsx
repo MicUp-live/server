@@ -133,7 +133,7 @@ export function EditProfileModal({ isOpen, onClose }) {
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.85)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -151,14 +151,14 @@ export function EditProfileModal({ isOpen, onClose }) {
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '480px',
                     maxHeight: 'min(90vh, 750px)',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px var(--color-accent-glow)',
+                    boxShadow: 'var(--shadow-sticker-accent)',
                     overflow: 'hidden',
                     position: 'relative',
                 }}
@@ -167,7 +167,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                 <div
                     style={{
                         padding: 'var(--space-4) var(--space-6)',
-                        background: 'linear-gradient(180deg, rgba(255, 42, 95, 0.12) 0%, transparent 100%)',
+                        background: 'var(--color-accent-tint)',
                         borderBottom: '1px solid var(--color-border)',
                         display: 'flex',
                         alignItems: 'center',
@@ -181,8 +181,8 @@ export function EditProfileModal({ isOpen, onClose }) {
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: 'var(--radius-full)',
-                                background: 'rgba(255, 42, 95, 0.15)',
-                                border: '1px solid rgba(255, 42, 95, 0.4)',
+                                background: 'var(--color-accent-tint)',
+                                border: '1px solid var(--color-accent-border)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -271,7 +271,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                     width: '100%',
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
-                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    background: 'var(--color-bg)',
                                     border: '1px solid var(--color-border)',
                                     color: 'var(--color-text)',
                                     fontSize: 'var(--text-sm)',
@@ -307,7 +307,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                     width: '100%',
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
-                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    background: 'var(--color-bg)',
                                     border: '1px solid var(--color-border)',
                                     color: 'var(--color-text-main)',
                                     fontSize: 'var(--text-sm)',
@@ -344,7 +344,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                         padding: 'var(--space-3)',
                                         borderRadius: 'var(--radius-md)',
                                         border: !isHostRole ? '2px solid var(--color-info)' : '1px solid var(--color-border)',
-                                        background: !isHostRole ? 'rgba(6, 182, 212, 0.15)' : 'rgba(0, 0, 0, 0.2)',
+                                        background: !isHostRole ? 'var(--color-info-tint)' : 'var(--color-bg)',
                                         color: 'var(--color-text)',
                                         cursor: 'pointer',
                                         transition: 'all var(--transition-fast)',
@@ -367,7 +367,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                         padding: 'var(--space-3)',
                                         borderRadius: 'var(--radius-md)',
                                         border: isHostRole ? '2px solid var(--color-chorus)' : '1px solid var(--color-border)',
-                                        background: isHostRole ? 'rgba(245, 158, 11, 0.15)' : 'rgba(0, 0, 0, 0.2)',
+                                        background: isHostRole ? 'var(--color-chorus-tint)' : 'var(--color-bg)',
                                         color: 'var(--color-text)',
                                         cursor: 'pointer',
                                         transition: 'all var(--transition-fast)',
@@ -418,7 +418,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                         width: '100%',
                                         padding: 'var(--space-3)',
                                         borderRadius: 'var(--radius-md)',
-                                        background: 'rgba(0, 0, 0, 0.3)',
+                                        background: 'var(--color-bg)',
                                         border: '1px solid var(--color-border)',
                                         color: 'var(--color-text)',
                                         fontSize: 'var(--text-sm)',
@@ -442,7 +442,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                                         width: '100%',
                                         padding: 'var(--space-3)',
                                         borderRadius: 'var(--radius-md)',
-                                        background: 'rgba(0, 0, 0, 0.3)',
+                                        background: 'var(--color-bg)',
                                         border: '1px solid var(--color-border)',
                                         color: 'var(--color-text)',
                                         fontSize: 'var(--text-sm)',
@@ -477,7 +477,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                             </p>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'rgba(255, 255, 255, 0.03)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'var(--color-surface-subtle)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
                                     <div>
                                         <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-text)' }}>
                                             Download My Data
@@ -499,9 +499,9 @@ export function EditProfileModal({ isOpen, onClose }) {
                                     </button>
                                 </div>
 
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'rgba(239, 68, 68, 0.05)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'var(--color-error-tint)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-error-border)' }}>
                                     <div>
-                                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: '#f87171' }}>
+                                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-error)' }}>
                                             Delete Account
                                         </div>
                                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
@@ -513,9 +513,9 @@ export function EditProfileModal({ isOpen, onClose }) {
                                         type="button"
                                         onClick={() => setIsDeleteModalOpen(true)}
                                         style={{
-                                            background: 'rgba(239, 68, 68, 0.15)',
-                                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                                            color: '#f87171',
+                                            background: 'var(--color-error-tint)',
+                                            border: '1px solid var(--color-error-border)',
+                                            color: 'var(--color-error)',
                                             padding: '6px 12px',
                                             borderRadius: 'var(--radius-md)',
                                             fontSize: 'var(--text-xs)',

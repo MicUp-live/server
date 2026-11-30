@@ -4,8 +4,8 @@ const DEFAULT_QR_OPTIONS = {
     margin: 2,
     errorCorrectionLevel: 'H',
     color: {
-        dark: '#090d16',
-        light: '#ffffff',
+        dark: '#090d16', // check-tokens-ignore: qrcode library requires hex color strings
+        light: '#ffffff', // check-tokens-ignore: qrcode library requires hex color strings
     },
 }
 

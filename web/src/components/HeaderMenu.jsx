@@ -135,10 +135,10 @@ function EmailVerificationBadge({ email, emailVerified }) {
                 style={{
                     fontSize: 'var(--text-xs)',
                     color: 'var(--color-success)',
-                    background: 'rgba(16, 185, 129, 0.15)',
+                    background: 'var(--color-success-tint)',
                     padding: '1px 6px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    border: '1px solid var(--color-success-border)',
                     fontWeight: 600,
                 }}
             >
@@ -152,10 +152,10 @@ function EmailVerificationBadge({ email, emailVerified }) {
             style={{
                 fontSize: 'var(--text-xs)',
                 color: 'var(--color-warning)',
-                background: 'rgba(245, 158, 11, 0.15)',
+                background: 'var(--color-warning-tint)',
                 padding: '1px 6px',
                 borderRadius: '10px',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                border: '1px solid var(--color-warning-border)',
                 fontWeight: 700,
             }}
         >
@@ -498,8 +498,8 @@ export function EmailVerificationBanner({ loggedIn, currentUser, sendingVerifica
         <div
             id="email-verification-banner"
             style={{
-                background: 'linear-gradient(90deg, rgba(245, 158, 11, 0.15) 0%, rgba(255, 42, 95, 0.12) 100%)',
-                borderBottom: '1px solid rgba(245, 158, 11, 0.3)',
+                background: 'var(--color-warning-tint)',
+                borderBottom: '1px solid var(--color-warning-border)',
                 padding: '8px 16px',
                 display: 'flex',
                 alignItems: 'center',
@@ -518,9 +518,9 @@ export function EmailVerificationBanner({ loggedIn, currentUser, sendingVerifica
                 onClick={onSendVerification}
                 disabled={sendingVerification}
                 style={{
-                    background: 'rgba(245, 158, 11, 0.2)',
-                    border: '1px solid rgba(245, 158, 11, 0.4)',
-                    color: '#fef08a',
+                    background: 'var(--color-chorus-tint-strong)',
+                    border: '1px solid var(--color-chorus-border)',
+                    color: 'var(--color-chorus-light)',
                     padding: '4px 12px',
                     minHeight: '32px',
                     borderRadius: 'var(--radius-sm)',

@@ -118,7 +118,7 @@ export function PasskeyModal({ isOpen, onClose }) {
             style={{
                 position: 'fixed',
                 inset: 0,
-                backgroundColor: 'rgba(5, 5, 8, 0.85)',
+                backgroundColor: 'var(--color-overlay-backdrop)',
                 backdropFilter: 'blur(8px)',
                 display: 'flex',
                 alignItems: 'center',
@@ -136,14 +136,14 @@ export function PasskeyModal({ isOpen, onClose }) {
             <div
                 style={{
                     background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-xl)',
+                    border: 'var(--border-width) solid var(--color-border)',
+                    borderRadius: 'var(--radius-card)',
                     width: '100%',
                     maxWidth: '520px',
                     maxHeight: 'min(90vh, 700px)',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(6, 182, 212, 0.15)',
+                    boxShadow: 'var(--shadow-sticker)',
                     overflow: 'hidden',
                     position: 'relative',
                 }}
@@ -152,7 +152,7 @@ export function PasskeyModal({ isOpen, onClose }) {
                 <div
                     style={{
                         padding: 'var(--space-4) var(--space-6)',
-                        background: 'linear-gradient(180deg, rgba(6, 182, 212, 0.12) 0%, transparent 100%)',
+                        background: 'var(--color-info-tint)',
                         borderBottom: '1px solid var(--color-border)',
                         display: 'flex',
                         alignItems: 'center',
@@ -166,8 +166,8 @@ export function PasskeyModal({ isOpen, onClose }) {
                                 width: '40px',
                                 height: '40px',
                                 borderRadius: 'var(--radius-full)',
-                                background: 'rgba(6, 182, 212, 0.15)',
-                                border: '1px solid rgba(6, 182, 212, 0.4)',
+                                background: 'var(--color-info-tint)',
+                                border: '1px solid var(--color-info-border)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -218,28 +218,29 @@ export function PasskeyModal({ isOpen, onClose }) {
                 }}>
                     {error && (
                         <div
+                            role="alert"
                             style={{
-                                background: 'rgba(239, 68, 68, 0.15)',
-                                border: '1px solid rgba(239, 68, 68, 0.3)',
+                                background: 'var(--color-error-tint)',
+                                border: '1px solid var(--color-error-border)',
                                 borderRadius: 'var(--radius-md)',
                                 padding: 'var(--space-3) var(--space-4)',
-                                color: '#fca5a5',
+                                color: 'var(--color-error)',
                                 fontSize: 'var(--text-sm)',
                                 marginBottom: 'var(--space-4)',
                             }}
                         >
-                            {error}
+                            <span aria-hidden="true">⚠ </span>{error}
                         </div>
                     )}
 
                     {!supported && (
                         <div
                             style={{
-                                background: 'rgba(234, 179, 8, 0.1)',
-                                border: '1px solid rgba(234, 179, 8, 0.3)',
+                                background: 'var(--color-warning-tint)',
+                                border: '1px solid var(--color-warning-border)',
                                 borderRadius: 'var(--radius-md)',
                                 padding: 'var(--space-3) var(--space-4)',
-                                color: '#fef08a',
+                                color: 'var(--color-warning)',
                                 fontSize: 'var(--text-xs)',
                                 marginBottom: 'var(--space-4)',
                             }}

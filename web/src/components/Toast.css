@@ -26,7 +26,7 @@
 .toast-success { --toast-color: var(--color-success); }
 .toast-error { --toast-color: var(--color-danger); }
 .toast-warning { --toast-color: var(--color-warning); }
-.toast-info { --toast-color: var(--color-info); }
+.toast-info { --toast-color: var(--color-chorus); }
 
 @keyframes toast-slide-up {
     from {

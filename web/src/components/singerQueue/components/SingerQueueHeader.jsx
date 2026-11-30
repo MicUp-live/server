@@ -10,9 +10,6 @@ export function SingerQueueHeader({
 }) {
     const statusInfo = getShowStatusInfo(eventStatus)
     const headerAccent = statusInfo.isEnded ? 'var(--color-error)' : 'var(--color-chorus)'
-    const headerBg = statusInfo.isEnded
-        ? 'var(--color-error-tint)'
-        : 'var(--color-chorus-tint)'
 
     return (
         <>
@@ -20,8 +17,8 @@ export function SingerQueueHeader({
             {/* Header */}
             <div style={{
                 padding: 'var(--space-4) var(--space-6)',
-                background: headerBg,
-                borderBottom: '1px solid var(--color-border)',
+                background: 'var(--color-surface-alt)',
+                borderBottom: `var(--border-width) solid ${headerAccent}`,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',

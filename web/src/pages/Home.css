@@ -9,8 +9,12 @@
     position: relative;
 }
 
+.home.container-narrow {
+    max-width: 760px;
+}
+
 .hero {
-    max-width: 640px;
+    max-width: 720px;
     position: relative;
     z-index: 1;
 }
@@ -31,7 +35,7 @@
 
 .hero-title {
     font-family: var(--font-display);
-    font-size: clamp(2.1rem, 5vw, 3rem);
+    font-size: clamp(1.9rem, 4.2vw, 2.65rem);
     font-weight: var(--font-extrabold);
     line-height: 1.08;
     letter-spacing: -0.02em;
@@ -112,6 +116,12 @@
     border-color: var(--color-accent);
     box-shadow: none;
     background: var(--color-surface);
+}
+
+.stage-code-input::placeholder {
+    text-transform: none;
+    font-family: var(--font-sans);
+    letter-spacing: normal;
 }
 
 .stage-code-btn {

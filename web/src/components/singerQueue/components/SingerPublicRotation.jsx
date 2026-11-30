@@ -3,14 +3,14 @@ import { getShowStatusInfo } from '../../../utils/showStatus.js'
 
 const ROW_THEMES = {
     stage: {
-        rowBackground: 'var(--color-accent-tint)',
+        rowBackground: 'var(--color-surface)',
         rowBorder: 'var(--border-width) solid var(--color-accent)',
         numberBackground: 'var(--color-accent)',
         numberColor: 'var(--color-on-accent)',
         nameColor: 'var(--color-accent)',
     },
     deck: {
-        rowBackground: 'var(--color-chorus-tint)',
+        rowBackground: 'var(--color-surface)',
         rowBorder: 'var(--border-width) solid var(--color-chorus)',
         numberBackground: 'var(--color-chorus)',
         numberColor: 'var(--color-on-accent)',

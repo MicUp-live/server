@@ -10,7 +10,7 @@ export function buildJoinUrl(origin, joinCode, eventId, id) {
 }
 
 export function buildRotationKey(queue) {
-    const current = queue.find(q => q.status === 'up_next') || queue[0] || null
+    const current = queue.find(q => q.status === 'up_next') || null
     const currentId = current?.id || 'none'
     const topIds = queue.slice(0, 3).map(q => q.id).join(',')
     return `${currentId}:${queue.length}:${topIds}`
@@ -44,12 +44,6 @@ export function updateRotationShake(prevRotationRef, shakeTimeoutRef, queue, set
     setIsShaking(true)
     clearShakeTimeout(shakeTimeoutRef)
     shakeTimeoutRef.current = setTimeout(() => setIsShaking(false), 900)
-}
-
-export function selectStageSingers(queue) {
-    const currentSinger = queue.find(q => q.status === 'up_next') || queue[0] || null
-    const upcomingQueue = currentSinger ? queue.filter(q => q.id !== currentSinger.id) : queue
-    return { currentSinger, upcomingQueue }
 }
 
 export function toggleStageFullscreen() {

@@ -1,0 +1,373 @@
+/* =========================================================================
+   Stage TV — two-column board (1280×720 and up). Not interactive.
+   ========================================================================= */
+
+.stage-view {
+    min-height: 100vh;
+    height: 100vh;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-8) var(--space-6);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    cursor: none;
+}
+
+.stage-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.stage-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.stage-wordmark {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+    letter-spacing: -0.02em;
+}
+
+.stage-wordmark span {
+    color: var(--color-accent);
+}
+
+.stage-subtitle {
+    font-size: var(--text-sm);
+    color: var(--color-text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stage-header-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.stage-chip {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+}
+
+.stage-chip--paused {
+    color: var(--color-warning);
+    border-color: var(--color-warning-border);
+}
+
+.stage-chip--ended {
+    color: var(--color-error);
+    border-color: var(--color-error-border);
+}
+
+.stage-clock {
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-muted);
+}
+
+.stage-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+    gap: var(--space-8);
+}
+
+.stage-label {
+    font-family: var(--font-mono);
+    font-size: clamp(0.85rem, 1.1vw, 1.1rem);
+    font-weight: var(--font-semibold);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+}
+
+.stage-label--accent {
+    color: var(--color-accent);
+}
+
+/* --- Left: who is on stage --- */
+
+.stage-now {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-8);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-accent);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sticker-accent);
+}
+
+.stage-now--idle,
+.stage-now--empty {
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-sticker);
+}
+
+.stage-now.is-updating {
+    animation: stage-pop 0.6s ease-out;
+}
+
+@keyframes stage-pop {
+    0% { transform: scale(0.985); }
+    100% { transform: scale(1); }
+}
+
+.stage-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-extrabold);
+    font-size: clamp(3rem, 7.2vw, 8rem);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    color: var(--color-text-bright);
+    overflow-wrap: anywhere;
+}
+
+.stage-name--muted {
+    font-size: clamp(2.5rem, 5.5vw, 6rem);
+    color: var(--color-text);
+}
+
+.stage-song {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.stage-song-title {
+    font-size: clamp(1.6rem, 3vw, 3.25rem);
+    font-weight: var(--font-bold);
+    color: var(--color-text-bright);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.stage-song--md .stage-song-title {
+    font-size: clamp(1.25rem, 2.2vw, 2.25rem);
+}
+
+.stage-song-artist {
+    font-size: clamp(1.1rem, 1.8vw, 1.9rem);
+    color: var(--color-text-muted);
+}
+
+.stage-pitch {
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: clamp(0.9rem, 1.2vw, 1.25rem);
+    font-weight: var(--font-bold);
+    color: var(--color-chorus-light);
+}
+
+.stage-empty-copy {
+    margin: 0;
+    max-width: 34ch;
+    font-size: clamp(1.1rem, 1.8vw, 1.75rem);
+    color: var(--color-text-muted);
+    line-height: 1.4;
+}
+
+/* --- Right: next singers + QR --- */
+
+.stage-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-height: 0;
+}
+
+.stage-next {
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 0;
+}
+
+.stage-next-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.stage-next-row {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+    border-left: var(--stripe-width) solid transparent;
+}
+
+.stage-next-row.is-first {
+    background: var(--color-surface);
+    border-left-color: var(--color-chorus);
+}
+
+.stage-next-pos {
+    font-family: var(--font-mono);
+    font-size: clamp(1rem, 1.4vw, 1.5rem);
+    font-weight: var(--font-bold);
+    color: var(--color-text-dim);
+}
+
+.stage-next-row.is-first .stage-next-pos {
+    color: var(--color-chorus-light);
+}
+
+.stage-next-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.stage-next-name {
+    font-family: var(--font-display);
+    font-weight: var(--font-bold);
+    font-size: clamp(1.25rem, 2vw, 2.25rem);
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stage-next-song {
+    font-size: clamp(0.9rem, 1.2vw, 1.25rem);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stage-next-key {
+    font-family: var(--font-mono);
+    font-weight: var(--font-bold);
+    color: var(--color-chorus-light);
+}
+
+.stage-next-empty,
+.stage-next-more {
+    margin: 0;
+    font-size: clamp(0.9rem, 1.2vw, 1.2rem);
+    color: var(--color-text-dim);
+}
+
+.stage-qr {
+    display: flex;
+    justify-content: center;
+    margin-top: auto;
+    flex-shrink: 0;
+}
+
+/* Compact horizontal QR card beside the list; full card when the stage is empty */
+.stage-qr--compact .qr-card {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-rows: auto;
+    column-gap: var(--space-4);
+    align-items: center;
+    text-align: left;
+}
+
+.stage-qr--compact .qr-frame {
+    grid-row: 1 / span 4;
+}
+
+.stage-qr--compact .qr-title,
+.stage-qr--compact .qr-subtitle,
+.stage-qr--compact .qr-url-text {
+    margin-top: 0;
+}
+
+.stage-qr--compact .qr-code-pill {
+    justify-self: start;
+    margin-top: var(--space-1);
+}
+
+.stage-loading {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* --- Ended show --- */
+
+.stage-ended {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-4);
+    padding: var(--space-8);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-xl);
+}
+
+/* --- Announcement --- */
+
+.stage-announcement {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-5);
+    padding: var(--space-3) var(--space-5);
+    border: var(--border-width) solid var(--color-accent);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.stage-announcement-text {
+    font-size: clamp(1.1rem, 1.8vw, 1.8rem);
+    font-weight: var(--font-bold);
+    color: var(--color-text-bright);
+}
+
+@media (max-width: 900px) {
+    .stage-view {
+        height: auto;
+        overflow: visible;
+        padding: var(--space-4);
+        cursor: auto;
+    }
+
+    .stage-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage-now.is-updating {
+        animation: none;
+    }
+}

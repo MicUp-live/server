@@ -1,20 +1,23 @@
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks'
 import { useQueuePolling } from '../hooks/useQueuePolling.js'
+import { splitStage } from '../components/ui/status.js'
 import {
     StageAnnouncementBanner,
     StageBody,
+    StageEnded,
     StageHeader,
-    StageStyles,
 } from './StageSections.jsx'
 import {
     buildJoinUrl,
     clearShakeTimeout,
     getStageOrigin,
     mapStageEvent,
-    selectStageSingers,
     toggleStageFullscreen,
     updateRotationShake,
 } from './stageHelpers.js'
+
+/** Stage TV poll interval; matches the host console so both stay in step. */
+export const STAGE_POLL_INTERVAL_MS = 3500
 
 export function Stage({ id }) {
     const [queue, setQueue] = useState([])
@@ -30,23 +33,31 @@ export function Stage({ id }) {
         setHasLoaded(false)
     }, [id])
 
-    // Live clock
     useEffect(() => {
         const updateClock = () => {
-            const now = new Date()
-            setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+            setCurrentTime(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
         }
         updateClock()
         const interval = setInterval(updateClock, 1000)
         return () => clearInterval(interval)
     }, [])
 
+    // Keyboard-only controls for whoever sets up the TV: F = fullscreen, Q = big QR.
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.addEventListener) return undefined
+        const onKey = (e) => {
+            if (e.target?.closest?.('input, textarea, select')) return
+            if (e.key === 'f' || e.key === 'F') toggleStageFullscreen()
+            if (e.key === 'q' || e.key === 'Q') setShowQrModal(prev => !prev)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [])
+
     const handleQueueData = useCallback((data) => {
         if (!data) return
-
         const newQueue = data.queue || []
         updateRotationShake(prevRotationRef, shakeTimeoutRef, newQueue, setIsShaking)
-
         setQueue(newQueue)
         setEvent(mapStageEvent(data))
         setHasLoaded(true)
@@ -54,7 +65,7 @@ export function Stage({ id }) {
 
     const { loading } = useQueuePolling({
         endpoint: id ? `/events/${id}/queue` : null,
-        interval: 5000,
+        interval: STAGE_POLL_INTERVAL_MS,
         onData: handleQueueData,
         onError: (err) => {
             console.warn('Stage poll error', err)
@@ -64,44 +75,25 @@ export function Stage({ id }) {
 
     useEffect(() => () => clearShakeTimeout(shakeTimeoutRef), [])
 
-    const { currentSinger, upcomingQueue } = selectStageSingers(queue)
+    const { onStage, line } = splitStage(queue)
     const joinCode = event?.join_code || ''
     const joinUrl = buildJoinUrl(getStageOrigin(), joinCode, event?.id, id)
+    const isEnded = event?.status === 'ended'
 
     return (
-        <div class="stage-view" style={{
-            minHeight: '100vh',
-            background: 'var(--color-bg)',
-            color: 'var(--color-text)',
-            display: 'flex',
-            flexDirection: 'column',
-            padding: 'var(--space-6) var(--space-8)',
-            boxSizing: 'border-box',
-            fontFamily: 'var(--font-sans)',
-        }}>
-            <StageStyles />
-
-            <StageHeader
-                event={event}
-                isShaking={isShaking}
-                queueLength={queue.length}
-                currentTime={currentTime}
-                onShowQr={() => setShowQrModal(true)}
-                onToggleFullscreen={toggleStageFullscreen}
-            />
-
-            <StageBody
+        <div class="stage-view" data-testid="stage-view">
+            <StageHeader event={event} lineLength={line.length} currentTime={currentTime} />
+            {isEnded ? <StageEnded event={event} /> : <StageBody
                 isLoading={!hasLoaded && loading}
-                currentSinger={currentSinger}
-                upcomingQueue={upcomingQueue}
+                onStage={onStage}
+                line={line}
                 isShaking={isShaking}
                 joinUrl={joinUrl}
                 joinCode={joinCode}
                 showQrModal={showQrModal}
                 onToggleEnlarge={setShowQrModal}
-            />
-
-            <StageAnnouncementBanner announcement={event?.announcement} />
+            />}
+            {!isEnded && <StageAnnouncementBanner announcement={event?.announcement} />}
         </div>
     )
 }

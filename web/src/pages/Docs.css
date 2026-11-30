@@ -374,6 +374,7 @@
 
 .docs-endpoint-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -426,6 +427,8 @@
 .docs-endpoint-path {
   color: var(--color-text);
   font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .docs-endpoint-desc {
@@ -528,6 +531,10 @@
   }
 
   .docs-main {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
     padding: var(--space-6) var(--space-4);
   }
 

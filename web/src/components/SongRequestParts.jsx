@@ -23,8 +23,8 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
     return (
         <div style={{
             padding: 'var(--space-4) var(--space-6)',
-            background: 'var(--color-accent-tint)',
-            borderBottom: '1px solid var(--color-border)',
+            background: 'var(--color-surface-alt)',
+            borderBottom: 'var(--border-width) solid var(--color-accent)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-start',

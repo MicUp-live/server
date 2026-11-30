@@ -64,10 +64,10 @@ export function ShowSettingsModal({
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'var(--color-purple-tint)' }}
+                    style={{ background: 'var(--color-surface-alt)', borderBottom: 'var(--border-width) solid var(--color-chorus)' }}
                 >
                     <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-purple)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-chorus)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                             Show Settings
                         </div>
                         <h3 id="settings-modal-title" style={{ margin: '2px 0 0', fontSize: 'var(--text-xl)', color: 'var(--color-text)' }}>

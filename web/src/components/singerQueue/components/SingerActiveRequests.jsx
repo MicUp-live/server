@@ -42,9 +42,9 @@ function RequestStatusBadge({ isEnded, isNext, status, queueIndex }) {
         return (
             <span style={{
                 ...BADGE_BASE_STYLE,
-                background: 'var(--color-purple-tint)',
-                color: 'var(--color-purple)',
-                border: '1px solid var(--color-purple-border)',
+                background: 'var(--color-chorus-tint)',
+                color: 'var(--color-chorus-light)',
+                border: '1px solid var(--color-chorus-border)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',

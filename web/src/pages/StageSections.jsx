@@ -296,7 +296,7 @@ function StageNowSingingCard({ currentSinger, isShaking, joinUrl, joinCode, show
                 fontSize: 'var(--text-sm)',
                 fontFamily: 'var(--font-display)',
                 fontWeight: 'var(--font-bold)',
-                color: 'var(--color-accent)',
+                color: currentSinger ? 'var(--color-accent)' : 'var(--genre-accent)',
                 textTransform: 'uppercase',
                 letterSpacing: '0.12em',
                 display: 'flex',
@@ -304,8 +304,8 @@ function StageNowSingingCard({ currentSinger, isShaking, joinUrl, joinCode, show
                 gap: 'var(--space-2)',
                 marginBottom: 'var(--space-4)',
             }}>
-                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block' }}></span>
-                <span>NOW SINGING</span>
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: currentSinger ? 'var(--color-accent)' : 'var(--genre-accent)', display: 'inline-block' }}></span>
+                <span>{currentSinger ? 'NOW SINGING' : 'WAITING FOR SINGERS'}</span>
             </div>
 
             {currentSinger ? (

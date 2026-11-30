@@ -101,7 +101,7 @@ export function SingerQueueModal({
                     <ShowStatusBanner status={effectiveStatus} compact />
 
                     <SingerScreenNameBanner
-                        screenName={screenName}
+                        screenName={screenName || activeRequests[0]?.singer_name || completedRequests[0]?.singer_name || ''}
                         onOpenEdit={() => setShowScreenNameModal(true)}
                     />
 

@@ -141,15 +141,15 @@
   --elevation-3: var(--color-surface-elevated); /* 3dp modals & popovers */
 
   /* --- Flat Offset Sticker Shadows (No Blurred Colored Glows) --- */
-  --shadow-sticker-sm:     2px 2px 0 0 #050508;             /* Crisp small button/chip offset */
-  --shadow-sticker:        4px 4px 0 0 #050508;             /* Standard card/modal offset */
+  --shadow-sticker-sm:     2px 2px 0 0 #28283c;             /* Crisp small button/chip offset */
+  --shadow-sticker:        4px 4px 0 0 #28283c;             /* Standard card/modal offset */
   --shadow-sticker-accent: 4px 4px 0 0 var(--color-accent); /* Coral-backed sticker highlight */
   --shadow-sticker-genre:  4px 4px 0 0 var(--genre-accent); /* Genre-accented sticker highlight */
 
   --shadow-sm:     var(--shadow-sticker-sm);     /* Flat small shadow */
   --shadow-md:     var(--shadow-sticker);        /* Flat medium shadow */
   --shadow-lg:     var(--shadow-sticker);        /* Flat large shadow */
-  --shadow-xl:     6px 6px 0 0 #050508;          /* Flat modal sheet offset */
+  --shadow-xl:     6px 6px 0 0 #28283c;          /* Flat modal sheet offset */
   --shadow-glow:   var(--shadow-sticker-accent); /* Flat replacement for legacy glow */
   --shadow-chorus: var(--shadow-sticker-genre);  /* Flat replacement for legacy chorus glow */
 

@@ -2,7 +2,6 @@ import { useState, useEffect } from 'preact/hooks'
 import { route } from 'preact-router'
 import { isLoggedIn, isHost } from '../auth/store'
 import { BrandIcon } from '../components/BrandIcon'
-import { SparkleSymbol, ExcitementLinesSymbol, MusicNoteSymbol } from '../components/EmotionSymbols'
 import { api } from '../api/client'
 import {
     FAVORITE_SONGS_STORAGE_KEY,
@@ -76,13 +75,11 @@ export function Home() {
         <div class="home container-narrow">
             <div class="hero">
                 <div class="hero-brandmark">
-                    <SparkleSymbol size={34} class="hero-symbol hero-symbol-sparkle" />
                     <BrandIcon size={112} />
-                    <ExcitementLinesSymbol size={30} class="hero-symbol hero-symbol-lines" />
-                    <MusicNoteSymbol size={28} class="hero-symbol hero-symbol-note" />
                 </div>
                 <h1 class="hero-title">
-                    Scream it out. Skip the binder.
+                    Scream it out.<br />
+                    Skip the binder.
                 </h1>
                 <p class="hero-desc">
                     Browse the host’s karaoke book from your seat, pick your key, and track the lineup with zero app downloads.
@@ -99,7 +96,7 @@ export function Home() {
                             id="book-code-input"
                             type="text"
                             class="stage-code-input"
-                            placeholder="e.g. OMALLEY, DAVEMIC, or link"
+                            placeholder="e.g. OMALLEY or link"
                             value={bookCode}
                             onInput={(e) => setBookCode(e.target.value)}
                             aria-label="Show code, songbook code, or link"

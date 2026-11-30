@@ -61,8 +61,8 @@ function StagingIcon() {
             width: '32px',
             height: '32px',
             borderRadius: '50%',
-            background: 'var(--color-purple-tint)',
-            color: 'var(--color-purple)',
+            background: 'var(--color-chorus-tint)',
+            color: 'var(--color-chorus-light)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -319,9 +319,10 @@ function RequestActions({
                 onClick={() => onDeleteRequest(req)}
                 class="btn btn-secondary btn-sm kj-desktop-only"
                 style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
-                title="Delete request"
+                aria-label="Remove request"
+                title="Remove request"
             >
-                ✕
+                Remove
             </button>
 
             <RequestActionMenu

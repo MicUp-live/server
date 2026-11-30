@@ -206,7 +206,7 @@ export function ManageAccessModal({ isOpen, songbook, onClose }) {
                     </form>
 
                     {confirmRemove && (
-                        <div role="alert" style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239, 68, 68, 0.45)', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                        <div role="alert" style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-error-border)', background: 'var(--color-error-tint)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
                             <strong>Remove {confirmRemove.display_name || confirmRemove.email}?</strong>
                             <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
                                 Removing editing access stops new edits immediately (an import already accepted for processing can finish; incomplete uploads cannot submit). Removing hosting access prevents starting new shows, switching an event onto this book, or restarting an ended show with it; any already active or paused show can still finish, including resuming from pause.
@@ -280,12 +280,12 @@ export function ManageAccessModal({ isOpen, songbook, onClose }) {
                                                         {inv.expires_at ? ` · Expires ${new Date(inv.expires_at).toLocaleDateString()}` : ''}
                                                     </div>
                                                     {inv.send_error ? (
-                                                        <div style={{ fontSize: 'var(--text-xs)', color: '#f87171', marginTop: '2px' }}>
-                                                            Email delivery failed — click Retry to send a fresh link.
+                                                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', marginTop: '2px' }}>
+                                                            ⚠ Email delivery failed — click Retry to send a fresh link.
                                                         </div>
                                                     ) : !inv.last_sent_at ? (
-                                                        <div style={{ fontSize: 'var(--text-xs)', color: '#f87171', marginTop: '2px' }}>
-                                                            Email delivery was not confirmed — click Retry to send a fresh link.
+                                                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', marginTop: '2px' }}>
+                                                            ⚠ Email delivery was not confirmed — click Retry to send a fresh link.
                                                         </div>
                                                     ) : null}
                                                 </div>

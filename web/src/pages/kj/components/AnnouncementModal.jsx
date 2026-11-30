@@ -85,7 +85,7 @@ export function AnnouncementModal({
                                 <button
                                     type="button"
                                     class="btn btn-secondary btn-sm"
-                                    style={{ color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                                    style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
                                     onClick={handleClear}
                                 >
                                     Clear Announcement

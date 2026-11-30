@@ -48,13 +48,13 @@ function SharedBadge({ songbook, perms }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
-            background: 'rgba(99, 102, 241, 0.14)',
-            border: '1px solid rgba(99, 102, 241, 0.35)',
+            background: 'var(--color-brand-discord-tint)',
+            border: '1px solid var(--color-brand-discord-border)',
             borderRadius: 'var(--radius-sm)',
             padding: '1px 8px',
             fontSize: 'var(--text-xs)',
             fontWeight: 600,
-            color: '#a5b4fc',
+            color: 'var(--color-brand-discord)',
         }}>
             Shared{ownerSuffix}
             {' · '}
@@ -72,8 +72,8 @@ function SongbookBadges({ songbook, perms }) {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
-                    background: 'rgba(255, 42, 95, 0.12)',
-                    border: '1px solid rgba(255, 42, 95, 0.35)',
+                    background: 'var(--color-accent-tint)',
+                    border: '1px solid var(--color-accent-border)',
                     borderRadius: 'var(--radius-sm)',
                     padding: '1px 8px',
                     fontSize: 'var(--text-xs)',
@@ -85,7 +85,7 @@ function SongbookBadges({ songbook, perms }) {
                 </span>
             )}
             {songbook.is_public ? (
-                <span style={{ color: '#4ade80', fontSize: 'var(--text-xs)', fontWeight: 'bold' }}>● Public</span>
+                <span style={{ color: 'var(--color-success)', fontSize: 'var(--text-xs)', fontWeight: 'bold' }}>● Public</span>
             ) : (
                 <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--text-xs)' }}>○ Private</span>
             )}
@@ -103,16 +103,16 @@ function LiveEventBadge({ liveEvent }) {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            background: 'rgba(34, 197, 94, 0.12)',
-            border: '1px solid rgba(34, 197, 94, 0.35)',
+            background: 'var(--color-success-tint)',
+            border: '1px solid var(--color-success-border)',
             borderRadius: 'var(--radius-md)',
             padding: '2px 8px',
             fontSize: 'var(--text-xs)',
             fontWeight: 'bold',
-            color: '#4ade80',
+            color: 'var(--color-success)',
             marginTop: '6px',
         }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }}></span>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-success)' }}></span>
             <span>Live in: {label} ({liveEvent.join_code})</span>
         </div>
     )

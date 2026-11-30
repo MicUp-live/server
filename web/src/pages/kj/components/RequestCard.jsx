@@ -61,8 +61,8 @@ function StagingIcon() {
             width: '32px',
             height: '32px',
             borderRadius: '50%',
-            background: 'rgba(168, 85, 247, 0.2)',
-            color: '#c084fc',
+            background: 'var(--color-purple-tint)',
+            color: 'var(--color-purple)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -81,7 +81,7 @@ function StagingActions({ req, onUpdateStatus }) {
                 type="button"
                 onClick={() => onUpdateStatus(req, 'accepted')}
                 class="btn btn-primary btn-sm"
-                style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                style={{ background: 'var(--color-success)', borderColor: 'var(--color-ink-dark)', color: 'var(--color-on-accent)' }}
                 title="Accept request into active rotation"
             >
                 ✓ Accept
@@ -90,7 +90,6 @@ function StagingActions({ req, onUpdateStatus }) {
                 type="button"
                 onClick={() => onUpdateStatus(req, 'up_next')}
                 class="btn btn-primary btn-sm kj-desktop-only"
-                style={{ background: 'var(--color-accent)', borderColor: 'var(--color-accent)' }}
                 title="Call directly to the stage"
             >
                 ⬆ Call to Stage
@@ -99,7 +98,7 @@ function StagingActions({ req, onUpdateStatus }) {
                 type="button"
                 onClick={() => onUpdateStatus(req, 'rejected')}
                 class="btn btn-secondary btn-sm"
-                style={{ color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.3)' }}
+                style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
                 title="Decline request"
             >
                 ✗ Decline
@@ -116,10 +115,6 @@ function ActiveActions({ req, isUpNext, onUpdateStatus, onDeferRequest }) {
                     type="button"
                     onClick={() => onUpdateStatus(req, 'up_next')}
                     class="btn btn-primary btn-sm"
-                    style={{
-                        background: 'var(--color-accent)',
-                        borderColor: 'var(--color-accent)',
-                    }}
                     title="Call singer to stage"
                 >
                     🎤 Call to Stage
@@ -150,7 +145,7 @@ function ActiveActions({ req, isUpNext, onUpdateStatus, onDeferRequest }) {
                 type="button"
                 onClick={() => onUpdateStatus(req, 'completed')}
                 class="btn btn-secondary btn-sm"
-                style={{ color: 'var(--color-success)', borderColor: 'rgba(16, 185, 129, 0.3)' }}
+                style={{ color: 'var(--color-success)', borderColor: 'var(--color-success-border)' }}
                 title="Mark as sung"
             >
                 ✓ Done
@@ -323,7 +318,7 @@ function RequestActions({
                 type="button"
                 onClick={() => onDeleteRequest(req)}
                 class="btn btn-secondary btn-sm kj-desktop-only"
-                style={{ color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.3)' }}
+                style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
                 title="Delete request"
             >
                 ✕

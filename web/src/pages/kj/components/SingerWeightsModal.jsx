@@ -348,7 +348,7 @@ export function SingerWeightsModal({
                                                 gap: 'var(--space-2)',
                                                 padding: 'var(--space-2) var(--space-3)',
                                                 borderRadius: 'var(--radius-md)',
-                                                background: row.isFocused ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface-alt)',
+                                                background: row.isFocused ? 'var(--color-accent-tint)' : 'var(--color-surface-alt)',
                                                 border: `1px solid ${row.isFocused ? 'var(--color-accent)' : 'var(--color-border)'}`,
                                             }}
                                         >
@@ -421,7 +421,7 @@ export function SingerWeightsModal({
                                     type="button"
                                     class="btn btn-secondary btn-sm"
                                     onClick={handleClearAll}
-                                    style={{ color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                                    style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
                                 >
                                     Clear All ({activeWeightCount})
                                 </button>

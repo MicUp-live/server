@@ -259,9 +259,9 @@ function SelectedShowQueue({
             />
 
             {loadError && (
-                <div class="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)', padding: 'var(--space-3) var(--space-4)', borderColor: 'rgba(239, 68, 68, 0.4)', background: 'rgba(239, 68, 68, 0.1)', color: '#fca5a5' }} role="alert">
+                <div class="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)', padding: 'var(--space-3) var(--space-4)', borderColor: 'var(--color-error-border)', background: 'var(--color-error-tint)', color: 'var(--color-error)' }} role="alert">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                        <span>⚠️</span>
+                        <span aria-hidden="true">⚠️</span>
                         <span>{loadError}</span>
                     </div>
                     <button type="button" class="btn btn-secondary btn-sm" onClick={loadHostData} disabled={loading}>

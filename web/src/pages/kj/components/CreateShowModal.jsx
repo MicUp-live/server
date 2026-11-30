@@ -69,7 +69,7 @@ export function CreateShowModal({
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'linear-gradient(180deg, rgba(255, 42, 95, 0.15) 0%, transparent 100%)' }}
+                    style={{ background: 'var(--color-accent-tint)' }}
                 >
                     <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
@@ -180,9 +180,9 @@ export function CreateShowModal({
                                         marginTop: 'var(--space-2)',
                                         padding: 'var(--space-3)',
                                         borderRadius: 'var(--radius-md)',
-                                        background: 'rgba(245, 158, 11, 0.1)',
-                                        border: '1px solid rgba(245, 158, 11, 0.35)',
-                                        color: 'var(--color-chorus)',
+                                        background: 'var(--color-warning-tint)',
+                                        border: '1px solid var(--color-warning-border)',
+                                        color: 'var(--color-warning)',
                                         fontSize: 'var(--text-xs)',
                                         display: 'flex',
                                         alignItems: 'center',
@@ -220,7 +220,7 @@ export function CreateShowModal({
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
                                     border: `1px solid ${createForm.rotation_mode === 'fair_priority' ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                                    background: createForm.rotation_mode === 'fair_priority' ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface)',
+                                    background: createForm.rotation_mode === 'fair_priority' ? 'var(--color-accent-tint)' : 'var(--color-surface)',
                                     cursor: 'pointer',
                                 }}>
                                     <input
@@ -242,7 +242,7 @@ export function CreateShowModal({
                                                 padding: '1px 6px',
                                                 borderRadius: 'var(--radius-full)',
                                                 background: 'var(--color-accent)',
-                                                color: '#fff',
+                                                color: 'var(--color-on-accent)',
                                                 textTransform: 'uppercase',
                                             }}>
                                                 Popular
@@ -261,7 +261,7 @@ export function CreateShowModal({
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
                                     border: `1px solid ${createForm.rotation_mode === 'round_robin' ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                                    background: createForm.rotation_mode === 'round_robin' ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface)',
+                                    background: createForm.rotation_mode === 'round_robin' ? 'var(--color-accent-tint)' : 'var(--color-surface)',
                                     cursor: 'pointer',
                                 }}>
                                     <input
@@ -289,7 +289,7 @@ export function CreateShowModal({
                                     padding: 'var(--space-3)',
                                     borderRadius: 'var(--radius-md)',
                                     border: `1px solid ${createForm.rotation_mode === 'fcfs' ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                                    background: createForm.rotation_mode === 'fcfs' ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface)',
+                                    background: createForm.rotation_mode === 'fcfs' ? 'var(--color-accent-tint)' : 'var(--color-surface)',
                                     cursor: 'pointer',
                                 }}>
                                     <input

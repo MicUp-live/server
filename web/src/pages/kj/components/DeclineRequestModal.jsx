@@ -41,16 +41,16 @@ export function DeclineRequestModal({
         >
             <div
                 class="modal-sheet"
-                style={{ borderColor: 'rgba(239, 68, 68, 0.4)', boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(239, 68, 68, 0.2)' }}
+                style={{ borderColor: 'var(--color-error-border)', boxShadow: 'var(--shadow-sticker)' }}
                 onClick={e => e.stopPropagation()}
             >
                 <div class="modal-drag-handle" aria-hidden="true" />
                 <div
                     class="kj-modal-header"
-                    style={{ background: 'linear-gradient(180deg, rgba(239, 68, 68, 0.15) 0%, transparent 100%)' }}
+                    style={{ background: 'var(--color-error-tint)' }}
                 >
                     <div>
-                        <div style={{ fontSize: 'var(--text-xs)', color: '#f87171', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                             Decline Song Request
                         </div>
                         <h3 id="decline-modal-title" style={{ margin: '2px 0 0', fontSize: 'var(--text-lg)', color: 'var(--color-text)' }}>
@@ -81,9 +81,9 @@ export function DeclineRequestModal({
                                 type="button"
                                 onClick={() => setDeclineReasonText(reason)}
                                 style={{
-                                    background: declineReasonText === reason ? 'rgba(239, 68, 68, 0.25)' : 'var(--color-surface-alt)',
-                                    border: `1px solid ${declineReasonText === reason ? '#f87171' : 'var(--color-border)'}`,
-                                    color: declineReasonText === reason ? '#fca5a5' : 'var(--color-text-dim)',
+                                    background: declineReasonText === reason ? 'var(--color-error-tint)' : 'var(--color-surface-alt)',
+                                    border: `1px solid ${declineReasonText === reason ? 'var(--color-error)' : 'var(--color-border)'}`,
+                                    color: declineReasonText === reason ? 'var(--color-error)' : 'var(--color-text-dim)',
                                     borderRadius: 'var(--radius-full)',
                                     padding: '4px 10px',
                                     fontSize: 'var(--text-xs)',

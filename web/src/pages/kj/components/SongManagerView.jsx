@@ -279,7 +279,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                     <button
                         type="button"
                         class="btn btn-secondary btn-sm"
-                        style={{ color: 'var(--color-danger)', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                        style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
                         onClick={handleClearAllSongs}
                         disabled={songs.length === 0 || isDeletingBatch}
                         title="Delete all songs from this catalog"
@@ -367,7 +367,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
 
             {selectedSongIds.size > 0 && (
                 <div class="kj-sm-batch-bar">
-                    <span style={{ fontWeight: 'bold', color: '#fca5a5', fontSize: 'var(--text-sm)' }}>
+                    <span style={{ fontWeight: 'bold', color: 'var(--color-error)', fontSize: 'var(--text-sm)' }}>
                         ✓ {selectedSongIds.size} {selectedSongIds.size === 1 ? 'song' : 'songs'} selected
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
@@ -418,7 +418,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                     <div
                                         class="card kj-sm-song-card"
                                         style={{
-                                            background: isSelected ? 'rgba(255, 42, 95, 0.08)' : 'var(--color-surface)',
+                                            background: isSelected ? 'var(--color-accent-tint)' : 'var(--color-surface)',
                                             borderColor: isSelected ? 'var(--color-accent)' : 'var(--color-border)',
                                         }}
                                     >
@@ -440,12 +440,12 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                                     </span>
                                                 )}
                                                 {song.disc && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
+                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'var(--color-info-tint)', color: 'var(--color-info)', border: '1px solid var(--color-info-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
                                                         {song.disc}
                                                     </span>
                                                 )}
                                                 {song.genre && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--color-chorus)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
+                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'var(--genre-accent-tint)', color: 'var(--genre-accent)', border: '1px solid var(--genre-accent-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
                                                         {song.genre}
                                                     </span>
                                                 )}

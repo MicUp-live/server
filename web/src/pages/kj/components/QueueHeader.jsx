@@ -2,28 +2,28 @@ import { ActionPopover } from '../../../components/ui/ActionPopover.jsx'
 
 const STATUS_BADGE_MAP = {
     paused: {
-        background: 'rgba(245, 158, 11, 0.15)',
-        color: 'var(--color-chorus)',
-        border: '1px solid rgba(245, 158, 11, 0.3)',
+        background: 'var(--color-warning-tint)',
+        color: 'var(--color-warning)',
+        border: '1px solid var(--color-warning-border)',
         label: 'Paused',
     },
     ended: {
-        background: 'rgba(239, 68, 68, 0.15)',
-        color: 'var(--color-danger)',
-        border: '1px solid rgba(239, 68, 68, 0.3)',
+        background: 'var(--color-error-tint)',
+        color: 'var(--color-error)',
+        border: '1px solid var(--color-error-border)',
         label: 'Ended',
     },
 }
 
 const DEFAULT_LIVE_BADGE = {
-    background: 'rgba(34, 197, 94, 0.15)',
+    background: 'var(--color-success-tint)',
     color: 'var(--color-success)',
-    border: '1px solid rgba(34, 197, 94, 0.3)',
+    border: '1px solid var(--color-success-border)',
     label: 'Live',
 }
 
 const NO_EVENT_BADGE = {
-    background: 'rgba(255, 255, 255, 0.05)',
+    background: 'var(--color-surface-subtle)',
     color: 'var(--color-text-dim)',
     border: '1px solid var(--color-border)',
     label: 'No Event',
@@ -466,8 +466,8 @@ export function QueueHeader({
                             <span style={{
                                 fontSize: 'var(--text-xs)',
                                 color: 'var(--color-chorus)',
-                                background: 'rgba(245, 158, 11, 0.1)',
-                                border: '1px solid rgba(245, 158, 11, 0.25)',
+                                background: 'var(--color-chorus-tint)',
+                                border: '1px solid var(--color-chorus-border)',
                                 padding: '2px 8px',
                                 borderRadius: 'var(--radius-full)',
                                 fontWeight: '500',

@@ -28,9 +28,9 @@ function getEmptyQueueContent(tab, autoAccept) {
 function LoadErrorState({ loadError, loading, onRetry }) {
     return (
         <div style={{
-            background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(20, 20, 30, 0.95) 100%)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--color-error-border)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-8) var(--space-6)',
             marginTop: 'var(--space-4)',
             marginBottom: 'var(--space-6)',
@@ -39,13 +39,13 @@ function LoadErrorState({ loadError, loading, onRetry }) {
             flexDirection: 'column',
             alignItems: 'center',
             gap: 'var(--space-4)',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+            boxShadow: 'var(--shadow-sticker)',
         }} role="alert">
-            <div style={{ fontSize: '3.5rem' }}>⚠️</div>
-            <div style={{ fontSize: 'var(--text-xs)', color: '#f87171', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            <div style={{ fontSize: '3.5rem' }} aria-hidden="true">⚠️</div>
+            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 Lookup Error
             </div>
-            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: '#fff' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: 'var(--color-text)' }}>
                 Failed to Load Host Data
             </h3>
             <p style={{ margin: 0, maxWidth: '580px', fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
@@ -73,9 +73,9 @@ function NoEventState({ events, onLaunchShow, onSelectEventId }) {
 
     return (
         <div style={{
-            background: 'linear-gradient(135deg, rgba(255, 42, 95, 0.08) 0%, rgba(20, 20, 30, 0.95) 100%)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
+            background: 'var(--color-surface)',
+            border: 'var(--border-width) solid var(--color-border)',
+            borderRadius: 'var(--radius-card)',
             padding: 'var(--space-8) var(--space-6)',
             marginTop: 'var(--space-4)',
             marginBottom: 'var(--space-6)',
@@ -84,13 +84,13 @@ function NoEventState({ events, onLaunchShow, onSelectEventId }) {
             flexDirection: 'column',
             alignItems: 'center',
             gap: 'var(--space-4)',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+            boxShadow: 'var(--shadow-sticker)',
         }}>
             <div style={{ fontSize: '3.5rem' }}>🎤</div>
             <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 Event Required For Live Queues
             </div>
-            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: '#fff' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--text-2xl)', color: 'var(--color-text)' }}>
                 A Queue Cannot Be Started Without an Event
             </h3>
             <p style={{ margin: 0, maxWidth: '580px', fontSize: 'var(--text-base)', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
@@ -134,8 +134,8 @@ function QueueTabs({ tab, setTab, stagingCount, activeCount, historyCount }) {
                 {stagingCount > 0 && (
                     <span style={{
                         fontSize: '0.65rem',
-                        background: '#a855f7',
-                        color: '#fff',
+                        background: 'var(--color-purple)',
+                        color: 'var(--color-on-accent)',
                         borderRadius: 'var(--radius-full)',
                         padding: '1px 5px',
                         fontWeight: 'bold',

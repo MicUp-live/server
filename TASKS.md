@@ -2,16 +2,134 @@
 
 > Historical maintenance logs (M1–M14, Stages A–D, W1–W3, and the 2026-11 pruning pass P0–P6) are complete, deployed to production, and preserved in git history. This file tracks only active priorities, open roadmap items, and explicit non-goals.
 
-## Current State (2026-11-24)
+## Current State (updated 2026-11-29)
 
-- **Production baseline (`main` / `v1.23.0`):** S3-first immutable catalog architecture on 16 DynamoDB tables and 5 active GSIs. The legacy `requests`, `songs`, and `fingerprint-claims` tables, 9 unused GSIs, and 10 deprecated compatibility routes have been retired. Recent releases added kiosk exit PIN controls, private Fair Priority singer weights, account-synced favorites (`GET/PUT /api/v1/auth/favorites`), manual songbook overlays with background compaction, fixed wait estimates, and Discord support links.
+- **Production baseline (`main` / `v1.23.0`):** S3-first immutable catalog architecture (S3/CloudFront catalogs, client-side MiniSearch) with operational state in Amazon Aurora DSQL (PostgreSQL-compatible, 15-table schema in `internal/store/postgres/migrations/`). Production cut over from DynamoDB on 2026-11-26 (see PG1); DynamoDB code, tables, and infra have been retired. Recent releases added kiosk exit PIN controls, private Fair Priority singer weights, account-synced favorites (`GET/PUT /api/v1/auth/favorites`), manual songbook overlays with background compaction, fixed wait estimates, and Discord support links.
 - **OpenKJ support:** Upgraded to `pkircher29/OpenKJ` (`src/okjsongbookapi.cpp`) wire protocol and migrated onto `CatalogChanges` + S3 compaction.
-- **Verification & fitness:** All Go packages + 4 parallel DynamoDB Local shards (`mise run test`), frontend tests/build, OpenAPI sync, design token check, OpenTofu validation, and enforced maintainability hotspot ceilings (`scripts/hotspot-baseline.json`) are passing. See [vignette coverage](scripts/vignettes/COVERAGE.md) for multi-actor browser checks.
+- **Verification & fitness:** All Go packages + PostgreSQL integration tests (`mise run test`), frontend tests/build, OpenAPI sync, design token check, OpenTofu validation, and enforced maintainability hotspot ceilings (`scripts/hotspot-baseline.json`) are passing. See [vignette coverage](scripts/vignettes/COVERAGE.md) for multi-actor browser checks.
 - **Local Python tooling (2026-11-25):** Mise creates a Python 3.14 `.venv`; `mise run python:install` installs pinned PyYAML. `mise run check:fitness` and `mise run openapi:check` passed locally. These checks do not establish production deployment state.
 
 ---
 
 ## Active Priorities
+
+### 0. Code Review Fixes (review of 2026-11-29, main a590c75)
+
+Confirmed findings from a read-only review of the server and the `micup-player` MicUp.live integration (full write-up kept outside the repo). Listed in recommended fix order. Baseline checks on review day: `go vet` clean; `go test ./...` passes (26 store tests skip without `DATABASE_URL`, and all pass against PostgreSQL 17); web 199/199 + build OK; player 112/112 + build OK; `npm audit` 0. `govulncheck` flags GO-2026-6859 (stdlib net/http), and `.mise.toml` pins go 1.26.0.
+
+- [ ] **H1 — Rate limiting keys on the CloudFront edge IP, and join, requests, and the kiosk PIN share one bucket (High)**
+  - Problem: `clientIP` uses `RemoteAddr`, which `httpadapter.NewV2` sets to API Gateway `sourceIp`. Behind CloudFront, that's the edge server's IP, not the viewer's. One `"request"` limiter (12/min) covers `GET /join/{code}`, `kiosk/verify-pin`, `POST …/requests`, and `PATCH …/song`. One `"auth"` limiter (10/min) covers all auth routes.
+  - Evidence: `internal/app/rate_limit.go:126-142`, `main.go:40`, `internal/app/router.go:149-151,203-209`, `infra/cloudfront.tf:56-80`. The `execute-api` endpoint is not disabled.
+  - Impact: a busy bar on one NAT, or a region on one POP, shares 12 actions a minute, so singers get 429s. One client can lock out logins regionally. PIN and join-code brute-force limits are meaningless.
+  - Fix: forward `CloudFront-Viewer-Address` and trust it only with a secret origin header. Set `disable_execute_api_endpoint = true`. Split limiters per route: loose for join/queue reads, per event + device for submits, tight per event for the PIN.
+  - Verify: CloudWatch `[HTTP] … from <ip>` currently shows CloudFront ranges. Add tests that two viewer IPs through the same edge get separate buckets and that a forged header without the origin secret is ignored.
+
+- [ ] **H5 — The write-in toggle can be bypassed, and catalog requests aren't validated (High)**
+  - Problem: only `is_write_in=true` is rejected when write-ins are off. `is_write_in:false` with any title/artist and any (or no) `song_id` is accepted, and `song_id` is never checked against the songbook.
+  - Evidence: `internal/queue/service_helpers.go:56-85`.
+  - Impact: with auto-accept on, anyone with the join code can put arbitrary text on the venue TV and stage screen.
+  - Fix: for non-write-ins, resolve `song_id` against the published catalog plus overrides and take title/artist from the server copy. Optionally add a host "hold for review" mode or a profanity filter.
+  - Verify: test that a fake or missing `song_id` with write-ins off returns 4xx, and that a valid `song_id` stores the catalog title, not the client's.
+
+- [ ] **H2 — Restarted or recurring shows carry previous nights' history into placement (High)**
+  - Problem: restart with `clear_queue` (the default) archives `pending/accepted/up_next` as `completed` with `completed_at = now`. Rows stay in the same event and `current_round` isn't reset. Placement and turn counts read every request in the event.
+  - Evidence: `internal/store/postgres/restart.go:166-169`, `internal/queue/domain.go:176-197`, `internal/queue/service_helpers.go:130-142`, `internal/handlers/event.go:219` (default `shouldClear := true`).
+  - Reproduced with a temporary test (not committed): a singer with 4 completed songs last week is placed in **Round Robin round 5** with `SingerTurn=5` on her first song tonight. In **Fair Priority**, a newcomer who arrives after her is placed ahead of her.
+  - Impact: regulars are penalized every week, and singers who were never called are recorded as having sung.
+  - Fix: scope history to a show session (`session_id`/night on `event_requests`, bumped on restart), and filter placement and turn counts to the current session. Archive as `archived`, not `completed`. Reset `current_round` to 1 on restart.
+  - Verify: Round Robin, Fair Priority, and FCFS placement tests after restart, with prior-session history present. A returning singer must be treated like a first-of-night singer.
+
+- [ ] **H3 — Stage and on-deck alerts don't fire when the phone sleeps or the tab is in the background (High)**
+  - Problem: wake lock is requested (`web/src/hooks/useSingerQueue.js:122` while the queue modal is open, `web/src/pages/singer/publicBookHelpers.js:122` on polls with an active request), but the browser releases it when the tab is hidden and the modal path doesn't re-acquire it on `visibilitychange`. Polling stops while `document.hidden`. There is no Push API, so alerts only fire from in-page polling. (Corrected 2026-11-29: the original review wrongly said wake lock was never called.)
+  - Evidence: `web/src/hooks/useSingerQueue.js:122`, `web/src/pages/singer/publicBookHelpers.js:122`, `web/src/hooks/useQueuePolling.js:107`.
+  - Impact: the core singer promise ("your phone alerts you when you're on deck") only works with the page open in front of the singer and the screen on.
+  - Fix: re-acquire the wake lock on `visibilitychange` whenever the singer has an active request. Add Web Push (VAPID) triggered server-side when a request enters the top 2. Keep a low-rate poll while hidden as a fallback.
+  - Verify: frontend test that a wake lock is requested and re-acquired. Manual check on iOS Safari and Android Chrome with the screen locked.
+
+- [ ] **H4 — Revoking a co-host doesn't stop their shows, and the songbook owner can't see or stop them (High)**
+  - Problem: `DeleteSongbookGrant` only deletes the grant. Hosting rights are re-checked only on ended → active, so `paused → active`, queue mutations, OpenKJ, and Player access keep working. Event management and `ListEvents` are limited to `ev.OwnerID` (the co-host).
+  - Evidence: `internal/store/postgres/songbook_grants.go` (`DeleteSongbookGrant`), `internal/event/access.go:69-100`, `internal/handlers/event.go:52-66`, `internal/songbook/access.go:493-532`.
+  - Impact: a removed co-host keeps running shows on, and exposing, the owner's library.
+  - Fix: on grant removal or `can_host=false`, end or detach that user's non-ended events on the songbook in the same transaction. Let the songbook owner list and end shows on their book. Re-check `CanHostShows` on resume and queue mutations.
+  - Verify: integration test: revoke a co-host with an active show, then the show is ended/blocked and resume, PATCH, and OpenKJ calls fail. The owner can list the show.
+
+- [ ] **M1 — Expiry and retention are never enforced (a leftover from DynamoDB TTL) (Medium)**
+  - Problem: `expires_at` is written but nothing deletes expired `events`, `event_requests`, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, or `rate_limits`. `rate_limits` gets a new row per IP per scope per minute. Join codes are globally unique across ended events. Generated codes are 4 letters (331,776 possibilities) with no retry on collision.
+  - Evidence: `internal/store/postgres/requests.go:535`, `restart.go:309,335`, `rate_limits.go:28`, `migrations/0001_initial.sql:229`, `internal/event/helpers.go:13-23`, `internal/event/service.go:98-101`, `internal/store/postgres/events.go:184`.
+  - Impact: unbounded table growth, the queue retention promise isn't kept, and show creation starts failing at random as events accumulate.
+  - Fix: add a scheduled batched sweeper (`DELETE … WHERE expires_at < now()`, sized for DSQL limits). Make join codes unique only among non-ended events, or free them on end. Retry generated codes and use 5-6 characters.
+  - Verify: sweeper test (expired rows removed, live rows kept). Test that a forced join-code collision retries and succeeds.
+
+- [ ] **M2 — Host dashboard mutations don't use optimistic locking (Medium)**
+  - Problem: host PATCH and reorder calls omit `expected_queue_version`, so the server takes the unfenced path. Reorder posts the client's full, possibly stale, order and ranks are reassigned by index. Requests missing from the list keep old ranks that can collide.
+  - Evidence: `web/src/pages/kj/hooks/useHostQueueMutations.js:52,72,93,161,190`, `internal/store/postgres/requests.go:323-327`, `internal/store/postgres/idempotency.go:84`.
+  - Impact: co-host, Player, OpenKJ, or a double-click can silently undo each other or misorder the stage.
+  - Fix: send `expected_queue_version` from the last poll plus an `Idempotency-Key`. On 409, refetch and reapply.
+  - Verify: frontend tests that the version and key are sent and 409 is handled. A server test that a stale reorder returns 409.
+
+- [ ] **M3 — Account-security gaps (Medium)**
+  - Problem: `PATCH /auth/me` changes email and password with no current-password check and doesn't rotate `auth_epoch`, so other sessions and 30-day refresh tokens survive. Developer keys and passkeys survive a password reset. Email is claimable without verification (password or passkey registration), which allows pre-account hijacking.
+  - Evidence: `internal/handlers/auth.go:190-280`, `internal/store/postgres/auth.go:151-155`, `internal/handlers/passkey.go:160-185`.
+  - Impact: a stolen session can lock out the owner, and an attacker's passkey on a pre-registered email persists after the real owner's reset.
+  - Fix: require re-auth (password or passkey) for email and password changes and bump `auth_epoch`. On reset, offer to revoke passkeys and PATs. Require email verification before host features, or wipe credentials when a reset proves ownership of an unverified account.
+  - Verify: tests that a password change invalidates other refresh tokens, that a change without re-auth returns 401/403, and that an unverified account's foreign passkey is removed on reset.
+
+- [ ] **M4 — Singer identity is just a free-text name (Medium)**
+  - Problem: the max-active limit, cooldown, Fair Priority, and turn counts key on `lower(trim(name))`. "Bob." bypasses every limit and earns newcomer credit, and typing someone else's name hijacks their history. Singers can `DELETE` their own completed request with the cancel token, which resets their history.
+  - Evidence: `internal/queue/service_helpers.go:112-142`, `internal/store/postgres/requests.go:158-178`, `internal/handlers/queue.go:405-422` (no status check).
+  - Impact: fairness and spam limits are easy to game.
+  - Fix: issue an anonymous per-device singer ID (signed token) and key limits and fairness on it, keeping the name for display. Block singer deletes once a request is `up_next` or `completed`.
+  - Verify: tests that a name variation from the same device still hits the limit and that a singer DELETE of a completed request returns 409/403.
+
+- [ ] **M5 — OpenKJ `clearRequests` marks unperformed requests as completed (Medium)**
+  - Problem: loops `UpdateEventRequest(status=completed)` over pending/accepted/up_next, one at a time, with no transaction or version.
+  - Evidence: `internal/handlers/openkj.go:533-545`.
+  - Impact: the same history pollution as H2, and a partial failure leaves half the queue cleared.
+  - Fix: mark them `cancelled`/`archived` in a single transaction.
+  - Verify: OpenKJ adapter test: after `clearRequests`, no new `completed` rows and an all-or-nothing outcome.
+
+- [ ] **M6 — Import manifest size is unbounded (Medium)**
+  - Problem: `CreateImportUpload` presigns any client-declared `size` (up to 5 GB on S3). The workers `io.ReadAll` the manifest on a 1 GB Lambda.
+  - Evidence: `internal/handlers/songbook.go:450-458`, `internal/importjob/s3.go:24`, `cmd/import-worker/main.go:177`, `cmd/catalog-worker/main.go:259`.
+  - Impact: OOM and a poison SQS message retried until max receives, plus S3 and Lambda cost.
+  - Fix: cap `size` (for example 50 MB), read with `io.LimitReader`, and fail the job cleanly when oversize.
+  - Verify: handler test that an oversize request returns 400, and a worker test that an oversize manifest marks the job failed without retries.
+
+- [ ] **M7 — Player ↔ MicUp.live integration gaps (Medium, mostly in `micup-player`)**
+  - Problem:
+    - Offline "Keep local order" is never sent to the server, so the singer queue and alerts diverge from playback.
+    - Offline completions are stamped at sync time.
+    - The connect dialog invites a "host session token", but access tokens last 15 min, and the Player stops on 401.
+    - PATs are account-wide, and a key with no scopes defaults to all scopes, including `catalogs:write`.
+  - Evidence: player `src/state/use-micup-show.js:84-88,121-136`, `src/components/MicUpEventDialog.jsx:160`. Server `internal/handlers/auth.go:25`, `internal/handlers/developer.go:296-298`.
+  - Impact: a mismatched queue, a scrambled Fair Priority order after an outage, and mid-show disconnects.
+  - Fix: sync reorders (with version). Accept an optional, clamped `performed_at` on completion. Recommend PATs scoped to `requests:read/write`, or add per-event Player tokens. Show a clear "token expired" state.
+  - Verify: player tests for reorder sync and `performed_at`. Server tests that a PAT created without scopes isn't granted `catalogs:write`, and that `performed_at` is clamped.
+
+- [ ] **M8 — Docs that agents treat as sources of truth are stale (Medium)**
+  - Problem: `docs/CONTRACTS.md` cited deleted `internal/store/dynamo/*` tests, and several docs described DynamoDB-era behavior. `cmd/import-worker/main.go:142` still has a stale DynamoDB comment (code, not yet fixed).
+  - Progress (2026-11-29, uncommitted): doc sweep done across 11 files (Current State, CONTRACTS evidence links with remaining evidence gaps noted, ARCHITECTURE, README, RUNBOOK, CI_CD, CONCEPTS, vignette docs). Remaining: the import-worker comment.
+  - Impact: coding agents following AGENTS.md reason from wrong facts.
+  - Fix: run a doc sweep to bring TASKS Current State, CONTRACTS evidence links, ARCHITECTURE, and README in line with the Postgres/DSQL code.
+  - Verify: `rg -i dynamo docs ARCHITECTURE.md README.md TASKS.md cmd internal` returns only intentional historical mentions.
+
+- [ ] **L1 — Low-severity hardening (grouped) (Low)**
+  - Developer keys: keys with no `ScopeVersion` or no scopes pass every scope check, even in enforce mode (`internal/handlers/developer.go:232-235`). The app default is `report` if the env var is unset (`internal/config/config.go:119`). Unknown scope strings are accepted.
+  - Kiosk PIN: 4 digits, stored in plaintext (`HashKioskPIN` is unused), and only protected by the broken limiter from H1.
+  - `tip_url`/`avatar_url` aren't validated (`internal/event/helpers.go:47`, `internal/handlers/auth.go:231`). `avatar_url` goes into `<img src>`. Require https.
+  - `imports/*` S3 objects are readable via CloudFront's default behavior. The bucket policy denies only `private/*` (`infra/s3.tf`). Move them under `private/` or deny the prefix.
+  - Token secrets: there's a hardcoded fallback cancel-token secret (`internal/handlers/queue.go:32`). One `AUTH_SECRET` signs sessions, cancel/edit, and verification tokens (key reuse). The secret is in plaintext in Lambda env and OpenTofu state.
+  - Enumeration: login timing and register 409 reveal which emails have accounts.
+  - Bad-random fallbacks: `"KARA"` and `"1234"` (`internal/event/helpers.go:17,30`) should fail closed instead.
+  - Toolchain: bump the go 1.26.0 pin in `.mise.toml` to the latest 1.26.x (govulncheck GO-2026-6859).
+  - Verify: each fix has a focused unit test. Re-run `govulncheck ./...`.
+
+- [ ] **INV1 — Needs investigation (suspected, not confirmed)**
+  - Fair Priority rank-gap fallback (`internal/queue/domain.go:282-306`): when adjacent ranks are millisecond values 1 apart, the new request keeps `prevRank+1` while the others are re-ranked to 1…N, so it may land at the tail. Re-rank the new request in the same pass.
+  - Position-based import IDs (`cmd/catalog-worker/main.go:286-288`): songs without an ID get `hash(fingerprint, index)`. Reordering the library could shift IDs and break the Player's song→file mapping (`trackKey` uses `micupSongId`). Check against real manifests.
+  - DSQL per-transaction row/size limits: check bulk delete, restart, and import paths (for example `internal/store/postgres/events.go:540`) at large catalogs and long shows.
+  - `internal/queue/service.go:150`: `req.EventID != "" &&` would let an empty-event request through. It looks unreachable because `event_id` is `NOT NULL`, but confirm and tighten.
+  - Passkey `RegisterVerify` doesn't re-check `auth_epoch` at verify time (5-minute window after logout-all).
 
 ### 1. Hosting, Queue & Songbook Capabilities
 

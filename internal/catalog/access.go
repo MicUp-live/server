@@ -38,22 +38,9 @@ func (s *Service) canEditCatalog(ctx context.Context, actorID string, book *mode
 
 // GetManagedManifest returns static catalog metadata for an owned or edit-granted songbook.
 func (s *Service) GetManagedManifest(ctx context.Context, songbookID, ownerID string) (map[string]any, error) {
-	if s.Songbooks == nil {
-		return nil, ErrSongbookNotFound
-	}
-	book, err := s.Songbooks.GetSongbook(ctx, songbookID)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, ErrSongbookNotFound
-		}
-		return nil, err
-	}
-	allowed, err := s.canEditCatalog(ctx, ownerID, book)
+	book, err := s.editableSongbook(ctx, songbookID, ownerID)
 	if err != nil {
 		return nil, err
-	}
-	if !allowed {
-		return nil, ErrSongbookNotFound
 	}
 	if s.Catalogs == nil || book.CatalogVersionID == "" {
 		return s.overlayManifestFallback(ctx, book.ID)
@@ -68,9 +55,34 @@ func (s *Service) GetManagedManifest(ctx context.Context, songbookID, ownerID st
 	if version == nil || version.Status != models.CatalogVersionReady {
 		return s.overlayManifestFallback(ctx, book.ID)
 	}
+	return managedManifest(version), nil
+}
+
+func (s *Service) editableSongbook(ctx context.Context, songbookID, actorID string) (*models.Songbook, error) {
+	if s.Songbooks == nil {
+		return nil, ErrSongbookNotFound
+	}
+	book, err := s.Songbooks.GetSongbook(ctx, songbookID)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrSongbookNotFound
+		}
+		return nil, err
+	}
+	allowed, err := s.canEditCatalog(ctx, actorID, book)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, ErrSongbookNotFound
+	}
+	return book, nil
+}
+
+func managedManifest(version *models.CatalogVersion) map[string]any {
 	return map[string]any{
 		"static_ready": true,
 		"total":        version.SongCount,
 		"manifest_url": "/" + strings.Trim(version.AssetPrefix, "/") + "/manifest.json",
-	}, nil
+	}
 }

@@ -211,6 +211,11 @@ func (s *Service) deleteSongbookCatalogChanges(ctx context.Context, userID, book
 	if s.CatalogChanges == nil {
 		return nil
 	}
+	if snapshots, ok := s.CatalogChanges.(store.CatalogSnapshotStore); ok {
+		if err := snapshots.PurgeRetiredCatalogChanges(ctx, bookID); err != nil {
+			return s.failCascade(ctx, userID, "delete_catalog_changes", "failed to purge retired catalog changes", err, catalogVersionsToPurge)
+		}
+	}
 	changes, err := s.CatalogChanges.ListCatalogChanges(ctx, bookID)
 	if err != nil {
 		log.Printf("[PRIVACY ERROR] Failed listing catalog changes for songbook %s: %v", bookID, err)

@@ -6,11 +6,19 @@ import (
 	"os"
 
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/store"
 )
 
 // ResolveCatalogSong resolves a song by ID from pending catalog overrides or the active
 // static catalog version (with private host-only locations).
 func (s *Service) ResolveCatalogSong(ctx context.Context, songbookID, songID string) (*models.Song, error) {
+	if snapshots := s.snapshotStore(); snapshots != nil {
+		snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
+		if err != nil {
+			return nil, err
+		}
+		return s.resolveSnapshotSong(ctx, songbookID, songID, snapshot)
+	}
 	song, resolved, err := s.resolvePendingCatalogSong(ctx, songbookID, songID)
 	if err != nil {
 		return nil, err
@@ -70,6 +78,10 @@ func (s *Service) listStaticCatalogSongs(ctx context.Context, songbookID string)
 // GetSong returns a single song within a songbook, including host-only fields such as location.
 func (s *Service) GetSong(ctx context.Context, songbookID, songID string) (*models.Song, error) {
 	song, err := s.ResolveCatalogSong(ctx, songbookID, songID)
+	return catalogSongForBook(song, songbookID, err)
+}
+
+func catalogSongForBook(song *models.Song, songbookID string, err error) (*models.Song, error) {
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrSongNotFound) {
 			return nil, ErrSongNotFound
@@ -80,6 +92,65 @@ func (s *Service) GetSong(ctx context.Context, songbookID, songID string) (*mode
 		return nil, ErrSongNotFound
 	}
 	return song, nil
+}
+
+func (s *Service) resolveSnapshotSong(ctx context.Context, songbookID, songID string, snapshot store.CatalogSnapshot) (*models.Song, error) {
+	if song, resolved := models.ResolveCatalogChange(snapshot.Changes, songID); resolved {
+		if song == nil {
+			return nil, os.ErrNotExist
+		}
+		return song, nil
+	}
+	songs, err := s.readSnapshotSongs(ctx, songbookID, snapshot)
+	if err != nil {
+		return nil, err
+	}
+	for _, song := range songs {
+		if song.ID == songID {
+			return song, nil
+		}
+	}
+	return nil, os.ErrNotExist
+}
+
+func (s *Service) getSongForWrite(ctx context.Context, songbookID, songID string) (*models.Song, context.Context, error) {
+	snapshots := s.snapshotStore()
+	if snapshots == nil {
+		song, err := s.GetSong(ctx, songbookID, songID)
+		return song, ctx, err
+	}
+	snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
+	if err != nil {
+		return nil, ctx, err
+	}
+	song, err := s.resolveSnapshotSong(ctx, songbookID, songID, snapshot)
+	song, err = catalogSongForBook(song, songbookID, err)
+	return song, store.WithCatalogRevision(ctx, snapshot), err
+}
+
+func (s *Service) getSongsForBatchDelete(ctx context.Context, songbookID string, songIDs []string) ([]*models.Song, context.Context, error) {
+	snapshots := s.snapshotStore()
+	if snapshots == nil {
+		songs, err := s.resolveBatchCatalogSongs(ctx, songbookID, songIDs)
+		return songs, ctx, err
+	}
+	ids := deduplicateSongIDs(songIDs)
+	if len(ids) == 0 {
+		return nil, ctx, nil
+	}
+	snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
+	if err != nil {
+		return nil, ctx, err
+	}
+	resolved, unresolved := resolvePendingChangesForIDs(songbookID, ids, snapshot.Changes)
+	if len(unresolved) > 0 {
+		base, err := s.readSnapshotSongs(ctx, songbookID, snapshot)
+		if err != nil {
+			return nil, ctx, err
+		}
+		resolveStaticSongsForIDs(songbookID, unresolved, resolved, base)
+	}
+	return collectResolvedSongs(ids, resolved), store.WithCatalogRevision(ctx, snapshot), nil
 }
 
 // resolveBatchCatalogSongs resolves a set of song IDs within a songbook in
@@ -120,14 +191,19 @@ func deduplicateSongIDs(songIDs []string) []string {
 }
 
 func (s *Service) resolvePendingBatch(ctx context.Context, songbookID string, songIDs []string) (map[string]*models.Song, []string, error) {
-	resolved := make(map[string]*models.Song, len(songIDs))
 	if s.CatalogChanges == nil {
-		return resolved, songIDs, nil
+		return make(map[string]*models.Song, len(songIDs)), songIDs, nil
 	}
 	changes, err := s.CatalogChanges.ListCatalogChanges(ctx, songbookID)
 	if err != nil {
 		return nil, nil, err
 	}
+	resolved, unresolved := resolvePendingChangesForIDs(songbookID, songIDs, changes)
+	return resolved, unresolved, nil
+}
+
+func resolvePendingChangesForIDs(songbookID string, songIDs []string, changes []*models.CatalogChange) (map[string]*models.Song, []string) {
+	resolved := make(map[string]*models.Song, len(songIDs))
 	unresolved := make([]string, 0, len(songIDs))
 	for _, id := range songIDs {
 		song, ok := models.ResolveCatalogChange(changes, id)
@@ -139,7 +215,7 @@ func (s *Service) resolvePendingBatch(ctx context.Context, songbookID string, so
 			resolved[id] = song
 		}
 	}
-	return resolved, unresolved, nil
+	return resolved, unresolved
 }
 
 func (s *Service) resolveStaticBatch(ctx context.Context, songbookID string, unresolved []string, resolved map[string]*models.Song) error {
@@ -150,6 +226,11 @@ func (s *Service) resolveStaticBatch(ctx context.Context, songbookID string, unr
 	if err != nil {
 		return err
 	}
+	resolveStaticSongsForIDs(songbookID, unresolved, resolved, catalogSongs)
+	return nil
+}
+
+func resolveStaticSongsForIDs(songbookID string, unresolved []string, resolved map[string]*models.Song, catalogSongs []*models.Song) {
 	byID := make(map[string]*models.Song, len(catalogSongs))
 	for _, song := range catalogSongs {
 		if song != nil && song.SongbookID == songbookID {
@@ -161,7 +242,6 @@ func (s *Service) resolveStaticBatch(ctx context.Context, songbookID string, unr
 			resolved[id] = song
 		}
 	}
-	return nil
 }
 
 func collectResolvedSongs(uniqueIDs []string, resolved map[string]*models.Song) []*models.Song {

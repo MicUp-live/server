@@ -1,6 +1,6 @@
 export function getLetterBucket(text) {
     const firstChar = (text || '').trim().charAt(0).toUpperCase()
-    return /[A-Z]/.test(firstChar) ? firstChar : '#'
+    return /^[A-Z]$/.test(firstChar) ? firstChar : '#'
 }
 
 export function normalizePublicOverrides(value) {
@@ -25,6 +25,11 @@ export function applyPublicOverrides(baseSongs, overrides) {
         }
     }
     return Array.from(songs.values())
+}
+
+export function songsInCatalogLetter(baseSongs, overrides, letter) {
+    return sortSongsByTitle(applyPublicOverrides(baseSongs, overrides)
+        .filter(song => getLetterBucket(song.title) === letter))
 }
 
 export function searchSongs(songs, query) {
@@ -63,7 +68,7 @@ export function sortSongsByTitle(songs) {
 export function countSongsByLetter(songs) {
     const counts = {}
     for (const song of songs || []) {
-        const bucket = getLetterBucket(song.title || song.label)
+        const bucket = getLetterBucket(song.title)
         counts[bucket] = (counts[bucket] || 0) + 1
     }
     return counts
@@ -112,8 +117,7 @@ export function groupSongsByArtist(songs, { activeArtistLetter, isSearching = fa
     )
 }
 
-export async function loadOverlayOnlyCatalog(apiClient, songbookId, qs = '') {
-    const rawOverrides = await apiClient.get(`/songbooks/${songbookId}/public-overrides${qs || ''}`)
+export function buildOverlayCatalog(rawOverrides) {
     const loadedOverrides = normalizePublicOverrides(rawOverrides)
     const activeSongs = applyPublicOverrides([], loadedOverrides)
     const songs = sortSongsByTitle(activeSongs)

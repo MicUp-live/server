@@ -156,6 +156,17 @@ func (s *Service) ListSongs(ctx context.Context, songbookID, query string, offse
 	if offset < 0 {
 		offset = 0
 	}
+	if snapshots := s.snapshotStore(); snapshots != nil {
+		snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
+		if err != nil {
+			return nil, err
+		}
+		songs, err := s.readSnapshotSongs(ctx, songbookID, snapshot)
+		if err != nil {
+			return nil, err
+		}
+		return sanitizeAndPaginateSongs(mergeAndFilterSongs(songs, snapshot.Changes, query), offset, pageSize), nil
+	}
 	songs, err := s.loadStaticSongsForList(ctx, songbookID, query)
 	if err != nil {
 		return nil, err
@@ -169,7 +180,7 @@ func (s *Service) ListSongs(ctx context.Context, songbookID, query string, offse
 
 // UpdateSong updates a song override within a songbook.
 func (s *Service) UpdateSong(ctx context.Context, songbookID, songID string, req models.SongUpdate) (*models.Song, error) {
-	song, err := s.GetSong(ctx, songbookID, songID)
+	song, ctx, err := s.getSongForWrite(ctx, songbookID, songID)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +228,7 @@ func (s *Service) DeleteSong(ctx context.Context, songbookID, songID string) err
 	if s.CatalogChanges == nil {
 		return ErrServiceUnavailable
 	}
-	song, err := s.GetSong(ctx, songbookID, songID)
+	song, ctx, err := s.getSongForWrite(ctx, songbookID, songID)
 	if err != nil {
 		return err
 	}
@@ -230,7 +241,7 @@ func (s *Service) BatchDeleteSongs(ctx context.Context, songbookID string, songI
 	if s.CatalogChanges == nil {
 		return 0, ErrServiceUnavailable
 	}
-	songs, err := s.resolveBatchCatalogSongs(ctx, songbookID, songIDs)
+	songs, ctx, err := s.getSongsForBatchDelete(ctx, songbookID, songIDs)
 	if err != nil {
 		return 0, err
 	}
@@ -238,12 +249,10 @@ func (s *Service) BatchDeleteSongs(ctx context.Context, songbookID string, songI
 	deletedCount := 0
 	for _, song := range songs {
 		delErr := s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: songbookID, SongID: song.ID, Deleted: true})
-		if errors.Is(delErr, store.ErrPermissionDenied) || errors.Is(delErr, store.ErrSongbookDeleting) {
+		if delErr != nil {
 			return deletedCount, delErr
 		}
-		if delErr == nil {
-			deletedCount++
-		}
+		deletedCount++
 	}
 	return deletedCount, nil
 }
@@ -253,7 +262,7 @@ func (s *Service) ClearSongs(ctx context.Context, songbookID string) error {
 	if s.CatalogChanges == nil {
 		return ErrServiceUnavailable
 	}
-	return s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: songbookID, SongID: "__clear__", Clear: true})
+	return s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: songbookID, SongID: models.CatalogClearSongID, Clear: true})
 }
 
 func (s *Service) resolvePublicSongbook(ctx context.Context, identifier, eventRef string) (*models.Songbook, error) {
@@ -299,10 +308,23 @@ func (s *Service) GetPublicOverrides(ctx context.Context, publicID, eventRef str
 	if err != nil {
 		return nil, err
 	}
+	return publicCatalogChanges(changes), nil
+}
+
+func publicCatalogChanges(changes []*models.CatalogChange) []PublicChange {
+	var clearAt time.Time
+	for _, change := range changes {
+		if change.Clear && change.UpdatedAt.After(clearAt) {
+			clearAt = change.UpdatedAt
+		}
+	}
 	result := make([]PublicChange, 0, len(changes))
 	for _, change := range changes {
 		if change.Clear {
 			result = append(result, PublicChange{SongID: "__clear__", Deleted: true})
+			continue
+		}
+		if !clearAt.IsZero() && !change.UpdatedAt.After(clearAt) {
 			continue
 		}
 		if change.Song != nil {
@@ -317,7 +339,7 @@ func (s *Service) GetPublicOverrides(ctx context.Context, publicID, eventRef str
 			result = append(result, PublicChange{SongID: change.SongID, Deleted: change.Deleted})
 		}
 	}
-	return result, nil
+	return result
 }
 
 // GetCatalogOverrides returns all changes staged for an owned songbook.

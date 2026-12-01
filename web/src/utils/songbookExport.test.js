@@ -21,39 +21,62 @@ test('generateSongbookCSV formats songs into CSV with escaping, source, video_ur
     assert.ok(csv.includes('"Prince","1999","","","Pop",""'))
 })
 
-test('fetchAllSongsForSongbook fetches across multiple pages when paginating API', async () => {
-    const songbook = { id: 'sb-paginated', name: 'Large Songbook' }
-
-    // Mock API that returns 5000 songs on offset=0 and 1234 songs on offset=5000
+test('fetchAllSongsForSongbook reads a large overlay-only snapshot in one request', async () => {
+    const songbook = { id: 'sb-uncompiled', name: 'Large Songbook' }
+    const paths = []
     const mockApi = {
-        get: async (path) => {
-            if (path === `/songbooks/${songbook.id}/managed-manifest`) {
-                return { static_ready: false }
-            }
-            if (path.startsWith(`/songbooks/${songbook.id}/songs?offset=0`)) {
-                return Array.from({ length: 5000 }, (_, i) => ({
+        get: async path => {
+            paths.push(path)
+            return {
+                static_ready: false,
+                overrides: Array.from({ length: 6234 }, (_, i) => ({
                     song_id: `song-${i}`,
-                    artist: `Artist ${String(i).padStart(5, '0')}`,
-                    title: `Title ${i}`,
-                    disc: 'D1',
-                    genre: 'Rock',
-                }))
+                    song: { song_id: `song-${i}`, artist: 'Artist', title: `Title ${i}` },
+                })),
             }
-            if (path.startsWith(`/songbooks/${songbook.id}/songs?offset=5000`)) {
-                return Array.from({ length: 1234 }, (_, i) => ({
-                    song_id: `song-${5000 + i}`,
-                    artist: `Artist ${String(5000 + i).padStart(5, '0')}`,
-                    title: `Title ${5000 + i}`,
-                    disc: 'D2',
-                    genre: 'Pop',
-                }))
-            }
-            throw new Error('Unexpected path: ' + path)
-        }
+        },
     }
 
     const all = await fetchAllSongsForSongbook(songbook, mockApi)
     assert.equal(all.length, 6234)
+    assert.deepEqual(paths, ['/songbooks/sb-uncompiled/managed-manifest?include_overrides=true'])
+})
+
+test('fetchAllSongsForSongbook rejects an incomplete snapshot or a failed asset', async () => {
+    const songbook = { id: 'sb-unavailable' }
+    await assert.rejects(
+        fetchAllSongsForSongbook(songbook, { get: async () => ({ static_ready: true }) }),
+        /complete catalog snapshot/
+    )
+    const originalFetch = global.fetch
+    try {
+        global.fetch = async () => new Response('', { status: 503 })
+        await assert.rejects(
+            fetchAllSongsForSongbook(songbook, {
+                get: async () => ({ static_ready: true, manifest_url: '/catalogs/unavailable/manifest.json', overrides: [] }),
+            }),
+            /load the catalog manifest/
+        )
+    } finally {
+        global.fetch = originalFetch
+    }
+})
+
+test('fetchAllSongsForSongbook clears older and same-time changes while keeping later additions', async () => {
+    const clearAt = '2026-11-30T19:00:00.000001Z'
+    const oldAt = '2026-11-30T19:00:00Z'
+    const newAt = '2026-11-30T19:00:00.000002Z'
+    const add = (id, updated_at) => ({
+        song_id: id, updated_at, song: { song_id: id, artist: 'Artist', title: id },
+    })
+    const all = await fetchAllSongsForSongbook({ id: 'clear-test' }, {
+        get: async () => ({
+            static_ready: false,
+            overrides: [add('old', oldAt), { song_id: '__clear__', clear: true, updated_at: clearAt },
+                add('same-time', clearAt), add('new', newAt)],
+        }),
+    })
+    assert.deepEqual(all.map(song => song.song_id), ['new'])
 })
 
 test('fetchAllSongsForSongbook loads static catalog asset and merges catalog overrides', async () => {
@@ -85,18 +108,15 @@ test('fetchAllSongsForSongbook loads static catalog asset and merges catalog ove
 
         const mockApi = {
             get: async (path) => {
-                if (path === `/songbooks/${songbook.id}/managed-manifest`) {
-                    return { static_ready: true, manifest_url: '/catalogs/cat-v1/manifest.json' }
-                }
-                if (path === `/songbooks/${songbook.id}/catalog-overrides`) {
-                    return [
+                if (path === `/songbooks/${songbook.id}/managed-manifest?include_overrides=true`) {
+                    return { static_ready: true, manifest_url: '/catalogs/cat-v1/manifest.json', overrides: [
                         // Delete s-2
                         { song_id: 's-2', deleted: true },
                         // Add s-4
                         { song_id: 's-4', song: { song_id: 's-4', artist: 'ABBA', title: 'Dancing Queen', disc: 'D1', genre: 'Disco' } },
                         // Edit s-1
                         { song_id: 's-1', song: { song_id: 's-1', artist: 'The Beatles', title: 'Hey Jude (Remastered)', disc: 'CD1', genre: 'Classic Rock' } }
-                    ]
+                    ] }
                 }
                 throw new Error('Unexpected path: ' + path)
             }
@@ -127,4 +147,26 @@ test('downloadCSV does not crash when document is undefined', () => {
     assert.doesNotThrow(() => {
         downloadCSV('test,csv', 'test.csv')
     })
+})
+
+test('fetchAllSongsForSongbook restarts a changed continuation without mixing revisions', async () => {
+    const paths = []
+    const change = id => ({ song_id: id, song: { song_id: id, title: id } })
+    const api = {
+        async get(path) {
+            paths.push(path)
+            if (paths.length === 1) {
+                return { static_ready: false, overrides: [change('old')], snapshot_revision: 'old', next_override_offset: 1 }
+            }
+            if (paths.length === 2) {
+                throw Object.assign(new Error('Catalog changed'), { status: 409 })
+            }
+            return { static_ready: false, overrides: [change('new')], snapshot_revision: 'new' }
+        },
+    }
+
+    const songs = await fetchAllSongsForSongbook({ id: 'changed' }, api)
+    assert.deepEqual(songs.map(song => song.song_id), ['new'])
+    assert.match(paths[1], /override_offset=1&snapshot_revision=old$/)
+    assert.equal(paths[2], paths[0])
 })

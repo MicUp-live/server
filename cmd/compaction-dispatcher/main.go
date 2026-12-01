@@ -51,11 +51,11 @@ func (d *dispatcherRuntime) handle(ctx context.Context) error {
 		return err
 	}
 	for _, book := range books {
-		changes, err := d.db.ListCatalogChanges(ctx, book.ID)
+		hasWork, err := d.db.HasCatalogWork(ctx, book.ID)
 		if err != nil {
 			return err
 		}
-		if len(changes) > 0 {
+		if hasWork {
 			if err := d.queue.Enqueue(ctx, catalog.BuildJob{SongbookID: book.ID, Compaction: true}); err != nil {
 				return err
 			}

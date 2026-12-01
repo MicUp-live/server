@@ -108,3 +108,35 @@ test('rankArtistResults prioritizes Jelly Roll for artist search', () => {
   assert.ok(artistNames.includes('Jelly Roll'), 'should match Jelly Roll');
   assert.ok(artistNames.includes('DJ Jelly'), 'should match DJ Jelly');
 });
+
+test('catalog worker indexes edited and added songs and excludes deleted base songs', async () => {
+  const originalSelf = globalThis.self;
+  const originalFetch = globalThis.fetch;
+  const messages = [];
+  globalThis.self = { postMessage: message => messages.push(message) };
+  globalThis.fetch = async () => new Response(JSON.stringify({ songs: [
+    { song_id: 'edit', artist: 'Original Artist', title: 'Former Title' },
+    { song_id: 'delete', artist: 'Delete Artist', title: 'Deleted Entry' },
+  ] }), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    await import('./catalogWorker.js?snapshot-test');
+    const send = (type, data) => self.onmessage({ data: { type, id: messages.length, ...data } });
+    await send('INIT', { searchUrl: '/search.json.gz', overrides: [
+      { song_id: 'edit', song: { song_id: 'edit', artist: 'Updated Artist', title: 'New Title' } },
+      { song_id: 'delete', deleted: true },
+      { song_id: 'add', song: { song_id: 'add', artist: 'Fresh Artist', title: 'Added Entry' } },
+    ] });
+    assert.equal(messages[0].type, 'INIT_DONE');
+    assert.deepEqual(messages[0].letterCounts, { N: 1, A: 1 });
+    await send('SEARCH', { query: 'Deleted' });
+    assert.deepEqual(messages.at(-1).results, []);
+    await send('SEARCH', { query: 'New Title' });
+    assert.deepEqual(messages.at(-1).results.map(song => song.song_id), ['edit']);
+    await send('SEARCH_ARTISTS', { query: 'Fresh Artist' });
+    assert.equal(messages.at(-1).results[0].artist, 'Fresh Artist');
+  } finally {
+    if (originalSelf === undefined) delete globalThis.self;
+    else globalThis.self = originalSelf;
+    globalThis.fetch = originalFetch;
+  }
+});

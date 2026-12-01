@@ -33,6 +33,7 @@ func TestCompactSongbook_PublishesInitialCatalogWhenNoActiveVersion(t *testing.T
 		Reader:  &fakeCatalogReader{},
 		Builder: Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}},
 	}
+	runner = prepareFakeCompaction(runner)
 	version, err := runner.CompactSongbook(ctx, "songbook-1")
 	if err != nil {
 		t.Fatalf("compact initial songbook: %v", err)
@@ -259,6 +260,54 @@ type fakeCatalogChangeStore struct {
 	deletedWithTime map[string]time.Time
 }
 
+type fakeCompactionStore struct {
+	*fakeCatalogChangeStore
+	books store.SongbookStore
+}
+
+// The worker fixture retires matched overrides as part of publication.
+func prepareFakeCompaction(runner Runner) Runner {
+	changes := runner.Changes.(*fakeCatalogChangeStore)
+	runner.Changes = &fakeCompactionStore{fakeCatalogChangeStore: changes, books: runner.Books}
+	runner.Builder.Catalogs.(*fakeCatalogStore).compactionCommit = changes.compactionCommit
+	return runner
+}
+
+func (f *fakeCompactionStore) ReadCatalogSnapshot(ctx context.Context, id string) (store.CatalogSnapshot, error) {
+	book, err := f.books.GetSongbook(ctx, id)
+	if err != nil {
+		return store.CatalogSnapshot{}, err
+	}
+	return store.CatalogSnapshot{VersionID: book.CatalogVersionID, Changes: f.changes[id]}, nil
+}
+
+func (f *fakeCompactionStore) PurgeRetiredCatalogChanges(context.Context, string) error {
+	return nil
+}
+
+func (f *fakeCompactionStore) HasCatalogWork(_ context.Context, id string) (bool, error) {
+	return len(f.changes[id]) != 0, nil
+}
+
+func (f *fakeCatalogChangeStore) compactionCommit(id string, opt store.PublicationOptions) error {
+	changes := f.changes[id]
+	if len(changes) != len(opt.CompactedChanges) {
+		return store.ErrCatalogChangesConflict
+	}
+	for i, change := range changes {
+		revision := opt.CompactedChanges[i]
+		if change.SongID != revision.SongID || !change.UpdatedAt.Equal(revision.UpdatedAt) {
+			return store.ErrCatalogChangesConflict
+		}
+	}
+	for _, revision := range opt.CompactedChanges {
+		if err := f.DeleteCatalogChange(context.Background(), id, revision.SongID, revision.UpdatedAt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func newFakeCatalogChangeStore() *fakeCatalogChangeStore {
 	return &fakeCatalogChangeStore{
 		changes:         make(map[string][]*models.CatalogChange),
@@ -340,6 +389,7 @@ func TestCompactSongbook_AppliesChangesAndConditionalDeletes(t *testing.T) {
 	}
 
 	// 1. Run compaction
+	runner = prepareFakeCompaction(runner)
 	newVersion, err := runner.CompactSongbook(ctx, "sb-compact")
 	if err != nil {
 		t.Fatalf("compact songbook: %v", err)
@@ -440,6 +490,7 @@ func TestCompactSongbook_StaleBaseVersionRetriesAndSucceeds(t *testing.T) {
 		Reader:  reader,
 	}
 
+	runner = prepareFakeCompaction(runner)
 	result, err := runner.CompactSongbook(ctx, "sb-retry")
 	if err != nil {
 		t.Fatalf("compact songbook should have succeeded on retry, got err: %v", err)
@@ -508,6 +559,7 @@ func TestCompactSongbook_NoActiveVersionAndNoChanges_ReturnsNilWithoutPublish(t 
 		Reader:  &fakeCatalogReader{},
 		Builder: Builder{Catalogs: catalogs, Assets: &fakeAssetStore{}, Options: Options{SchemaVersion: 1}},
 	}
+	runner = prepareFakeCompaction(runner)
 	version, err := runner.CompactSongbook(ctx, "sb-empty")
 	if err != nil {
 		t.Fatalf("expected nil error, got %v", err)
@@ -565,6 +617,7 @@ func TestCompactSongbook_InitialPublishConflictRetriesWithNewBase(t *testing.T) 
 	}
 
 	runner := Runner{Books: books, Changes: changes, Reader: reader, Builder: builder}
+	runner = prepareFakeCompaction(runner)
 	result, err := runner.CompactSongbook(ctx, "sb-init-race")
 	if err != nil {
 		t.Fatalf("CompactSongbook retry failed: %v", err)

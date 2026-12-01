@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -12,17 +13,23 @@ import (
 	"micup.live/server/internal/store"
 )
 
+// This reserved row carries the publication cutoff in the same table as the
+// overrides. It is never a song or an override exposed to a caller.
+const (
+	catalogCompactionCutoff = "__compacted__"
+	catalogWriteClock       = "__catalog_write_clock__"
+)
+
 // PutCatalogChange stores or replaces one pending songbook delta.
 func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChange) error {
-	if change == nil || strings.TrimSpace(change.SongbookID) == "" || strings.TrimSpace(change.SongID) == "" {
+	if change == nil || strings.TrimSpace(change.SongbookID) == "" || strings.TrimSpace(change.SongID) == "" ||
+		change.SongID == catalogCompactionCutoff || change.SongID == catalogWriteClock {
 		return fmt.Errorf("put catalog change: songbook and song are required")
 	}
-	if change.UpdatedAt.IsZero() {
-		change.UpdatedAt = s.currentTime()
-	} else {
-		change.UpdatedAt = change.UpdatedAt.UTC()
+	requestedAt := change.UpdatedAt.UTC().Truncate(time.Microsecond)
+	if requestedAt.IsZero() {
+		requestedAt = s.currentTime().Truncate(time.Microsecond)
 	}
-	change.UpdatedAt = change.UpdatedAt.Truncate(time.Microsecond)
 
 	var songJSON []byte
 	if change.Song != nil {
@@ -33,9 +40,24 @@ func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChan
 		}
 	}
 
-	return s.withTx(ctx, func(tx pgx.Tx) error {
+	var writtenAt time.Time
+	err := s.withTx(ctx, func(tx pgx.Tx) error {
 		if err := checkSongbookWriteFence(ctx, tx, change.SongbookID); err != nil {
 			return fmt.Errorf("put catalog change: %w", err)
+		}
+		if err := checkCatalogRevision(ctx, tx, change.SongbookID, change.SongID); err != nil {
+			return err
+		}
+		var previous *time.Time
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(
+			(SELECT updated_at FROM catalog_changes WHERE songbook_id = $1 AND song_id = $2),
+			(SELECT MAX(updated_at) FROM catalog_changes WHERE songbook_id = $1)
+		)`, change.SongbookID, catalogWriteClock).Scan(&previous); err != nil {
+			return fmt.Errorf("read catalog override revision: %w", err)
+		}
+		writtenAt = requestedAt
+		if previous != nil && !writtenAt.After(*previous) {
+			writtenAt = previous.UTC().Add(time.Microsecond)
 		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO catalog_changes (songbook_id, song_id, song, deleted, clear, updated_at)
@@ -50,23 +72,29 @@ func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChan
 			songJSON,
 			change.Deleted,
 			change.Clear,
-			change.UpdatedAt,
+			writtenAt,
 		)
 		if err != nil {
 			return fmt.Errorf("put catalog change: %w", err)
 		}
-		return nil
+		return writeCatalogMarker(ctx, tx, change.SongbookID, catalogWriteClock, writtenAt)
 	})
+	if err == nil {
+		change.UpdatedAt = writtenAt
+	}
+	return err
 }
 
 // ListCatalogChanges lists pending deltas for one songbook.
 func (s *Store) ListCatalogChanges(ctx context.Context, songbookID string) ([]*models.CatalogChange, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT songbook_id, song_id, song, deleted, clear, updated_at
-		FROM catalog_changes
-		WHERE songbook_id = $1
-		ORDER BY updated_at ASC, song_id ASC`,
-		songbookID,
+		SELECT ch.songbook_id, ch.song_id, ch.song, ch.deleted, ch.clear, ch.updated_at
+		FROM catalog_changes ch
+		LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = ch.songbook_id AND cutoff.song_id = $2
+		WHERE ch.songbook_id = $1 AND ch.song_id NOT IN ($2, $3)
+		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)
+		ORDER BY ch.updated_at ASC, ch.song_id ASC`,
+		songbookID, catalogCompactionCutoff, catalogWriteClock,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog changes: %w", err)
@@ -98,9 +126,93 @@ func (s *Store) ListCatalogChanges(ctx context.Context, songbookID string) ([]*m
 	return changes, nil
 }
 
+// ReadCatalogSnapshot reads a published pointer and its unabsorbed overrides in
+// one statement, including the case where either set is empty.
+func (s *Store) ReadCatalogSnapshot(ctx context.Context, songbookID string) (store.CatalogSnapshot, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at, ch.song_id, ch.song, ch.deleted, ch.clear, ch.updated_at
+		FROM songbooks sb
+		LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = sb.id AND cutoff.song_id = $2
+		LEFT JOIN catalog_changes ch ON ch.songbook_id = sb.id AND ch.song_id NOT IN ($2, $3)
+		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)
+		WHERE sb.id = $1 AND sb.deleting = FALSE
+		ORDER BY ch.updated_at ASC, ch.song_id ASC`, songbookID, catalogCompactionCutoff, catalogWriteClock)
+	if err != nil {
+		return store.CatalogSnapshot{}, fmt.Errorf("read catalog snapshot: %w", err)
+	}
+	defer rows.Close()
+
+	snapshot := store.CatalogSnapshot{Changes: []*models.CatalogChange{}}
+	found := false
+	for rows.Next() {
+		found = true
+		var (
+			id             *string
+			songJSON       []byte
+			deleted, clear *bool
+			cutoff         *time.Time
+			updatedAt      *time.Time
+		)
+		if err := rows.Scan(&snapshot.VersionID, &cutoff, &id, &songJSON, &deleted, &clear, &updatedAt); err != nil {
+			return store.CatalogSnapshot{}, fmt.Errorf("scan catalog snapshot: %w", err)
+		}
+		if cutoff != nil {
+			snapshot.Cutoff = cutoff.UTC()
+		}
+		if id == nil {
+			continue
+		}
+		change := &models.CatalogChange{SongbookID: songbookID, SongID: *id, Deleted: *deleted, Clear: *clear, UpdatedAt: updatedAt.UTC()}
+		if len(songJSON) > 0 {
+			var song models.Song
+			if err := unmarshalJSON(songJSON, &song); err != nil {
+				return store.CatalogSnapshot{}, fmt.Errorf("unmarshal catalog snapshot song: %w", err)
+			}
+			change.Song = &song
+		}
+		snapshot.Changes = append(snapshot.Changes, change)
+	}
+	if err := rows.Err(); err != nil {
+		return store.CatalogSnapshot{}, fmt.Errorf("iterate catalog snapshot: %w", err)
+	}
+	if !found {
+		return store.CatalogSnapshot{}, os.ErrNotExist
+	}
+	return snapshot, nil
+}
+
+func checkCatalogRevision(ctx context.Context, tx pgx.Tx, songbookID, songID string) error {
+	revision, ok := store.CatalogRevisionFromContext(ctx)
+	if !ok {
+		return nil
+	}
+	var version string
+	var cutoff, clear, target *time.Time
+	err := tx.QueryRow(ctx, `SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at, cleared.updated_at, target.updated_at
+		FROM songbooks sb LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = sb.id AND cutoff.song_id = $2
+		LEFT JOIN catalog_changes cleared ON cleared.songbook_id = sb.id AND cleared.song_id = $3
+		  AND (cutoff.updated_at IS NULL OR cleared.updated_at > cutoff.updated_at)
+		LEFT JOIN catalog_changes target ON target.songbook_id = sb.id AND target.song_id = $4
+		  AND (cutoff.updated_at IS NULL OR target.updated_at > cutoff.updated_at)
+		WHERE sb.id = $1`, songbookID, catalogCompactionCutoff, models.CatalogClearSongID, songID).
+		Scan(&version, &cutoff, &clear, &target)
+	if err != nil {
+		return fmt.Errorf("check catalog override base version: %w", err)
+	}
+	if version != revision.VersionID || !derefTime(cutoff).Equal(revision.Cutoff) ||
+		!derefTime(clear).Equal(revision.Overrides[models.CatalogClearSongID]) ||
+		!derefTime(target).Equal(revision.Overrides[songID]) {
+		return store.ErrCatalogChangesConflict
+	}
+	return nil
+}
+
 // DeleteCatalogChange removes a pending delta after compaction or deletion cleanup.
 // If updatedAt is non-zero, it preserves newer changes written during compaction.
 func (s *Store) DeleteCatalogChange(ctx context.Context, songbookID, songID string, updatedAt time.Time) error {
+	if songID == catalogCompactionCutoff || songID == catalogWriteClock {
+		return fmt.Errorf("delete catalog change: reserved song id: %w", os.ErrInvalid)
+	}
 	deleteFn := func(execFn func(context.Context, string, ...any) error) error {
 		if !updatedAt.IsZero() {
 			ts := updatedAt.UTC().Truncate(time.Microsecond)
@@ -121,6 +233,15 @@ func (s *Store) DeleteCatalogChange(ctx context.Context, songbookID, songID stri
 		if store.SongbookEditActorFromContext(ctx) != "" {
 			if err := checkSongbookWriteFence(ctx, tx, songbookID); err != nil {
 				return fmt.Errorf("delete catalog change: %w", err)
+			}
+		} else {
+			var id string
+			err := tx.QueryRow(ctx, `SELECT id FROM songbooks WHERE id = $1 FOR UPDATE`, songbookID).Scan(&id)
+			if isNotFound(err) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("lock catalog for override deletion: %w", err)
 			}
 		}
 		if err := deleteFn(func(c context.Context, sql string, args ...any) error {

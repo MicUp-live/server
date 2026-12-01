@@ -278,7 +278,10 @@ func (h *SongbookHandler) BatchDeleteSongs(w http.ResponseWriter, r *http.Reques
 
 	deletedCount, err := h.getCatalogService().BatchDeleteSongs(r.Context(), songbookID, req.SongIDs)
 	if err != nil {
-		writeCatalogWriteError(w, err, http.StatusInternalServerError, err.Error())
+		status, message := catalogWriteError(err, http.StatusInternalServerError, "Failed to delete selected songs.")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"detail": message, "deleted": deletedCount})
 		return
 	}
 
@@ -302,85 +305,6 @@ func (h *SongbookHandler) ClearSongs(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"cleared": true})
-}
-
-// GetPublicManifest resolves the immutable public catalog manifest when ready.
-func (h *SongbookHandler) GetPublicManifest(w http.ResponseWriter, r *http.Request) {
-	eventRef := r.URL.Query().Get("code")
-	if eventRef == "" {
-		eventRef = r.URL.Query().Get("event")
-	}
-	if eventRef == "" {
-		eventRef = r.URL.Query().Get("event_id")
-	}
-	manifest, err := h.getCatalogService().GetPublicManifest(r.Context(), r.PathValue("id"), eventRef)
-	if err != nil {
-		if errors.Is(err, catalog.ErrSongbookNotFound) {
-			http.Error(w, "songbook not found", http.StatusNotFound)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(manifest)
-}
-
-// GetPublicOverrides returns safe pending additions/edits for immediate public views.
-func (h *SongbookHandler) GetPublicOverrides(w http.ResponseWriter, r *http.Request) {
-	eventRef := r.URL.Query().Get("code")
-	if eventRef == "" {
-		eventRef = r.URL.Query().Get("event")
-	}
-	if eventRef == "" {
-		eventRef = r.URL.Query().Get("event_id")
-	}
-	changes, err := h.getCatalogService().GetPublicOverrides(r.Context(), r.PathValue("id"), eventRef)
-	if err != nil {
-		if errors.Is(err, catalog.ErrSongbookNotFound) {
-			http.Error(w, "songbook not found", http.StatusNotFound)
-			return
-		}
-		http.Error(w, "list catalog overrides", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(changes)
-}
-
-// GetManagedManifest resolves a private host's active immutable catalog.
-func (h *SongbookHandler) GetManagedManifest(w http.ResponseWriter, r *http.Request) {
-	user := UserFromContext(r.Context())
-	if user == nil {
-		http.Error(w, "songbook not found", http.StatusNotFound)
-		return
-	}
-	manifest, err := h.getCatalogService().GetManagedManifest(r.Context(), r.PathValue("id"), user.ID)
-	if err != nil {
-		if errors.Is(err, catalog.ErrSongbookNotFound) {
-			http.Error(w, "songbook not found", http.StatusNotFound)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(manifest)
-}
-
-// GetCatalogOverrides returns authenticated songbook-specific pending changes.
-func (h *SongbookHandler) GetCatalogOverrides(w http.ResponseWriter, r *http.Request) {
-	changes, err := h.getCatalogService().GetCatalogOverrides(r.Context(), r.PathValue("id"))
-	if err != nil {
-		if errors.Is(err, catalog.ErrServiceUnavailable) {
-			http.Error(w, "catalog overrides unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		http.Error(w, "list catalog overrides", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(changes)
 }
 
 // CreateImportJob stores a normalized manifest and schedules durable processing.

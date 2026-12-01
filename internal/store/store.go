@@ -131,10 +131,34 @@ var ErrImportJobNotReady = errors.New("import job is not ready for dispatch")
 
 // PublicationOptions controls publication fencing conditions on a songbook.
 type PublicationOptions struct {
-	ExpectedBaseVersion *string // If non-nil, songbook.catalog_version_id must match (*ExpectedBaseVersion == "" requires no current version)
-	JobGeneration       int64   // If > 0, songbook.catalog_generation must be <= JobGeneration
-	JobID               string  // If non-empty, atomically commits import job completion in the same transaction
-	ProcessedSongs      int     // Song count to commit on the import job upon publication
+	ExpectedBaseVersion *string                 // If non-nil, songbook.catalog_version_id must match (*ExpectedBaseVersion == "" requires no current version)
+	JobGeneration       int64                   // If > 0, songbook.catalog_generation must be <= JobGeneration
+	JobID               string                  // If non-empty, atomically commits import job completion in the same transaction
+	ProcessedSongs      int                     // Song count to commit on the import job upon publication
+	CompactedChanges    []CatalogChangeRevision // Exact pending revisions absorbed by compaction; nil for other publications
+}
+
+// CatalogChangeRevision identifies one override write within a songbook.
+type CatalogChangeRevision struct {
+	SongID    string
+	UpdatedAt time.Time
+}
+
+// ErrCatalogChangesConflict indicates that an override changed during compaction.
+var ErrCatalogChangesConflict = errors.New("catalog changes changed during compaction")
+
+// CatalogSnapshot binds the active version and its pending overrides to one read.
+type CatalogSnapshot struct {
+	VersionID string
+	Cutoff    time.Time
+	Changes   []*models.CatalogChange
+}
+
+// CatalogSnapshotStore also tracks physical cleanup of logically retired overrides.
+type CatalogSnapshotStore interface {
+	ReadCatalogSnapshot(ctx context.Context, songbookID string) (CatalogSnapshot, error)
+	PurgeRetiredCatalogChanges(ctx context.Context, songbookID string) error
+	HasCatalogWork(ctx context.Context, songbookID string) (bool, error)
 }
 
 // SongbookStore persists songbook metadata, ownership, and deletion barriers.

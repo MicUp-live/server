@@ -1536,7 +1536,10 @@
         ],
         "responses": {
           "200": {
-            "description": "Songs deleted"
+            "description": "Songs deleted. The deleted field reports the actual count."
+          },
+          "409": {
+            "description": "Catalog changed during batch deletion. The deleted field reports how many writes committed before the conflict."
           }
         }
       }
@@ -1635,11 +1638,43 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "include_overrides",
+            "in": "query",
+            "description": "Include the pending managed overrides from the same committed snapshot as the active version.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "override_offset",
+            "in": "query",
+            "description": "Continuation offset from next_override_offset. Requires snapshot_revision.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "snapshot_revision",
+            "in": "query",
+            "description": "Snapshot revision returned by the first page.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Managed manifest"
+            "description": "Managed manifest. With include_overrides, the response includes overrides and snapshot_revision. It includes next_override_offset when there are more overrides."
+          },
+          "409": {
+            "description": "The catalog changed. Start again with the first page."
+          },
+          "503": {
+            "description": "The catalog snapshot is temporarily unavailable"
           }
         }
       }
@@ -1707,11 +1742,43 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "include_overrides",
+            "in": "query",
+            "description": "Include sanitized pending overrides from the same committed snapshot as the active version.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "override_offset",
+            "in": "query",
+            "description": "Continuation offset from next_override_offset. Requires snapshot_revision.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "snapshot_revision",
+            "in": "query",
+            "description": "Snapshot revision returned by the first page.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Public manifest"
+            "description": "Public manifest. With include_overrides, the response includes overrides and snapshot_revision. It includes next_override_offset when there are more overrides."
+          },
+          "409": {
+            "description": "The catalog changed. Start again with the first page."
+          },
+          "503": {
+            "description": "The catalog snapshot is temporarily unavailable"
           }
         }
       }

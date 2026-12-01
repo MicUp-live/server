@@ -1,4 +1,5 @@
 import { api } from '../api/client.js'
+import { fetchCatalogSnapshot } from '../api/catalogSnapshot.js'
 
 /**
  * Loads a search asset (e.g. search.json.gz) with automatic handling
@@ -71,31 +72,20 @@ function normalizeOverrideSong(changedSong) {
     }
 }
 
-function upsertOverrideSong(songs, changedSong) {
-    const normalized = normalizeOverrideSong(changedSong)
-    const index = songs.findIndex(s => s.song_id === normalized.song_id)
-    if (index >= 0) {
-        songs[index] = { ...songs[index], ...normalized }
-    } else {
-        songs.push(normalized)
-    }
-}
-
 function applyCatalogOverrides(songs, overrides) {
-    if (!overrides?.length) return songs
-    let result = songs
-    for (const change of overrides) {
-        if (change.deleted || change.Deleted) {
-            const changeID = change.song_id || change.SongID
-            result = result.filter(s => s.song_id !== changeID)
-            continue
-        }
-        const changedSong = change.song || change.Song
-        if (changedSong) {
-            upsertOverrideSong(result, changedSong)
+    const clearIndex = overrides.findLastIndex(change => change.clear)
+    const clearTime = overrides[clearIndex]?.updated_at
+    const byId = new Map(clearIndex === -1 ? songs.map(song => [song.song_id, song]) : [])
+    for (const change of overrides.slice(clearIndex + 1)) {
+        if (clearTime && change.updated_at === clearTime) continue
+        if (change.deleted) {
+            byId.delete(change.song_id)
+        } else if (change.song) {
+            const song = normalizeOverrideSong(change.song)
+            byId.set(song.song_id, { ...byId.get(song.song_id), ...song })
         }
     }
-    return result
+    return [...byId.values()]
 }
 
 function extractSearchSongs(searchData) {
@@ -103,39 +93,16 @@ function extractSearchSongs(searchData) {
     return searchData.songs || searchData.tracks || []
 }
 
-async function loadStaticCatalog(songbook, customApi) {
-    try {
-        const managed = await customApi.get(`/songbooks/${songbook.id}/managed-manifest`).catch(() => null)
-        if (!managed?.static_ready || !managed.manifest_url) return null
+async function loadStaticCatalog(manifestUrl) {
+    const response = await fetch(manifestUrl)
+    if (!response.ok) throw new Error('Could not load the catalog manifest. Try again.')
+    const manifest = await response.json()
+    if (!manifest.search_path) throw new Error('Could not load the catalog search index. Try again.')
 
-        const manifest = await fetch(managed.manifest_url)
-            .then(r => (r.ok ? r.json() : null))
-            .catch(() => null)
-        const searchPath = manifest?.search_path
-        if (!searchPath) return null
-
-        const searchUrl = managed.manifest_url.replace(/manifest\.json$/, searchPath)
-        const searchData = await loadSearchAsset(searchUrl)
-        if (!searchData) return null
-
-        const songs = extractSearchSongs(searchData).map(normalizeStaticSong)
-        const overrides = await customApi.get(`/songbooks/${songbook.id}/catalog-overrides`).catch(() => [])
-        return applyCatalogOverrides(songs, overrides)
-    } catch (err) {
-        console.warn('Could not load static catalog for songbook:', err)
-        return null
-    }
-}
-
-async function fetchPaginatedSongs(songbookId, customApi) {
-    const all = []
-    const pageSize = 5000
-    for (let offset = 0; ; offset += pageSize) {
-        const page = await customApi.get(`/songbooks/${songbookId}/songs?offset=${offset}`)
-        if (page?.length) all.push(...page)
-        if (!page || page.length < pageSize) break
-    }
-    return all
+    const searchUrl = manifestUrl.replace(/manifest\.json$/, manifest.search_path)
+    const searchData = await loadSearchAsset(searchUrl)
+    if (!searchData) throw new Error('Could not load the catalog search index. Try again.')
+    return extractSearchSongs(searchData).map(normalizeStaticSong)
 }
 
 function compareSongsByArtistAndTitle(a, b) {
@@ -148,17 +115,17 @@ function compareSongsByArtistAndTitle(a, b) {
 }
 
 /**
- * Fetches the complete list of songs for a songbook.
- * Handles S3 static catalogs (manifest + search.json.gz) with catalog overrides,
- * and falls back to paginated API queries across all pages.
+ * Loads one committed base-and-override snapshot. The immutable base can be
+ * downloaded after publication advances without mixing it with later overrides.
  */
 export async function fetchAllSongsForSongbook(songbook, customApi = api) {
-    let all = await loadStaticCatalog(songbook, customApi)
-    if (all === null) {
-        all = await fetchPaginatedSongs(songbook.id, customApi)
+    const path = `/songbooks/${encodeURIComponent(songbook.id)}/managed-manifest`
+    const snapshot = await fetchCatalogSnapshot(customApi, path)
+    if (snapshot.static_ready && !snapshot.manifest_url) {
+        throw new Error('Could not load a complete catalog snapshot. Try again.')
     }
-    all.sort(compareSongsByArtistAndTitle)
-    return all
+    const base = snapshot.static_ready ? await loadStaticCatalog(snapshot.manifest_url) : []
+    return applyCatalogOverrides(base, snapshot.overrides).sort(compareSongsByArtistAndTitle)
 }
 
 /**

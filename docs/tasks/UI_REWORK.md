@@ -211,7 +211,7 @@ This file. Commit `docs(tasks): add UI design-system rework handoff spec`.
 - [x] W6 Vignette selectors / testids
 - [x] Final vignette run + screenshots
 - [x] Fill rule: outlined primary buttons, fills only for danger
-- [ ] W7 (later) full migration
+- [x] W7 (later) full migration
 
 ### Walkthrough fixes (approved 2026-11-30)
 

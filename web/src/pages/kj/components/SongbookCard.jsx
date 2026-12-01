@@ -1,8 +1,11 @@
 import { useId } from 'preact/hooks'
 import { ActionPopover } from '../../../components/ui/ActionPopover.jsx'
 import { Badge } from '../../../components/ui/Badge.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
 import { resolveSongbookShowState } from '../hooks/useStartShowHandoff.js'
 import { getSongbookPermissions } from '../../../utils/songbookPermissions.js'
+import './QueueDialogs.css'
 
 function SongbookEditForm({ editing, saving, onChange, onSubmit, onCancel }) {
     const nameId = useId()
@@ -14,27 +17,27 @@ function SongbookEditForm({ editing, saving, onChange, onSubmit, onCancel }) {
                 event.preventDefault()
                 onSubmit({ name: editing.name, slug: editing.slug })
             }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', padding: 'var(--space-2) 0' }}
+            class="kj-sb-edit-form"
         >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label htmlFor={nameId} style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', fontWeight: 'bold' }}>Songbook Name</label>
+            <div class="kj-sb-edit-field">
+                <label htmlFor={nameId} class="kj-sb-edit-label">Songbook Name</label>
                 <input id={nameId} value={editing.name} onInput={event => onChange({ ...editing, name: event.target.value })} required />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label htmlFor={slugId} style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', fontWeight: 'bold' }}>Short Code / Custom Slug (e.g. DAVEMIC)</label>
+            <div class="kj-sb-edit-field">
+                <label htmlFor={slugId} class="kj-sb-edit-label">Short Code / Custom Slug (e.g. DAVEMIC)</label>
                 <input
                     id={slugId}
                     value={editing.slug || ''}
                     onInput={event => onChange({ ...editing, slug: event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '') })}
                     placeholder="optional short code, e.g. davemic"
                 />
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                <span class="kj-dialog-check-desc">
                     Patrons can join via this code directly on the home page or at /book/{editing.slug || '[code]'}
                 </span>
             </div>
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                <button type="submit" class="btn btn-primary btn-sm" disabled={saving}>Save Changes</button>
-                <button type="button" class="btn btn-secondary btn-sm" onClick={onCancel}>Cancel</button>
+            <div class="kj-footer-actions">
+                <Button type="submit" variant="primary" size="sm" disabled={saving}>Save Changes</Button>
+                <Button type="button" variant="secondary" size="sm" onClick={onCancel}>Cancel</Button>
             </div>
         </form>
     )
@@ -55,29 +58,17 @@ function SharedBadge({ songbook, perms }) {
 
 function SongbookBadges({ songbook, perms }) {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 'var(--text-lg)' }}>{songbook.name}</strong>
+        <div class="kj-sb-badges">
+            <strong class="kj-sb-title">{songbook.name}</strong>
             {songbook.slug && (
-                <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: 'var(--color-accent-tint)',
-                    border: '1px solid var(--color-accent-border)',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: '1px 8px',
-                    fontSize: 'var(--text-xs)',
-                    fontWeight: 'bold',
-                    color: 'var(--color-accent)',
-                    fontFamily: 'var(--font-mono)',
-                }}>
+                <span class="kj-sb-code-pill">
                     <span>CODE:</span> {songbook.slug.toUpperCase()}
                 </span>
             )}
             {songbook.is_public ? (
-                <span style={{ color: 'var(--color-success)', fontSize: 'var(--text-xs)', fontWeight: 'bold' }}>● Public</span>
+                <span class="kj-sb-visibility is-public">● Public</span>
             ) : (
-                <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--text-xs)' }}>○ Private</span>
+                <span class="kj-sb-visibility">○ Private</span>
             )}
             {!perms.isOwner && <SharedBadge songbook={songbook} perms={perms} />}
         </div>
@@ -89,20 +80,8 @@ function LiveEventBadge({ liveEvent }) {
     const label = liveEvent.venue_name || liveEvent.name
 
     return (
-        <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: 'var(--color-success-tint)',
-            border: '1px solid var(--color-success-border)',
-            borderRadius: 'var(--radius-md)',
-            padding: '2px 8px',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'bold',
-            color: 'var(--color-success)',
-            marginTop: '6px',
-        }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-success)' }}></span>
+        <div class="kj-sb-live-pill">
+            <span class="kj-sb-live-dot" aria-hidden="true"></span>
             <span>Live in: {label} ({liveEvent.join_code})</span>
         </div>
     )
@@ -113,57 +92,57 @@ function SongbookShowAction({ canHostShows, showState, eventsLoading, onRetry, o
 
     if (showState.status === 'error') {
         return (
-            <button
+            <Button
                 type="button"
-                class="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={onRetry}
                 disabled={eventsLoading}
                 title="Failed to check show status. Click to retry."
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-                <span>⚠️</span>
+                <Icon name="alert" size={14} />
                 <span>Retry Show Check</span>
-            </button>
+            </Button>
         )
     }
 
     if (showState.status === 'loading') {
         return (
-            <button
+            <Button
                 type="button"
-                class="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 disabled
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-                <span>⏳</span>
+                <Icon name="clock" size={14} />
                 <span>Checking Shows...</span>
-            </button>
+            </Button>
         )
     }
 
     if (showState.status === 'live') {
         return (
-            <a
-                class="btn btn-primary btn-sm"
+            <Button
+                variant="primary"
+                size="sm"
                 href={showState.queueUrl}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-                <span>🎤</span>
+                <Icon name="mic" size={14} />
                 <span>Live Show Queue</span>
-            </a>
+            </Button>
         )
     }
 
     return (
-        <button
+        <Button
             type="button"
-            class="btn btn-primary btn-sm"
+            variant="primary"
+            size="sm"
             onClick={onStartShow}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
         >
-            <span>🎤</span>
+            <Icon name="mic" size={14} />
             <span>Start Show</span>
-        </button>
+        </Button>
     )
 }
 
@@ -175,7 +154,7 @@ function CatalogMenuItems({ isExporting, close, onAssistant, onExportCSV }) {
                 class="kj-action-item kj-mobile-only"
                 onClick={() => { close(); onAssistant() }}
             >
-                <span>⚡</span>
+                <Icon name="upload" size={14} />
                 <span>Assistant Sync</span>
             </button>
             <button
@@ -184,7 +163,7 @@ function CatalogMenuItems({ isExporting, close, onAssistant, onExportCSV }) {
                 onClick={() => { close(); onExportCSV() }}
                 disabled={isExporting}
             >
-                <span>{isExporting ? '⏳' : '📥'}</span>
+                <Icon name={isExporting ? 'clock' : 'download'} size={14} />
                 <span>{isExporting ? 'Exporting CSV...' : 'Export CSV'}</span>
             </button>
         </>
@@ -199,7 +178,7 @@ function PublicMenuItems({ songbook, close, onCopyLink, onQr }) {
                 class="kj-action-item"
                 onClick={() => { onCopyLink(); close() }}
             >
-                <span>🔗</span>
+                <Icon name="link" size={14} />
                 <span>Copy Share Link</span>
             </button>
             <button
@@ -207,7 +186,7 @@ function PublicMenuItems({ songbook, close, onCopyLink, onQr }) {
                 class="kj-action-item"
                 onClick={() => { close(); onQr() }}
             >
-                <span>📱</span>
+                <Icon name="qr" size={14} />
                 <span>Download QR Code</span>
             </button>
             <a
@@ -217,7 +196,7 @@ function PublicMenuItems({ songbook, close, onCopyLink, onQr }) {
                 rel="noopener noreferrer"
                 onClick={close}
             >
-                <span>👁️</span>
+                <Icon name="eye" size={14} />
                 <span>Preview Public Book</span>
             </a>
         </>
@@ -232,7 +211,7 @@ function ManageMenuItems({ songbook, hasLinkedEvents, close, onTogglePublic, onE
                 class="kj-action-item"
                 onClick={() => { close(); onTogglePublic() }}
             >
-                <span>{songbook.is_public ? '🔒' : '🌐'}</span>
+                <Icon name={songbook.is_public ? 'lock' : 'globe'} size={14} />
                 <span>{songbook.is_public ? 'Make Private' : 'Publish Songbook'}</span>
             </button>
             <button
@@ -240,7 +219,7 @@ function ManageMenuItems({ songbook, hasLinkedEvents, close, onTogglePublic, onE
                 class="kj-action-item"
                 onClick={() => { close(); onEdit() }}
             >
-                <span>✏️</span>
+                <Icon name="edit" size={14} />
                 <span>Edit Details</span>
             </button>
             <hr class="kj-action-divider" />
@@ -250,7 +229,7 @@ function ManageMenuItems({ songbook, hasLinkedEvents, close, onTogglePublic, onE
                 onClick={() => { close(); onDelete() }}
                 title={hasLinkedEvents ? 'Cannot delete while linked to events' : 'Delete songbook'}
             >
-                <span>🗑️</span>
+                <Icon name="trash" size={14} />
                 <span>Delete Songbook</span>
             </button>
         </>
@@ -358,10 +337,10 @@ export function SongbookCard({
 
     return (
         <div class="card kj-songbook-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <div class="kj-sb-card-head">
                 <div>
                     <SongbookBadges songbook={songbook} perms={perms} />
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', marginTop: '2px' }}>
+                    <div class="kj-sb-count">
                         {songbook.song_count} {songCountLabel}
                     </div>
                     {hasLiveShow && <LiveEventBadge liveEvent={liveEvent} />}
@@ -379,19 +358,22 @@ export function SongbookCard({
 
                 {perms.canEditCatalog && (
                     <>
-                        <button type="button" class="btn btn-secondary btn-sm" onClick={() => onManageSongs(songbook)}>
-                            🎵 Manage Songs
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-sm kj-desktop-only" onClick={() => onAssistant(songbook)}>
-                            ⚡ Assistant Sync
-                        </button>
+                        <Button type="button" variant="secondary" size="sm" onClick={() => onManageSongs(songbook)}>
+                            <Icon name="music" size={14} />
+                            Manage Songs
+                        </Button>
+                        <Button type="button" variant="secondary" size="sm" class="kj-desktop-only" onClick={() => onAssistant(songbook)}>
+                            <Icon name="upload" size={14} />
+                            Assistant Sync
+                        </Button>
                     </>
                 )}
 
                 {perms.canManageAccess && (
-                    <button type="button" class="btn btn-secondary btn-sm" onClick={() => onManageAccess(songbook)}>
-                        👥 Manage Access
-                    </button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => onManageAccess(songbook)}>
+                        <Icon name="users" size={14} />
+                        Manage Access
+                    </Button>
                 )}
 
                 <SongbookMoreMenu

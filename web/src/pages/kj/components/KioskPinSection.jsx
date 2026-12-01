@@ -1,4 +1,6 @@
 import { showToast } from '../../../components/Toast.jsx'
+import { Button, Icon } from '../../../components/ui/index.js'
+import './QueueDialogs.css'
 
 export function generateRandomKioskPin() {
     if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
@@ -23,32 +25,22 @@ export function KioskPinSection({ value, onChange, hasExistingPin = false }) {
     }
 
     return (
-        <div style={{
-            background: 'var(--color-surface-alt)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-lg)',
-            padding: 'var(--space-4)',
-            marginBottom: 'var(--space-6)',
-        }}>
-            <label
-                htmlFor="settings-kiosk-pin"
-                style={{ display: 'block', fontSize: 'var(--text-sm)', fontWeight: 'bold', marginBottom: 'var(--space-1)', color: 'var(--color-text)' }}
-            >
-                🔒 Venue Tablet Kiosk PIN
+        <div class="kj-dialog-panel">
+            <label htmlFor="settings-kiosk-pin" class="kj-dialog-panel__title">
+                <Icon name="lock" size={15} />
+                Venue Tablet Kiosk PIN
             </label>
-            <div
-                id="settings-kiosk-pin-help"
-                style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)', lineHeight: 1.4 }}
-            >
+            <div id="settings-kiosk-pin-help" class="kj-dialog-panel__sub">
                 Required to exit Venue Tablet Kiosk mode back to host navigation (4–8 digits). Keep this private from singers.
             </div>
 
-            <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div class="kj-weights-add-row">
                 <input
                     id="settings-kiosk-pin"
                     name="kiosk_pin"
                     type="text"
                     inputMode="numeric"
+                    class="kj-dialog-input kj-dialog-input--pin"
                     minLength={4}
                     maxLength={8}
                     autoCorrect="off"
@@ -60,39 +52,30 @@ export function KioskPinSection({ value, onChange, hasExistingPin = false }) {
                     placeholder="e.g. 4829"
                     value={value}
                     onInput={e => onChange(e.currentTarget.value)}
-                    style={{
-                        width: '140px',
-                        fontSize: 'var(--text-base)',
-                        fontFamily: 'var(--font-mono)',
-                        letterSpacing: '0.15em',
-                        padding: 'var(--space-2) var(--space-3)',
-                        background: 'var(--color-surface)',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: 'var(--radius-md)',
-                        color: 'var(--color-text)',
-                    }}
                 />
-                <button
+                <Button
                     type="button"
-                    class="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => onChange(generateRandomKioskPin())}
-                    style={{ fontSize: 'var(--text-xs)', padding: '6px 12px', minHeight: '36px' }}
                 >
-                    🎲 Random
-                </button>
-                <button
+                    <Icon name="shuffle" size={14} />
+                    Random
+                </Button>
+                <Button
                     type="button"
-                    class="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     disabled={!trimmed}
                     onClick={handleCopy}
-                    style={{ fontSize: 'var(--text-xs)', padding: '6px 12px', minHeight: '36px' }}
                 >
+                    <Icon name="copy" size={14} />
                     Copy PIN
-                </button>
+                </Button>
             </div>
 
             {!trimmed && hasExistingPin && (
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', marginTop: 'var(--space-2)' }}>
+                <div class="kj-dialog-hint kj-dialog-hint--top">
                     Leaving this blank keeps your current PIN unchanged.
                 </div>
             )}

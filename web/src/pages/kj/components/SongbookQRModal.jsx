@@ -7,11 +7,14 @@ import {
     generateSongbookQrPngDataUrl,
     generateSongbookQrSvg,
 } from '../../../utils/qrExport.js'
+import { Sheet } from '../../../components/ui/Sheet.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
 import './SongbookQRModal.css'
 
 export function SongbookQRModal({ songbook, onClose }) {
-    const dialogRef = useRef(null)
     const feedbackTimerRef = useRef(null)
+    const bodyRef = useRef(null)
     const titleId = useId()
     const [pngDataUrl, setPngDataUrl] = useState('')
     const [loading, setLoading] = useState(false)
@@ -36,56 +39,6 @@ export function SongbookQRModal({ songbook, onClose }) {
         if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
     }, [])
 
-    // Sync open/closed state with native <dialog>.showModal()
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (!dialog) return
-
-        if (songbook) {
-            if (!dialog.open && typeof dialog.showModal === 'function') {
-                dialog.showModal()
-            }
-        } else if (dialog.open) {
-            dialog.close()
-        }
-    }, [songbook])
-
-    // Fallback light-dismiss for browsers without native <dialog closedby="any">
-    useEffect(() => {
-        const dialog = dialogRef.current
-        if (!dialog || typeof HTMLDialogElement === 'undefined') return
-        if ('closedBy' in HTMLDialogElement.prototype) return
-
-        const isOutside = (e) => {
-            const rect = dialog.getBoundingClientRect()
-            return (
-                e.clientX < rect.left ||
-                e.clientX > rect.right ||
-                e.clientY < rect.top ||
-                e.clientY > rect.bottom
-            )
-        }
-
-        let pressedOutside = false
-        const handlePointerDown = (e) => {
-            pressedOutside = isOutside(e)
-        }
-        const handlePointerUp = (e) => {
-            if (pressedOutside && isOutside(e)) {
-                dialog.close()
-            }
-            pressedOutside = false
-        }
-
-        dialog.addEventListener('pointerdown', handlePointerDown)
-        dialog.addEventListener('pointerup', handlePointerUp)
-        return () => {
-            dialog.removeEventListener('pointerdown', handlePointerDown)
-            dialog.removeEventListener('pointerup', handlePointerUp)
-        }
-    }, [])
-
-    // Generate high-res PNG whenever the target URL changes
     useEffect(() => {
         if (!url) {
             setPngDataUrl('')
@@ -118,22 +71,13 @@ export function SongbookQRModal({ songbook, onClose }) {
         }
     }, [url])
 
-    const handleDialogClose = () => {
-        const dialog = dialogRef.current
-        if (dialog) {
-            dialog.returnValue = ''
-        }
-        onClose?.()
-    }
-
     const handleCopyLink = async () => {
         if (!url) return
         try {
             await navigator.clipboard.writeText(url)
             showFeedback('Share link copied')
         } catch {
-            // Mount fallback textarea inside the open <dialog> because the rest of the page is inert
-            const container = dialogRef.current || document.body
+            const container = bodyRef.current || document.body
             const input = document.createElement('textarea')
             input.value = url
             input.setAttribute('readonly', '')
@@ -182,94 +126,83 @@ export function SongbookQRModal({ songbook, onClose }) {
         }
     }
 
+    if (!songbook) return null
+
     return (
-        <dialog
-            ref={dialogRef}
-            class="songbook-qr-dialog"
-            closedby="any"
-            aria-labelledby={titleId}
-            onClose={handleDialogClose}
+        <Sheet
+            open
+            size="sm"
+            title={songbook.name}
+            subtitle="Songbook QR Code"
+            labelledBy={titleId}
+            closeLabel="Close QR code dialog"
+            onClose={onClose}
         >
-            {songbook && (
-                <>
-                    <div class="songbook-qr-header">
-                        <div style={{ minWidth: 0 }}>
-                            <div class="songbook-qr-eyebrow">Songbook QR Code</div>
-                            <h2 id={titleId} class="songbook-qr-title">{songbook.name}</h2>
-                        </div>
-                        <button
-                            type="button"
-                            class="songbook-qr-close"
-                            onClick={() => dialogRef.current?.close()}
-                            aria-label="Close QR code dialog"
-                        >
-                            ✕
-                        </button>
-                    </div>
+            <div ref={bodyRef} class="songbook-qr-body">
+                <div class="songbook-qr-preview-card">
+                    {pngDataUrl ? (
+                        <img
+                            src={pngDataUrl}
+                            alt={`QR code for ${songbook.name}`}
+                            class="songbook-qr-preview-img"
+                            width="224"
+                            height="224"
+                        />
+                    ) : error ? (
+                        <div class="songbook-qr-status">{error}</div>
+                    ) : (
+                        <div class="songbook-qr-status">{loading ? 'Generating QR...' : 'No public link'}</div>
+                    )}
+                </div>
 
-                    <div class="songbook-qr-body">
-                        <div class="songbook-qr-preview-card">
-                            {pngDataUrl ? (
-                                <img
-                                    src={pngDataUrl}
-                                    alt={`QR code for ${songbook.name}`}
-                                    class="songbook-qr-preview-img"
-                                    width="224"
-                                    height="224"
-                                />
-                            ) : error ? (
-                                <div class="songbook-qr-status">{error}</div>
-                            ) : (
-                                <div class="songbook-qr-status">{loading ? 'Generating QR...' : 'No public link'}</div>
-                            )}
-                        </div>
+                <div class="songbook-qr-url-box">
+                    <span class="songbook-qr-url-text" title={url}>{url}</span>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleCopyLink}
+                        disabled={!url}
+                    >
+                        <Icon name="copy" size={14} />
+                        Copy
+                    </Button>
+                </div>
 
-                        <div class="songbook-qr-url-box">
-                            <span class="songbook-qr-url-text" title={url}>{url}</span>
-                            <button
-                                type="button"
-                                class="btn btn-secondary btn-sm"
-                                onClick={handleCopyLink}
-                                disabled={!url}
-                            >
-                                Copy
-                            </button>
-                        </div>
+                <p class="songbook-qr-hint">
+                    High-contrast print-ready QR code. Use PNG (1200×1200) for flyers &amp; table tents, or SVG for large posters and print shops.
+                </p>
 
-                        <p class="songbook-qr-hint">
-                            High-contrast print-ready QR code. Use PNG (1200×1200) for flyers &amp; table tents, or SVG for large posters and print shops.
-                        </p>
+                <div class="songbook-qr-actions">
+                    <Button
+                        type="button"
+                        variant="primary"
+                        onClick={handleDownloadPng}
+                        disabled={!url || !!downloading}
+                        autofocus
+                    >
+                        <Icon name="download" size={16} />
+                        {downloading === 'png' ? 'Preparing...' : 'Download PNG'}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleDownloadSvg}
+                        disabled={!url || !!downloading}
+                    >
+                        <Icon name="download" size={16} />
+                        {downloading === 'svg' ? 'Preparing...' : 'Download SVG'}
+                    </Button>
+                </div>
 
-                        <div class="songbook-qr-actions">
-                            <button
-                                type="button"
-                                class="btn btn-primary"
-                                onClick={handleDownloadPng}
-                                disabled={!url || !!downloading}
-                                autofocus
-                            >
-                                {downloading === 'png' ? 'Preparing...' : 'Download PNG'}
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn-secondary"
-                                onClick={handleDownloadSvg}
-                                disabled={!url || !!downloading}
-                            >
-                                {downloading === 'svg' ? 'Preparing...' : 'Download SVG'}
-                            </button>
-                        </div>
-
-                        <div
-                            class={`songbook-qr-feedback ${feedback.type === 'error' ? 'songbook-qr-feedback-error' : ''}`}
-                            role={feedback.type === 'error' ? 'alert' : 'status'}
-                            aria-live="polite"
-                        >
-                            {feedback.text}
-                        </div>
-                    </div>
-                </>
-            )}
-        </dialog>
+                <div
+                    class={`songbook-qr-feedback${feedback.type === 'error' ? ' songbook-qr-feedback-error' : ''}`}
+                    role={feedback.type === 'error' ? 'alert' : 'status'}
+                    aria-live="polite"
+                >
+                    {feedback.text}
+                </div>
+            </div>
+        </Sheet>
     )
 }

@@ -5,6 +5,9 @@ import { api } from '../../../api/client.js'
 import { ErrorBanner } from '../../../components/Banner.jsx'
 import { Spinner } from '../../../components/Spinner.jsx'
 import { showToast } from '../../../components/Toast.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import './QueueDialogs.css'
 import { fetchAllSongsForSongbook, generateSongbookCSV, downloadCSV } from '../../../utils/songbookExport.js'
 import { EditSongModal } from './EditSongModal.jsx'
 
@@ -275,36 +278,39 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
     return (
         <div class="container kj-song-manager-shell">
             <div class="kj-sm-topbar">
-                <button type="button" class="btn btn-secondary btn-sm" onClick={onClose}>← Back</button>
+                <Button type="button" variant="secondary" size="sm" onClick={onClose}>← Back</Button>
                 <div class="kj-sm-topbar-actions">
-                    <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--text-sm)', fontWeight: 'bold' }}>
+                    <span class="kj-sm-count">
                         {songs.length} {songs.length === 1 ? 'song' : 'songs'}
                     </span>
-                    <button
+                    <Button
                         type="button"
-                        class="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => exportCSV(songbook, songs)}
                         disabled={songs.length === 0 || exportingId === songbook.id}
                         title="Download complete catalog as CSV"
                     >
-                        {exportingId === songbook.id ? '⏳ Exporting...' : '📥 Export CSV'}
-                    </button>
-                    <button
+                        <Icon name={exportingId === songbook.id ? 'clock' : 'download'} size={14} />
+                        {exportingId === songbook.id ? 'Exporting...' : 'Export CSV'}
+                    </Button>
+                    <Button
                         type="button"
-                        class="btn btn-secondary btn-sm"
-                        style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
+                        variant="danger"
+                        size="sm"
                         onClick={handleClearAllSongs}
                         disabled={songs.length === 0 || isDeletingBatch}
                         title="Delete all songs from this catalog"
                     >
-                        🗑️ Clear All
-                    </button>
+                        <Icon name="trash" size={14} />
+                        Clear All
+                    </Button>
                 </div>
             </div>
 
-            <div style={{ marginBottom: 'var(--space-4)' }}>
-                <h2 style={{ margin: '0 0 var(--space-1) 0' }}>{songbook.name}</h2>
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+            <div class="kj-sm-header">
+                <h2>{songbook.name}</h2>
+                <span class="kj-sm-header__sub">
                     Manage individual catalog tracks, edit metadata, or perform bulk deletions.
                 </span>
             </div>
@@ -318,7 +324,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
             >
                 <summary class="kj-add-song-summary">Add New Song</summary>
                 <form onSubmit={addSong} class="kj-add-song-body">
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+                    <div class="kj-sm-add-grid">
                         <input
                             value={songForm.artist}
                             onInput={event => setSongForm(prev => ({ ...prev, artist: event.target.value }))}
@@ -352,7 +358,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                             placeholder="Video URL (optional)"
                         />
                     </div>
-                    <button class="btn btn-go btn-sm" style={{ minWidth: '100px' }}>+ Add Song</button>
+                    <Button type="submit" variant="go" size="sm">+ Add Song</Button>
                 </form>
             </details>
 
@@ -361,47 +367,47 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                     <div class="kj-sm-search-input-wrap">
                         <input
                             type="text"
+                            class="kj-dialog-input kj-dialog-input--surface"
                             value={songFilter}
                             onInput={e => setSongFilter(e.target.value)}
                             placeholder="Search by title, artist, disc code, or genre..."
-                            style={{ width: '100%', fontSize: 'var(--text-sm)' }}
                         />
                     </div>
                     {filteredSongs.length > 0 && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-xs)', cursor: 'pointer', userSelect: 'none' }}>
-                                <input type="checkbox" checked={isAllSelected} onChange={() => toggleSelectAll(filteredSongs)} />
-                                <span>Select All ({filteredSongs.length})</span>
-                            </label>
-                        </div>
+                        <label class="kj-sm-select-all">
+                            <input type="checkbox" checked={isAllSelected} onChange={() => toggleSelectAll(filteredSongs)} />
+                            <span>Select All ({filteredSongs.length})</span>
+                        </label>
                     )}
                 </div>
             )}
 
             {selectedSongIds.size > 0 && (
                 <div class="kj-sm-batch-bar">
-                    <span style={{ fontWeight: 'bold', color: 'var(--color-error)', fontSize: 'var(--text-sm)' }}>
-                        ✓ {selectedSongIds.size} {selectedSongIds.size === 1 ? 'song' : 'songs'} selected
+                    <span class="kj-sm-selected-count">
+                        <Icon name="check" size={14} />
+                        {selectedSongIds.size} {selectedSongIds.size === 1 ? 'song' : 'songs'} selected
                     </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                        <button type="button" class="btn btn-secondary btn-sm" onClick={() => setSelectedSongIds(new Set())}>
+                    <div class="kj-footer-actions">
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedSongIds(new Set())}>
                             Deselect All
-                        </button>
-                        <button type="button" class="btn btn-danger btn-sm" onClick={handleBatchDelete} disabled={isDeletingBatch} style={{ fontWeight: 'bold' }}>
-                            {isDeletingBatch ? 'Deleting...' : `🗑️ Delete (${selectedSongIds.size})`}
-                        </button>
+                        </Button>
+                        <Button type="button" variant="danger" size="sm" onClick={handleBatchDelete} disabled={isDeletingBatch}>
+                            <Icon name="trash" size={14} />
+                            {isDeletingBatch ? 'Deleting...' : `Delete (${selectedSongIds.size})`}
+                        </Button>
                     </div>
                 </div>
             )}
 
             {songsLoading && <Spinner label="Loading songs..." />}
             {!songsLoading && songs.length === 0 && (
-                <p style={{ textAlign: 'center', color: 'var(--color-text-dim)', padding: 'var(--space-8)' }}>
+                <p class="kj-sb-empty">
                     No songs in this songbook yet. Add one above or use Assistant Sync to import your library.
                 </p>
             )}
             {!songsLoading && songs.length > 0 && filteredSongs.length === 0 && (
-                <p style={{ textAlign: 'center', color: 'var(--color-text-dim)', padding: 'var(--space-4)' }}>
+                <p class="kj-sb-empty kj-sb-empty--compact">
                     No songs match "{songFilter}"
                 </p>
             )}
@@ -428,19 +434,13 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                         padding: '4px 0',
                                     }}
                                 >
-                                    <div
-                                        class="card kj-sm-song-card"
-                                        style={{
-                                            background: isSelected ? 'var(--color-go-tint)' : 'var(--color-surface)',
-                                            borderColor: isSelected ? 'var(--color-go)' : 'var(--color-border)',
-                                        }}
-                                    >
+                                    <div class={`card kj-sm-song-card${isSelected ? ' is-selected' : ''}`}>
                                         <input
                                             type="checkbox"
+                                            class="kj-sm-checkbox"
                                             checked={isSelected}
                                             onChange={() => toggleSelectSong(song.song_id)}
                                             aria-label={`Select ${song.title || song.label}`}
-                                            style={{ cursor: 'pointer', width: '18px', height: '18px', flexShrink: 0, marginTop: '2px' }}
                                         />
                                         <div class="kj-sm-song-copy">
                                             <div class="kj-sm-song-title-row">
@@ -448,19 +448,13 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                                     {song.title || song.label}
                                                 </span>
                                                 {song.source && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'var(--color-surface-alt)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
-                                                        {song.source}
-                                                    </span>
+                                                    <span class="kj-sm-tag">{song.source}</span>
                                                 )}
                                                 {song.disc && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: 'var(--color-info-tint)', color: 'var(--color-info)', border: '1px solid var(--color-info-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
-                                                        {song.disc}
-                                                    </span>
+                                                    <span class="kj-sm-tag kj-sm-tag--disc">{song.disc}</span>
                                                 )}
                                                 {song.genre && (
-                                                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--color-text-muted)', background: 'transparent', border: '1px solid var(--color-border)', padding: '1px 6px', borderRadius: 'var(--radius-sm)' }}>
-                                                        {song.genre}
-                                                    </span>
+                                                    <span class="kj-sm-tag kj-sm-tag--genre">{song.genre}</span>
                                                 )}
                                             </div>
                                             <div class="kj-sm-song-artist">
@@ -468,22 +462,23 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                                             </div>
                                         </div>
                                         <div class="kj-sm-song-actions">
-                                            <button
+                                            <Button
                                                 type="button"
-                                                class="btn btn-secondary btn-sm"
+                                                variant="secondary"
+                                                size="sm"
                                                 onClick={() => openEditSong(song)}
                                             >
                                                 Edit
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button
                                                 type="button"
-                                                class="btn btn-danger btn-sm"
+                                                variant="danger"
+                                                size="sm"
+                                                icon="trash"
                                                 onClick={() => deleteSong(song)}
                                                 aria-label={`Delete ${song.title || song.label}`}
                                                 title="Delete song"
-                                            >
-                                                🗑️
-                                            </button>
+                                            />
                                         </div>
                                     </div>
                                 </div>

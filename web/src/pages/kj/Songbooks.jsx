@@ -5,6 +5,9 @@ import { AssistantImport } from '../../components/AssistantImport.jsx'
 import { ErrorBanner, SuccessBanner } from '../../components/Banner.jsx'
 import { Spinner } from '../../components/Spinner.jsx'
 import { showToast } from '../../components/Toast.jsx'
+import { Button } from '../../components/ui/Button.jsx'
+import { Icon } from '../../components/ui/Icon.jsx'
+import './components/QueueDialogs.css'
 import { fetchAllSongsForSongbook, generateSongbookCSV, downloadCSV } from '../../utils/songbookExport.js'
 import { CreateShowModal } from './components/CreateShowModal.jsx'
 import { SongbookQRModal } from './components/SongbookQRModal.jsx'
@@ -217,36 +220,28 @@ export function Songbooks() {
 
     return (
         <div class="container kj-songbooks-shell">
-            <h2 style={{ marginBottom: 'var(--space-4)' }}>Your Songbooks</h2>
+            <h2 class="kj-sb-title kj-sb-title--page">Your Songbooks</h2>
             {error && <ErrorBanner message={error} />}
             {success && <SuccessBanner message={success} />}
 
             {eventsError && (
                 <div
-                    class="card"
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 'var(--space-2)',
-                        marginBottom: 'var(--space-4)',
-                        padding: 'var(--space-3) var(--space-4)',
-                        borderColor: 'var(--color-error-border)',
-                        background: 'var(--color-error-tint)',
-                        color: 'var(--color-error)',
-                    }}
+                    class="card kj-sb-events-alert"
                     role="alert"
                 >
-                    <span>⚠️ {eventsError}</span>
-                    <button
+                    <span class="kj-sb-events-alert__msg">
+                        <Icon name="alert" size={16} />
+                        <span>{eventsError}</span>
+                    </span>
+                    <Button
                         type="button"
-                        class="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
                         onClick={loadEvents}
                         disabled={eventsLoading}
                     >
                         {eventsLoading ? 'Retrying...' : 'Retry'}
-                    </button>
+                    </Button>
                 </div>
             )}
 
@@ -257,11 +252,11 @@ export function Songbooks() {
                     placeholder="New songbook name..."
                     aria-label="New songbook name"
                 />
-                <button class="btn btn-primary" disabled={saving}>Create</button>
+                <Button type="submit" variant="main" disabled={saving}>Create</Button>
             </form>
 
             {songbooks.length === 0 && (
-                <p style={{ color: 'var(--color-text-dim)', textAlign: 'center', padding: 'var(--space-8)' }}>
+                <p class="kj-sb-empty">
                     No songbooks yet. Create one to start importing your catalog.
                 </p>
             )}

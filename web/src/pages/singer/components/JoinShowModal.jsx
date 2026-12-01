@@ -1,4 +1,8 @@
-import { useState, useEffect, useRef } from 'preact/hooks'
+import { useState, useEffect, useId } from 'preact/hooks'
+import { Sheet } from '../../../components/ui/Sheet.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../../../components/SingerDialogs.css'
 
 export function JoinShowModal({
     isOpen,
@@ -7,26 +11,14 @@ export function JoinShowModal({
     joining = false,
     joinError = '',
 }) {
+    const formId = useId()
+    const inputId = useId()
     const [joinCodeInput, setJoinCodeInput] = useState('')
-    const onCloseRef = useRef(onClose)
-    onCloseRef.current = onClose
 
     useEffect(() => {
         if (isOpen) {
             setJoinCodeInput('')
         }
-    }, [isOpen])
-
-    useEffect(() => {
-        if (!isOpen || typeof document === 'undefined') return
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape' && !e.defaultPrevented) {
-                e.preventDefault()
-                onCloseRef.current?.()
-            }
-        }
-        document.addEventListener('keydown', handleKeyDown)
-        return () => document.removeEventListener('keydown', handleKeyDown)
     }, [isOpen])
 
     if (!isOpen) return null
@@ -40,106 +32,52 @@ export function JoinShowModal({
     }
 
     return (
-        <div
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'var(--color-overlay-backdrop)',
-                backdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 1000,
-                padding: 'var(--space-4)',
-            }}
-            onClick={onClose}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="join-show-title"
+        <Sheet
+            open
+            size="sm"
+            eyebrow={<><Icon name="mic" size={14} /><span>Live Show Code</span></>}
+            title="Join Tonight's Show"
+            labelledBy="join-show-title"
+            closeLabel="Close"
+            onClose={onClose}
+            footer={
+                <>
+                    <Button type="button" variant="secondary" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" form={formId} variant="main" disabled={joining}>
+                        {joining ? 'Joining...' : 'Join show'}
+                    </Button>
+                </>
+            }
         >
-            <div
-                style={{
-                    background: 'var(--color-surface)',
-                    border: 'var(--border-width) solid var(--color-border)',
-                    borderRadius: 'var(--radius-card)',
-                    width: '100%',
-                    maxWidth: '420px',
-                    maxHeight: 'min(90vh, 500px)',
-                    overflowY: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    padding: 'var(--space-6)',
-                    boxShadow: 'var(--shadow-sticker-accent)',
-                }}
-                onClick={e => e.stopPropagation()}
-            >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                        <span style={{ fontSize: '1.5rem' }}>🎤</span>
-                        <h3 id="join-show-title" style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Join Tonight's Show</h3>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close"
-                        style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', fontSize: '1.25rem', cursor: 'pointer' }}
-                    >
-                        ✕
-                    </button>
-                </div>
-                <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+            <form id={formId} class="singer-dialog-stack" onSubmit={handleSubmit}>
+                <p class="singer-dialog-lead">
                     A live queue requires an active event. Enter the Show Code from your KJ to connect to tonight's queue:
                 </p>
                 {joinError && (
-                    <div
-                        role="alert"
-                        style={{
-                            padding: 'var(--space-2) var(--space-3)',
-                            background: 'var(--color-error-tint)',
-                            border: 'var(--border-width) solid var(--color-error-border)',
-                            borderRadius: 'var(--radius-btn)',
-                            color: 'var(--color-error)',
-                            fontSize: 'var(--text-xs)',
-                            marginBottom: 'var(--space-3)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 'var(--space-2)',
-                        }}
-                    >
-                        <span aria-hidden="true">⚠</span>
+                    <div role="alert" class="singer-dialog-alert singer-dialog-alert--compact">
+                        <Icon name="alert" size={14} />
                         <span>{joinError}</span>
                     </div>
                 )}
-                <form onSubmit={handleSubmit}>
+                <div>
+                    <label htmlFor={inputId} class="singer-dialog-label singer-dialog-label--compact">
+                        Show Code
+                    </label>
                     <input
+                        id={inputId}
                         type="text"
+                        class="singer-dialog-input singer-dialog-input--code singer-dialog-input--code-lg"
                         placeholder="e.g. OMALLEY"
                         value={joinCodeInput}
                         onInput={e => setJoinCodeInput(e.target.value.toUpperCase())}
                         maxLength={16}
                         required
                         autoFocus
-                        style={{
-                            width: '100%',
-                            textAlign: 'center',
-                            fontWeight: 'bold',
-                            fontSize: 'var(--text-lg)',
-                            fontFamily: 'var(--font-mono)',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.08em',
-                            marginBottom: 'var(--space-4)',
-                            padding: 'var(--space-3)',
-                        }}
                     />
-                    <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                        <button type="button" class="btn btn-secondary" onClick={onClose}>
-                            Cancel
-                        </button>
-                        <button type="submit" class="btn btn-main" disabled={joining}>
-                            {joining ? 'Joining...' : 'Join show'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                </div>
+            </form>
+        </Sheet>
     )
 }

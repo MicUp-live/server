@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'preact/hooks'
 import { describeVersion, formatVersionLabel } from '../pages/singer/utils/groupSongVersions.js'
+import { Icon } from './ui/Icon.jsx'
+import './SingerDialogs.css'
 
 /**
  * Progressive-disclosure backing-track picker for multi-version songs.
@@ -34,26 +36,14 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
     const hasAnyMetadata = described.some(entry => entry.info.hasMetadata)
 
     return (
-        <div style={{ marginBottom: 'var(--space-5)' }}>
+        <div>
             <button
                 type="button"
+                class="singer-version-toggle"
                 onClick={() => setExpanded(prev => !prev)}
                 aria-expanded={expanded}
-                style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--color-info)',
-                    fontSize: 'var(--text-xs)',
-                    fontWeight: 'var(--font-semibold)',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 'var(--space-1)',
-                    textAlign: 'left',
-                }}
             >
-                <span>{expanded ? '▾' : '▸'}</span>
+                <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={14} />
                 <span>
                     {selectedSummary
                         ? `Version: ${selectedSummary} (${versions.length} available)`
@@ -62,43 +52,23 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
             </button>
 
             {expanded && (
-                <div style={{
-                    marginTop: 'var(--space-2)',
-                    background: 'var(--color-surface-alt)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: 'var(--space-2)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--space-1)',
-                }}>
+                <div class="singer-version-list">
                     <label
                         htmlFor="song-version-host-choice"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 'var(--space-2)',
-                            padding: 'var(--space-2)',
-                            borderRadius: 'var(--radius-sm)',
-                            cursor: 'pointer',
-                            fontSize: 'var(--text-xs)',
-                            color: 'var(--color-text)',
-                            background: !selectedVersionId ? 'var(--color-surface)' : 'transparent',
-                            border: !selectedVersionId ? '1px solid var(--color-border)' : '1px solid transparent',
-                        }}
+                        class={`singer-version-option${!selectedVersionId ? ' is-selected' : ''}`}
                     >
                         <input
                             id="song-version-host-choice"
                             type="radio"
                             name="song-version-choice"
+                            class="singer-version-option__radio"
                             value=""
                             checked={!selectedVersionId}
                             onChange={() => onSelectVersionId('')}
-                            style={{ accentColor: 'var(--color-go)', flexShrink: 0 }}
                         />
-                        <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontWeight: 'var(--font-semibold)' }}>
-                            <span>Host's Choice / Best Available</span>
-                            <span style={{ fontWeight: 'var(--font-normal)', color: 'var(--color-text-dim)' }}>
+                        <span class="singer-version-option__copy">
+                            <span class="singer-version-option__label">Host's Choice / Best Available</span>
+                            <span class="singer-version-option__desc">
                                 Let the host pick the best backing track
                             </span>
                         </span>
@@ -112,66 +82,32 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
                             <label
                                 key={vId || idx}
                                 htmlFor={radioId}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'flex-start',
-                                    gap: 'var(--space-2)',
-                                    padding: 'var(--space-2)',
-                                    borderRadius: 'var(--radius-sm)',
-                                    cursor: 'pointer',
-                                    fontSize: 'var(--text-xs)',
-                                    color: 'var(--color-text)',
-                                    background: isSelected ? 'var(--color-surface)' : 'transparent',
-                                    border: isSelected ? '1px solid var(--color-border)' : '1px solid transparent',
-                                }}
+                                class={`singer-version-option${isSelected ? ' is-selected' : ''}`}
                             >
                                 <input
                                     id={radioId}
                                     type="radio"
                                     name="song-version-choice"
+                                    class="singer-version-option__radio"
                                     value={vId}
                                     checked={isSelected}
                                     onChange={() => onSelectVersionId(vId)}
-                                    style={{ accentColor: 'var(--color-go)', marginTop: '2px', flexShrink: 0 }}
                                 />
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', minWidth: 0, flex: 1 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                                        <span style={{ fontWeight: 'var(--font-semibold)', color: 'var(--color-text)' }}>
+                                <div class="singer-version-option__copy">
+                                    <div class="singer-version-option__row">
+                                        <span class="singer-version-option__label">
                                             {info.label}
                                         </span>
                                         {showDiscPill && (
-                                            <span style={{
-                                                fontFamily: 'var(--font-mono)',
-                                                fontSize: '0.7rem',
-                                                color: 'var(--color-text-muted)',
-                                                background: 'var(--color-bg)',
-                                                border: '1px solid var(--color-border)',
-                                                borderRadius: 'var(--radius-sm)',
-                                                padding: '1px var(--space-1)',
-                                            }}>
+                                            <span class="singer-version-disc">
                                                 {info.disc}
                                             </span>
                                         )}
                                     </div>
                                     {info.details.length > 0 && (
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 'var(--space-1)',
-                                            flexWrap: 'wrap',
-                                            color: 'var(--color-text-dim)',
-                                        }}>
+                                        <div class="singer-version-details">
                                             {info.details.map((detail, detailIdx) => (
-                                                <span
-                                                    key={detailIdx}
-                                                    style={{
-                                                        background: 'var(--color-surface)',
-                                                        border: '1px solid var(--color-border)',
-                                                        borderRadius: 'var(--radius-sm)',
-                                                        padding: '1px var(--space-2)',
-                                                        color: 'var(--color-text-muted)',
-                                                    }}
-                                                >
+                                                <span key={detailIdx} class="singer-version-detail-chip">
                                                     {detail}
                                                 </span>
                                             ))}
@@ -183,11 +119,7 @@ export function SongVersionPicker({ versions = [], selectedVersionId = '', onSel
                     })}
 
                     {!hasAnyMetadata && (
-                        <div style={{
-                            padding: 'var(--space-1) var(--space-2)',
-                            fontSize: 'var(--text-xs)',
-                            color: 'var(--color-text-dim)',
-                        }}>
+                        <div class="singer-version-empty">
                             No publisher or version details were provided in this host's catalog.
                         </div>
                     )}

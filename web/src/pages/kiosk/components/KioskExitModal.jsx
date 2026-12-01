@@ -1,3 +1,8 @@
+import { Sheet } from '../../../components/ui/Sheet.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../../../components/SingerDialogs.css'
+
 export function KioskExitModal({
     isOpen,
     pinInput,
@@ -10,28 +15,34 @@ export function KioskExitModal({
     if (!isOpen) return null
 
     return (
-        <div style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'var(--color-overlay-backdrop)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 'var(--space-4)',
-            zIndex: 1100,
-        }}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="kiosk-exit-title"
+        <Sheet
+            open
+            size="sm"
+            title="Exit Kiosk Mode"
+            labelledBy="kiosk-exit-title"
+            closeLabel="Close"
+            onClose={onClose}
+            footer={
+                <>
+                    <Button type="button" variant="secondary" disabled={verifyingPin} onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="main"
+                        disabled={verifyingPin || !pinInput.trim()}
+                        onClick={onVerifyPin}
+                    >
+                        {verifyingPin ? 'Verifying...' : 'Unlock'}
+                    </Button>
+                </>
+            }
         >
-            <div class="card" style={{ maxWidth: '360px', width: '100%', padding: 'var(--space-6)', textAlign: 'center' }}>
-                <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: 'var(--space-2)' }}>🔒</span>
-                <h3 id="kiosk-exit-title" style={{ margin: '0 0 var(--space-2) 0' }}>Exit Kiosk Mode</h3>
-                <label
-                    htmlFor="kiosk-exit-pin"
-                    style={{ display: 'block', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', margin: '0 0 var(--space-4) 0' }}
-                >
+            <div class="singer-dialog-stack singer-dialog-stack--sm">
+                <div class="singer-kiosk-exit-icon" aria-hidden="true">
+                    <Icon name="lock" size={28} />
+                </div>
+                <label htmlFor="kiosk-exit-pin" class="singer-kiosk-exit-label">
                     Enter Host Kiosk PIN to return to navigation:
                 </label>
 
@@ -40,6 +51,7 @@ export function KioskExitModal({
                     name="pin"
                     type="password"
                     inputMode="numeric"
+                    class="singer-dialog-input singer-dialog-input--pin"
                     autoComplete="off"
                     enterKeyHint="done"
                     placeholder="Enter PIN"
@@ -48,42 +60,16 @@ export function KioskExitModal({
                     disabled={verifyingPin}
                     onInput={(e) => onPinInputChange(e.currentTarget.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing && !verifyingPin && pinInput.trim()) onVerifyPin() }}
-                    style={{
-                        width: '100%',
-                        padding: 'var(--space-3)',
-                        fontSize: 'var(--text-xl)',
-                        textAlign: 'center',
-                        letterSpacing: '0.2em',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--color-border)',
-                        background: 'var(--color-surface)',
-                        color: 'var(--color-text)',
-                        marginBottom: 'var(--space-2)',
-                    }}
                     autoFocus
                 />
 
                 {pinError && (
-                    <p role="alert" style={{ color: 'var(--color-error)', fontSize: 'var(--text-xs)', margin: '0 0 var(--space-3) 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-1)' }}>
-                        <span aria-hidden="true">⚠</span>
+                    <p role="alert" class="singer-kiosk-exit-err">
+                        <Icon name="alert" size={14} />
                         <span>{pinError}</span>
                     </p>
                 )}
-
-                <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'center', marginTop: 'var(--space-4)' }}>
-                    <button type="button" class="btn btn-secondary" disabled={verifyingPin} onClick={onClose}>
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-primary"
-                        disabled={verifyingPin || !pinInput.trim()}
-                        onClick={onVerifyPin}
-                    >
-                        {verifyingPin ? 'Verifying...' : 'Unlock'}
-                    </button>
-                </div>
             </div>
-        </div>
+        </Sheet>
     )
 }

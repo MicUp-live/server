@@ -1,5 +1,7 @@
 import { Spinner } from './Spinner'
-import { formatKeyPitchLabel, getKeyButtonStyle } from './songRequestHelpers'
+import { Icon } from './ui/Icon.jsx'
+import { formatKeyPitchLabel } from './songRequestHelpers'
+import './SingerDialogs.css'
 
 const KEY_OPTIONS = [
     { value: -3, label: '-3 ♭' },
@@ -15,101 +17,34 @@ export function renderSubmitButtonContent({ resolvingCode, submitting, statusInf
     if (resolvingCode) return <Spinner size="sm" label="Connecting..." inline />
     if (submitting) return <Spinner size="sm" label="Sending..." inline />
     if (statusInfo.isPaused || statusInfo.isEnded) return statusInfo.submitButtonLabel
-    if (cooldownRemaining > 0) return <span>⏱️ Wait {cooldownRemaining}s</span>
+    if (cooldownRemaining > 0) {
+        return (
+            <>
+                <Icon name="clock" size={14} />
+                <span>Wait {cooldownRemaining}s</span>
+            </>
+        )
+    }
     return 'Send Request'
 }
 
-export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, keyChange, onToggleFavorite, onClose }) {
+export function SongFavoriteBar({ isWriteIn, isFav, keyChange, onToggleFavorite }) {
+    if (isWriteIn) return null
     return (
-        <div style={{
-            padding: 'var(--space-4) var(--space-6)',
-            background: 'var(--color-surface-alt)',
-            borderBottom: 'var(--border-width) solid var(--color-go)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            flexShrink: 0,
-        }}>
-            <div>
-                <div style={{
-                    fontSize: 'var(--text-xs)',
-                    fontWeight: 'var(--font-bold)',
-                    color: 'var(--color-go)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    marginBottom: 'var(--space-1)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 'var(--space-2)'
-                }}>
-                    <span>🎤 Step Up To The Mic</span>
-                </div>
-                <h3 id="song-request-title" style={{
-                    margin: 0,
-                    fontSize: 'var(--text-xl)',
-                    fontWeight: 'var(--font-bold)',
-                    color: 'var(--color-text)',
-                    lineHeight: 1.2,
-                }}>
-                    {isWriteIn ? (titleText || 'Custom Write-In Request') : titleText}
-                </h3>
-                {!isWriteIn && artistText && (
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', marginTop: '2px' }}>
-                        {artistText}
-                    </div>
-                )}
-                {!isWriteIn && (
-                    <div style={{ marginTop: 'var(--space-2)' }}>
-                        <button
-                            type="button"
-                            onClick={onToggleFavorite}
-                            style={{
-                                background: isFav ? 'var(--color-favorite-tint)' : 'var(--color-surface-subtle)',
-                                border: `1px solid ${isFav ? 'var(--color-favorite)' : 'var(--color-border)'}`,
-                                color: isFav ? 'var(--color-favorite)' : 'var(--color-text-muted)',
-                                borderRadius: 'var(--radius-btn)',
-                                padding: '4px 12px',
-                                minHeight: '36px',
-                                fontSize: 'var(--text-xs)',
-                                fontWeight: 'var(--font-semibold)',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                transition: 'all 0.15s ease'
-                            }}
-                        >
-                            <span>{isFav ? '★ Favorited Track' : '☆ Save to Favorites'}</span>
-                            {isFav && keyChange !== 0 && (
-                                <span style={{ fontSize: '0.85em', opacity: 0.9 }}>
-                                    ({keyChange > 0 ? `+${keyChange}♯` : `${keyChange}♭`})
-                                </span>
-                            )}
-                        </button>
-                    </div>
-                )}
-            </div>
+        <div class="singer-fav-bar">
             <button
                 type="button"
-                onClick={onClose}
-                aria-label="Close"
-                style={{
-                    minWidth: 'var(--touch-target-min, 48px)',
-                    minHeight: 'var(--touch-target-min, 48px)',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--color-text-dim)',
-                    fontSize: '1.4rem',
-                    cursor: 'pointer',
-                    padding: 0,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 'var(--radius-btn)',
-                    lineHeight: 1,
-                }}
+                class={`singer-fav-pill${isFav ? ' is-fav' : ''}`}
+                onClick={onToggleFavorite}
+                aria-pressed={isFav}
+                title={isFav ? 'Remove from Favorites' : 'Save to Favorites'}
             >
-                ✕
+                <span>{isFav ? '★ Favorited Track' : '☆ Save to Favorites'}</span>
+                {isFav && keyChange !== 0 && (
+                    <span>
+                        ({keyChange > 0 ? `+${keyChange}♯` : `${keyChange}♭`})
+                    </span>
+                )}
             </button>
         </div>
     )
@@ -118,34 +53,23 @@ export function SongRequestHeader({ isWriteIn, titleText, artistText, isFav, key
 export function KeyPitchSelector({ allowKeyChange, keyChange, onSelectKey }) {
     if (!allowKeyChange) return null
     return (
-        <fieldset aria-labelledby="request-key-pitch-label" style={{ border: 'none', padding: 0, margin: '0 0 var(--space-5)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
-                <span id="request-key-pitch-label" style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-semibold)', color: 'var(--color-text)' }}>
+        <fieldset aria-labelledby="request-key-pitch-label" class="singer-pitch-fieldset">
+            <div class="singer-dialog-label-row">
+                <span id="request-key-pitch-label" class="singer-dialog-label">
                     Key Pitch Adjustment
                 </span>
-                <span style={{
-                    fontSize: 'var(--text-xs)',
-                    color: keyChange !== 0 ? 'var(--color-chorus)' : 'var(--color-text-dim)',
-                    fontWeight: 'var(--font-bold)'
-                }}>
+                <span class={`singer-pitch-status${keyChange !== 0 ? ' is-shifted' : ''}`}>
                     {formatKeyPitchLabel(keyChange)}
                 </span>
             </div>
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(7, 1fr)',
-                gap: 'var(--space-1)',
-                background: 'var(--color-surface-alt)',
-                padding: 'var(--space-1)',
-                borderRadius: 'var(--radius-lg)',
-                border: '1px solid var(--color-border)',
-            }}>
+            <div class="singer-pitch-grid">
                 {KEY_OPTIONS.map(opt => (
                     <button
                         key={opt.value}
                         type="button"
+                        class={`singer-pitch-btn${keyChange === opt.value ? ` is-selected${opt.value === 0 ? ' is-standard' : ''}` : ''}`}
+                        aria-pressed={keyChange === opt.value}
                         onClick={() => onSelectKey(opt.value)}
-                        style={getKeyButtonStyle(keyChange === opt.value, opt.value)}
                     >
                         {opt.label}
                     </button>

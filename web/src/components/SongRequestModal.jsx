@@ -1,18 +1,21 @@
-import { useState, useEffect, useRef } from 'preact/hooks'
+import { useState, useEffect, useRef, useId } from 'preact/hooks'
 import { api } from '../api/client'
 import { showToast, dismissToast, TOAST_KEYS } from './Toast'
 import { user } from '../auth/store'
 import { getScreenName } from '../utils/screenNameStore'
-import { 
-    getFavoriteSong, 
-    toggleFavoriteSong, 
-    updatePreferredKey, 
-    isFavoriteSong 
+import {
+    getFavoriteSong,
+    toggleFavoriteSong,
+    updatePreferredKey,
+    isFavoriteSong,
 } from '../utils/favoritesStore'
 import { SongVersionPicker } from './SongVersionPicker'
 import { WriteInSongFields, StageAlertsOptIn } from './WriteInSongFields'
 import { ShowStatusBanner } from './ShowStatusBanner'
 import { getShowStatusInfo } from '../utils/showStatus'
+import { Sheet } from './ui/Sheet.jsx'
+import { Button } from './ui/Button.jsx'
+import { Icon } from './ui/Icon.jsx'
 import {
     getInitialStageAlerts,
     resolveSongDisplay,
@@ -25,11 +28,26 @@ import {
 } from './songRequestHelpers'
 import {
     renderSubmitButtonContent,
-    SongRequestHeader,
+    SongFavoriteBar,
     KeyPitchSelector,
 } from './SongRequestParts'
+import './SingerDialogs.css'
 
-export function SongRequestModal({ song, songbookId, eventId, eventStatus, eventDelay = 0, eventRotationMode, allowKeyChange = true, isOpen, onClose, onRequestSubmitted, onEventJoined, onEventStatusChange }) {
+export function SongRequestModal({
+    song,
+    songbookId,
+    eventId,
+    eventStatus,
+    eventDelay = 0,
+    eventRotationMode,
+    allowKeyChange = true,
+    isOpen,
+    onClose,
+    onRequestSubmitted,
+    onEventJoined,
+    onEventStatusChange,
+}) {
+    const formId = useId()
     const statusInfo = getShowStatusInfo(eventStatus)
     const singerNameInputRef = useRef(null)
     const [singerName, setSingerName] = useState(() => getScreenName(user.value))
@@ -45,7 +63,6 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
     const [isFav, setIsFav] = useState(false)
     const [cooldownRemaining, setCooldownRemaining] = useState(0)
     const [stageAlerts, setStageAlerts] = useState(getInitialStageAlerts)
-
 
     useEffect(() => {
         if (!isOpen) return
@@ -66,7 +83,6 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
         writeInArtist,
     })
 
-    // Calculate initial cooldown from last submission timestamp
     useEffect(() => {
         if (!isOpen) return
         const checkCooldown = () => setCooldownRemaining(computeCooldownRemaining(eventId, eventDelay))
@@ -92,18 +108,8 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
         const handleFavChanged = () => {
             setIsFav(isFavoriteSong(song.artist, song.title || song.label))
         }
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation()
-                onClose?.()
-            }
-        }
         window.addEventListener('micup_favorites_changed', handleFavChanged)
-        window.addEventListener('keydown', handleKeyDown)
-        return () => {
-            window.removeEventListener('micup_favorites_changed', handleFavChanged)
-            window.removeEventListener('keydown', handleKeyDown)
-        }
+        return () => window.removeEventListener('micup_favorites_changed', handleFavChanged)
     }, [isOpen, song])
 
     const handleToggleFavorite = () => {
@@ -148,7 +154,6 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
 
         setSubmitting(true)
         setError('')
-        // Clear any earlier "Request sent" so it never sits next to a refusal.
         dismissToast(TOAST_KEYS.requestSubmit)
         try {
             const payload = buildRequestPayload({
@@ -176,7 +181,6 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
                 eventDelay,
                 stageAlerts,
             })
-            // Only after the server confirmed the request.
             showToast(`Request sent to host: "${titleText}"`, 'success', { key: TOAST_KEYS.requestSubmit })
             onRequestSubmitted?.(created)
             onClose()
@@ -199,266 +203,147 @@ export function SongRequestModal({ song, songbookId, eventId, eventStatus, event
 
     if (!isOpen || !song) return null
 
+    const submitUnavailable = statusInfo.isPaused || statusInfo.isEnded
+
     return (
-        <dialog
+        <Sheet
             open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="song-request-title"
-            onCancel={(e) => { e.preventDefault(); onClose() }}
-            style={{ border: 'none', margin: 0, maxWidth: 'none', maxHeight: 'none', width: '100%', height: '100%' }}
+            size="md"
+            tone="go"
+            eyebrow={<><Icon name="mic" size={14} /><span>Step Up To The Mic</span></>}
+            title={isWriteIn ? 'Custom Song Request' : (titleText || 'Song Request')}
+            subtitle={isWriteIn ? 'Write-In Song Request' : (artistText ? `by ${artistText}` : undefined)}
+            labelledBy="song-request-title"
+            closeLabel="Close"
+            onClose={onClose}
+            footer={
+                <>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={onClose}
+                        disabled={submitting}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="submit"
+                        form={formId}
+                        variant="go"
+                        class={submitUnavailable ? 'is-unavailable' : ''}
+                        disabled={submitting || resolvingCode || cooldownRemaining > 0 || submitUnavailable}
+                    >
+                        {renderSubmitButtonContent({ resolvingCode, submitting, statusInfo, cooldownRemaining })}
+                    </Button>
+                </>
+            }
         >
-            <div class="modal-sheet">
-                <div class="modal-drag-handle" aria-hidden="true"></div>
-                <SongRequestHeader
+            <form id={formId} class="singer-dialog-stack" onSubmit={handleSubmit}>
+                <SongFavoriteBar
                     isWriteIn={isWriteIn}
-                    titleText={titleText}
-                    artistText={artistText}
                     isFav={isFav}
                     keyChange={keyChange}
                     onToggleFavorite={handleToggleFavorite}
-                    onClose={onClose}
                 />
 
-                <form
-                    onSubmit={handleSubmit}
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        flex: 1,
-                        minHeight: 0,
-                        overflow: 'hidden',
-                    }}
-                >
-                    <div
-                        style={{
-                            padding: 'var(--space-6)',
-                            flex: 1,
-                            overflowY: 'auto',
-                            WebkitOverflowScrolling: 'touch',
-                        }}
-                    >
-                        <ShowStatusBanner status={eventStatus} compact />
-                        {error && !statusInfo.isPaused && !statusInfo.isEnded && (
-                            <div
-                                role="alert"
-                                style={{
-                                    padding: 'var(--space-3) var(--space-4)',
-                                    background: 'var(--color-error-tint)',
-                                    border: 'var(--border-width) solid var(--color-error-border)',
-                                    borderRadius: 'var(--radius-md)',
-                                    color: 'var(--color-error)',
-                                    fontSize: 'var(--text-sm)',
-                                    marginBottom: 'var(--space-4)',
-                                }}
-                            >
-                                <span aria-hidden="true">⚠ </span>{error}
-                            </div>
-                        )}
+                <ShowStatusBanner status={eventStatus} compact />
 
-                    {/* Event Required: If singer is requesting from a browse-only catalog, require show code */}
-                    {!eventId && (
-                        <div style={{
-                            background: 'var(--color-info-tint)',
-                            border: 'var(--border-width) solid var(--color-info-border)',
-                            borderRadius: 'var(--radius-card)',
-                            padding: 'var(--space-4)',
-                            marginBottom: 'var(--space-5)',
-                        }}>
-                            <div style={{
-                                fontSize: 'var(--text-xs)',
-                                fontWeight: 'var(--font-bold)',
-                                color: 'var(--color-info)',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.08em',
-                                marginBottom: '4px',
-                            }}>
-                                Tonight's Show Code Required
-                            </div>
-                            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>
-                                A queue requires an active event. Enter tonight's Show Code from your KJ to join:
-                            </div>
-                            <input
-                                type="text"
-                                placeholder="e.g. OMALLEY"
-                                value={joinCodeInput}
-                                onInput={e => setJoinCodeInput(e.target.value.toUpperCase())}
-                                maxLength={16}
-                                required
-                                style={{
-                                    width: '100%',
-                                    fontFamily: 'var(--font-mono)',
-                                    fontWeight: 'bold',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.08em',
-                                    fontSize: 'var(--text-base)',
-                                    padding: 'var(--space-2) var(--space-3)',
-                                }}
-                            />
+                {error && !submitUnavailable && (
+                    <div role="alert" class="singer-dialog-alert">
+                        <Icon name="alert" size={16} />
+                        <span>{error}</span>
+                    </div>
+                )}
+
+                {!eventId && (
+                    <div class="singer-dialog-info-box">
+                        <div class="singer-dialog-info-box__title">
+                            Tonight's Show Code Required
                         </div>
-                    )}
-
-                    {/* Write-in Song Title & Artist */}
-                    {isWriteIn && (
-                        <WriteInSongFields
-                            writeInTitle={writeInTitle}
-                            setWriteInTitle={setWriteInTitle}
-                            writeInArtist={writeInArtist}
-                            setWriteInArtist={setWriteInArtist}
-                        />
-                    )}
-
-                    {/* Singer Screen Name */}
-                    <div style={{ marginBottom: 'var(--space-5)' }}>
-                        <label 
-                            htmlFor="request-singer-name"
-                            style={{
-                                display: 'block',
-                                fontSize: 'var(--text-sm)',
-                                fontWeight: 'var(--font-semibold)',
-                                color: 'var(--color-text)',
-                                marginBottom: 'var(--space-2)',
-                            }}
-                        >
-                            Your Screen Name / Stage Name <span style={{ color: 'var(--color-accent)' }}>*</span>
-                        </label>
+                        <div class="singer-dialog-info-box__sub">
+                            A queue requires an active event. Enter tonight's Show Code from your KJ to join:
+                        </div>
                         <input
-                            ref={singerNameInputRef}
-                            id="request-singer-name"
                             type="text"
-                            placeholder="e.g. Jordan or Freddie M."
-                            value={singerName}
-                            onInput={e => setSingerName(e.target.value)}
+                            class="singer-dialog-input singer-dialog-input--sm singer-dialog-input--code"
+                            placeholder="e.g. OMALLEY"
+                            value={joinCodeInput}
+                            onInput={e => setJoinCodeInput(e.target.value.toUpperCase())}
+                            maxLength={16}
                             required
-                            maxLength={60}
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-base)',
-                                padding: 'var(--space-3) var(--space-4)',
-                            }}
                         />
-                        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', display: 'block', marginTop: '4px' }}>
-                            Name shown on the host's live queue and TV stage screen
-                        </span>
                     </div>
+                )}
 
-                    <KeyPitchSelector
-                        allowKeyChange={allowKeyChange}
-                        keyChange={keyChange}
-                        onSelectKey={handleKeySelect}
+                {isWriteIn && (
+                    <WriteInSongFields
+                        writeInTitle={writeInTitle}
+                        setWriteInTitle={setWriteInTitle}
+                        writeInArtist={writeInArtist}
+                        setWriteInArtist={setWriteInArtist}
                     />
+                )}
 
-                    {/* Note to Host */}
-                    <div style={{ marginBottom: 'var(--space-6)' }}>
-                        <label 
-                            htmlFor="request-notes"
-                            style={{
-                                display: 'block',
-                                fontSize: 'var(--text-sm)',
-                                fontWeight: 'var(--font-semibold)',
-                                color: 'var(--color-text)',
-                                marginBottom: 'var(--space-2)',
-                            }}
-                        >
-                            Note to Host <span style={{ color: 'var(--color-text-dim)', fontWeight: 'var(--font-normal)' }}>(optional)</span>
-                        </label>
-                        <input
-                            id="request-notes"
-                            type="text"
-                            placeholder="e.g. Duet with Taylor, birthday shoutout..."
-                            value={notes}
-                            onInput={e => setNotes(e.target.value)}
-                            maxLength={200}
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-sm)',
-                                padding: 'var(--space-3) var(--space-4)',
-                                marginBottom: 'var(--space-2)'
-                            }}
-                        />
-                        {/* Quick tags */}
-                        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                            <button
-                                type="button"
-                                onClick={() => addQuickNote('Duet')}
-                                style={{
-                                    background: 'var(--color-surface-alt)',
-                                    border: '1px solid var(--color-border)',
-                                    color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-btn)',
-                                    fontSize: 'var(--text-xs)',
-                                    padding: '2px 8px',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                + Duet
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => addQuickNote('Birthday girl!')}
-                                style={{
-                                    background: 'var(--color-surface-alt)',
-                                    border: '1px solid var(--color-border)',
-                                    color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-btn)',
-                                    fontSize: 'var(--text-xs)',
-                                    padding: '2px 8px',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                + Birthday!
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => addQuickNote('1st time singing')}
-                                style={{
-                                    background: 'var(--color-surface-alt)',
-                                    border: '1px solid var(--color-border)',
-                                    color: 'var(--color-text-dim)',
-                                    borderRadius: 'var(--radius-btn)',
-                                    fontSize: 'var(--text-xs)',
-                                    padding: '2px 8px',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                + 1st Time
-                            </button>
-                        </div>
-                    </div>
-                    <SongVersionPicker versions={song?.versions} selectedVersionId={selectedVersionId} onSelectVersionId={setSelectedVersionId} />
-                    <StageAlertsOptIn stageAlerts={stageAlerts} setStageAlerts={setStageAlerts} />
-                    </div>
+                <div>
+                    <label htmlFor="request-singer-name" class="singer-dialog-label">
+                        Your Screen Name / Stage Name <span class="singer-dialog-required">*</span>
+                    </label>
+                    <input
+                        ref={singerNameInputRef}
+                        id="request-singer-name"
+                        type="text"
+                        class="singer-dialog-input"
+                        placeholder="e.g. Jordan or Freddie M."
+                        value={singerName}
+                        onInput={e => setSingerName(e.target.value)}
+                        required
+                        maxLength={60}
+                    />
+                    <span class="singer-dialog-hint singer-dialog-hint--muted">
+                        Name shown on the host's live queue and TV stage screen
+                    </span>
+                </div>
 
-                    {/* Actions */}
-                    <div style={{
-                        padding: 'var(--space-4) var(--space-6)',
-                        borderTop: '1px solid var(--color-border)',
-                        background: 'var(--color-surface)',
-                        display: 'flex',
-                        gap: 'var(--space-3)',
-                        justifyContent: 'flex-end',
-                        alignItems: 'center',
-                        flexShrink: 0,
-                    }}>
-                        <button
-                            type="button"
-                            class="btn btn-secondary"
-                            onClick={onClose}
-                            disabled={submitting}
-                        >
-                            Cancel
+                <KeyPitchSelector
+                    allowKeyChange={allowKeyChange}
+                    keyChange={keyChange}
+                    onSelectKey={handleKeySelect}
+                />
+
+                <div>
+                    <label htmlFor="request-notes" class="singer-dialog-label">
+                        Note to Host <span class="singer-dialog-optional">(optional)</span>
+                    </label>
+                    <input
+                        id="request-notes"
+                        type="text"
+                        class="singer-dialog-input singer-dialog-input--sm"
+                        placeholder="e.g. Duet with Taylor, birthday shoutout..."
+                        value={notes}
+                        onInput={e => setNotes(e.target.value)}
+                        maxLength={200}
+                    />
+                    <div class="singer-quick-tags">
+                        <button type="button" class="singer-quick-tag" onClick={() => addQuickNote('Duet')}>
+                            + Duet
                         </button>
-                        <button
-                            type="submit"
-                            class={`btn btn-go${statusInfo.isPaused || statusInfo.isEnded ? ' is-unavailable' : ''}`}
-                            disabled={submitting || resolvingCode || cooldownRemaining > 0 || statusInfo.isPaused || statusInfo.isEnded}
-                            style={{ minWidth: '150px' }}
-                        >
-                            {renderSubmitButtonContent({ resolvingCode, submitting, statusInfo, cooldownRemaining })}
+                        <button type="button" class="singer-quick-tag" onClick={() => addQuickNote('Birthday girl!')}>
+                            + Birthday!
+                        </button>
+                        <button type="button" class="singer-quick-tag" onClick={() => addQuickNote('1st time singing')}>
+                            + 1st Time
                         </button>
                     </div>
-                </form>
-            </div>
-        </dialog>
+                </div>
+
+                <SongVersionPicker
+                    versions={song?.versions}
+                    selectedVersionId={selectedVersionId}
+                    onSelectVersionId={setSelectedVersionId}
+                />
+
+                <StageAlertsOptIn stageAlerts={stageAlerts} setStageAlerts={setStageAlerts} />
+            </form>
+        </Sheet>
     )
 }

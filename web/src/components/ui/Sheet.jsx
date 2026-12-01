@@ -28,6 +28,8 @@ export function Sheet({
     open = true,
     title,
     subtitle,
+    eyebrow,
+    headerActions,
     onClose,
     closeLabel = 'Close',
     footer,
@@ -100,16 +102,22 @@ export function Sheet({
                 tabIndex={-1}
                 {...rest}
             >
-                {(title || onClose) && (
+                {(title || eyebrow || headerActions || onClose) && (
                     <header class="ui-sheet__header">
                         <div class="ui-sheet__titles">
+                            {eyebrow && <div class="ui-sheet__eyebrow">{eyebrow}</div>}
                             {title && <h2 id={titleId} class="ui-sheet__title">{title}</h2>}
                             {subtitle && <p class="ui-sheet__subtitle">{subtitle}</p>}
                         </div>
-                        {onClose && (
-                            <button type="button" class="ui-sheet__close" onClick={onClose} aria-label={closeLabel}>
-                                <Icon name="x" size={20} />
-                            </button>
+                        {(headerActions || onClose) && (
+                            <div class="ui-sheet__tools">
+                                {headerActions}
+                                {onClose && (
+                                    <button type="button" class="ui-sheet__close" onClick={onClose} aria-label={closeLabel}>
+                                        <Icon name="x" size={20} />
+                                    </button>
+                                )}
+                            </div>
                         )}
                     </header>
                 )}

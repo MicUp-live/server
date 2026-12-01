@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'preact/hooks'
+import { useState, useEffect, useId } from 'preact/hooks'
+import { Sheet } from '../../../components/ui/Sheet.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import './QueueDialogs.css'
 
 const QUICK_KEY_OFFSETS = [-3, -2, -1, 0, 1, 2, 3]
 
@@ -8,6 +11,12 @@ export function EditRequestModal({
     onConfirmEdit,
     editingInProgress = false,
 }) {
+    const formId = useId()
+    const singerId = useId()
+    const titleId = useId()
+    const artistId = useId()
+    const notesId = useId()
+
     const [singerName, setSingerName] = useState('')
     const [songTitle, setSongTitle] = useState('')
     const [songArtist, setSongArtist] = useState('')
@@ -42,182 +51,118 @@ export function EditRequestModal({
         }
     }
 
+    const handleClose = () => {
+        if (!editingInProgress) onClose()
+    }
+
     return (
-        <div
-            class="modal-overlay"
-            onClick={() => !editingInProgress && onClose()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-request-modal-title"
-        >
-            <div
-                class="modal-sheet modal-sheet-wide"
-                onClick={e => e.stopPropagation()}
-            >
-                <div class="modal-drag-handle" aria-hidden="true" />
-                <div
-                    class="kj-modal-header"
-                    style={{ background: 'var(--color-accent-tint)' }}
-                >
-                    <div>
-                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                            Edit Request Details
-                        </div>
-                        <h3 id="edit-request-modal-title" style={{ margin: '2px 0 0', fontSize: 'var(--text-lg)', color: 'var(--color-text)' }}>
-                            Modify Singer or Song
-                        </h3>
-                    </div>
-                    <button
+        <Sheet
+            open
+            size="lg"
+            title="Modify Singer or Song"
+            subtitle="Edit Request Details"
+            labelledBy="edit-request-modal-title"
+            closeLabel="Close modal"
+            onClose={handleClose}
+            footer={
+                <>
+                    <Button
                         type="button"
-                        onClick={() => !editingInProgress && onClose()}
-                        style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', fontSize: '1.25rem', cursor: 'pointer' }}
-                        aria-label="Close modal"
+                        variant="secondary"
+                        onClick={handleClose}
+                        disabled={editingInProgress}
                     >
-                        ✕
-                    </button>
+                        Cancel
+                    </Button>
+                    <Button
+                        type="submit"
+                        form={formId}
+                        variant="go"
+                        disabled={editingInProgress || !singerName.trim() || !songTitle.trim()}
+                    >
+                        {editingInProgress ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                </>
+            }
+        >
+            <form id={formId} class="kj-dialog-stack" onSubmit={handleSave}>
+                <div>
+                    <label htmlFor={singerId} class="kj-dialog-label kj-dialog-label--micro">
+                        Singer Name *
+                    </label>
+                    <input
+                        id={singerId}
+                        type="text"
+                        class="kj-dialog-input"
+                        value={singerName}
+                        onInput={e => setSingerName(e.target.value)}
+                        placeholder="Enter singer name..."
+                        required
+                    />
                 </div>
 
-                <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                    <div class="kj-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                    <div>
-                        <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 'var(--space-1)' }}>
-                            Singer Name *
-                        </label>
-                        <input
-                            type="text"
-                            value={singerName}
-                            onInput={e => setSingerName(e.target.value)}
-                            placeholder="Enter singer name..."
-                            required
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-sm)',
-                                padding: 'var(--space-2) var(--space-3)',
-                                background: 'var(--color-surface-alt)',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--color-text)',
-                                boxSizing: 'border-box',
-                            }}
-                        />
-                    </div>
+                <div>
+                    <label htmlFor={titleId} class="kj-dialog-label kj-dialog-label--micro">
+                        Song Title *
+                    </label>
+                    <input
+                        id={titleId}
+                        type="text"
+                        class="kj-dialog-input"
+                        value={songTitle}
+                        onInput={e => setSongTitle(e.target.value)}
+                        placeholder="e.g. Bohemian Rhapsody"
+                        required
+                    />
+                </div>
 
-                    <div>
-                        <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 'var(--space-1)' }}>
-                            Song Title *
-                        </label>
-                        <input
-                            type="text"
-                            value={songTitle}
-                            onInput={e => setSongTitle(e.target.value)}
-                            placeholder="e.g. Bohemian Rhapsody"
-                            required
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-sm)',
-                                padding: 'var(--space-2) var(--space-3)',
-                                background: 'var(--color-surface-alt)',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--color-text)',
-                                boxSizing: 'border-box',
-                            }}
-                        />
-                    </div>
+                <div>
+                    <label htmlFor={artistId} class="kj-dialog-label kj-dialog-label--micro">
+                        Artist Name
+                    </label>
+                    <input
+                        id={artistId}
+                        type="text"
+                        class="kj-dialog-input"
+                        value={songArtist}
+                        onInput={e => setSongArtist(e.target.value)}
+                        placeholder="e.g. Queen"
+                    />
+                </div>
 
-                    <div>
-                        <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 'var(--space-1)' }}>
-                            Artist Name
-                        </label>
-                        <input
-                            type="text"
-                            value={songArtist}
-                            onInput={e => setSongArtist(e.target.value)}
-                            placeholder="e.g. Queen"
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-sm)',
-                                padding: 'var(--space-2) var(--space-3)',
-                                background: 'var(--color-surface-alt)',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--color-text)',
-                                boxSizing: 'border-box',
-                            }}
-                        />
+                <div>
+                    <div class="kj-dialog-label kj-dialog-label--micro">
+                        Key / Pitch Change ({keyChange === 0 ? 'Standard' : (keyChange > 0 ? `+${keyChange}♯` : `${keyChange}♭`)})
                     </div>
+                    <div class="kj-pitch-list">
+                        {QUICK_KEY_OFFSETS.map(offset => (
+                            <button
+                                key={offset}
+                                type="button"
+                                class={`kj-pitch-btn${keyChange === offset ? ' is-active' : ''}`}
+                                aria-pressed={keyChange === offset}
+                                onClick={() => setKeyChange(offset)}
+                            >
+                                {offset === 0 ? '0 (Standard)' : (offset > 0 ? `+${offset}♯` : `${offset}♭`)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
 
-                    <div>
-                        <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 'var(--space-1)' }}>
-                            Key / Pitch Change ({keyChange === 0 ? 'Standard' : (keyChange > 0 ? `+${keyChange}♯` : `${keyChange}♭`)})
-                        </label>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', alignItems: 'center' }}>
-                            {QUICK_KEY_OFFSETS.map(offset => (
-                                <button
-                                    key={offset}
-                                    type="button"
-                                    onClick={() => setKeyChange(offset)}
-                                    style={{
-                                        background: keyChange === offset ? 'var(--color-accent)' : 'var(--color-surface-alt)',
-                                        border: `var(--border-width) solid ${keyChange === offset ? 'var(--color-ink-dark)' : 'var(--color-border)'}`,
-                                        color: keyChange === offset ? 'var(--color-on-accent)' : 'var(--color-text-dim)',
-                                        borderRadius: 'var(--radius-btn)',
-                                        padding: '4px 12px',
-                                        fontSize: 'var(--text-xs)',
-                                        cursor: 'pointer',
-                                        fontWeight: keyChange === offset ? 'bold' : 'normal',
-                                        transition: 'all 0.15s ease',
-                                    }}
-                                >
-                                    {offset === 0 ? '0 (Standard)' : (offset > 0 ? `+${offset}♯` : `${offset}♭`)}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 'var(--space-1)' }}>
-                            Singer Notes / Instructions
-                        </label>
-                        <input
-                            type="text"
-                            value={notes}
-                            onInput={e => setNotes(e.target.value)}
-                            placeholder="e.g. Duet with friend, Birthday shoutout..."
-                            style={{
-                                width: '100%',
-                                fontSize: 'var(--text-sm)',
-                                padding: 'var(--space-2) var(--space-3)',
-                                background: 'var(--color-surface-alt)',
-                                border: '1px solid var(--color-border)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--color-text)',
-                                boxSizing: 'border-box',
-                            }}
-                        />
-                    </div>
-
-                    </div>
-
-                    <div class="kj-modal-footer">
-                        <button
-                            type="button"
-                            class="btn btn-secondary"
-                            onClick={onClose}
-                            disabled={editingInProgress}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            class="btn btn-go"
-                            disabled={editingInProgress || !singerName.trim() || !songTitle.trim()}
-                        >
-                            {editingInProgress ? 'Saving...' : 'Save Changes'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                <div>
+                    <label htmlFor={notesId} class="kj-dialog-label kj-dialog-label--micro">
+                        Singer Notes / Instructions
+                    </label>
+                    <input
+                        id={notesId}
+                        type="text"
+                        class="kj-dialog-input"
+                        value={notes}
+                        onInput={e => setNotes(e.target.value)}
+                        placeholder="e.g. Duet with friend, Birthday shoutout..."
+                    />
+                </div>
+            </form>
+        </Sheet>
     )
 }

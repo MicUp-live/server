@@ -269,7 +269,7 @@ export function useHostQueueMutations({
             const cleanText = text.trim()
             await api.patch(`/events/${currentEvent.id}`, { announcement: cleanText })
             setEvents(prev => prev.map(ev => ev.id === currentEvent.id ? { ...ev, announcement: cleanText } : ev))
-            showToast(cleanText ? 'Shout-Out announcement broadcast live! 📢' : 'Announcement cleared')
+            showToast(cleanText ? 'Shout-Out announcement broadcast live!' : 'Announcement cleared')
             return true
         } catch {
             showToast('Failed to broadcast announcement', 'error')
@@ -319,7 +319,7 @@ export function useHostQueueMutations({
         try {
             const updated = await api.patch(`/events/${currentEvent.id}`, { current_round: nextRound })
             setEvents(prev => prev.map(e => e.id === currentEvent.id ? updated : e))
-            showToast(`Advanced to Round ${nextRound}! 🔄`)
+            showToast(`Advanced to Round ${nextRound}!`)
             refreshQueue?.(true)
         } catch {
             showToast('Failed to advance round', 'error')

@@ -1,4 +1,8 @@
-import { useState, useEffect, useMemo } from 'preact/hooks'
+import { useState, useEffect, useMemo, useId } from 'preact/hooks'
+import { Sheet } from '../../../components/ui/Sheet.jsx'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import './QueueDialogs.css'
 
 export const MIN_SINGER_WEIGHT = -10
 export const MAX_SINGER_WEIGHT = 10
@@ -66,6 +70,12 @@ function compareSingerRows(a, b) {
     return a.displayName.localeCompare(b.displayName)
 }
 
+function weightSignClass(weight) {
+    if (weight > 0) return ' is-pos'
+    if (weight < 0) return ' is-neg'
+    return ''
+}
+
 export function SingerWeightsModal({
     isOpen,
     onClose,
@@ -75,6 +85,7 @@ export function SingerWeightsModal({
     onSaveSingerWeights,
     savingWeights = false,
 }) {
+    const formId = useId()
     const [draftWeights, setDraftWeights] = useState({})
     const [initialOrderWeights, setInitialOrderWeights] = useState({})
     const [extraNames, setExtraNames] = useState({})
@@ -175,267 +186,179 @@ export function SingerWeightsModal({
     const activeWeightCount = Object.keys(sanitizeSingerWeightsPayload(draftWeights)).length
 
     return (
-        <div
-            class="modal-overlay"
-            onClick={onClose}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="singer-weights-title"
-        >
-            <div
-                class="modal-sheet"
-                onClick={e => e.stopPropagation()}
-                style={{ maxWidth: '560px' }}
-            >
-                <div class="modal-drag-handle" aria-hidden="true" />
-                <div class="kj-modal-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                        <span style={{ fontSize: '1.35rem' }} aria-hidden="true">⚖️</span>
-                        <h3 id="singer-weights-title" style={{ margin: 0 }}>Private Singer Weights</h3>
-                    </div>
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        onClick={onClose}
-                        aria-label="Close singer weights modal"
-                    >
-                        ✕
-                    </button>
-                </div>
-
-                <form
-                    onSubmit={handleSubmit}
-                    aria-labelledby="singer-weights-title"
-                    style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}
-                >
-                    <div class="kj-modal-body">
-                        <div style={{
-                            padding: 'var(--space-3)',
-                            borderRadius: 'var(--radius-md)',
-                            background: 'var(--color-surface-alt)',
-                            border: '1px solid var(--color-border)',
-                            marginBottom: 'var(--space-4)',
-                            fontSize: 'var(--text-xs)',
-                            color: 'var(--color-text-muted)',
-                            lineHeight: 1.5,
-                        }}>
-                            <strong style={{ color: 'var(--color-text)' }}>🔒 Private to host</strong> — never shown to singers or on the stage TV.
-                            Positive values (<code>+1</code> to <code>+10</code>) gently boost VIPs; negative values (<code>-1</code> to <code>-10</code>) quietly cool down singers within their cycle without breaking the 3-song stage lock.
-                        </div>
-
-                        {/* Add singer by name */}
-                        <div style={{ marginBottom: 'var(--space-4)' }}>
-                            <label
-                                for="singer-weight-name"
-                                style={{
-                                    display: 'block',
-                                    fontSize: 'var(--text-xs)',
-                                    fontWeight: 'var(--font-bold)',
-                                    color: 'var(--color-text)',
-                                    marginBottom: 'var(--space-1)',
-                                }}
+        <Sheet
+            open
+            size="md"
+            title="Private Singer Weights"
+            labelledBy="singer-weights-title"
+            closeLabel="Close singer weights modal"
+            onClose={onClose}
+            footer={
+                <div class="kj-footer-split">
+                    <div>
+                        {activeWeightCount > 0 && (
+                            <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={handleClearAll}
                             >
-                                Add or pre-set a singer
-                            </label>
-                            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', alignItems: 'center' }}>
-                                <input
-                                    id="singer-weight-name"
-                                    name="new_singer_name"
-                                    type="text"
-                                    value={newSingerName}
-                                    onInput={e => {
-                                        setNewSingerName(e.currentTarget.value)
-                                        if (addError) setAddError('')
-                                    }}
-                                    onKeyDown={e => {
-                                        if (e.key === 'Enter' && !e.isComposing) {
-                                            e.preventDefault()
-                                            handleAddSinger()
-                                        }
-                                    }}
-                                    placeholder="Singer name (e.g. Birthday Sarah)"
-                                    maxLength={60}
-                                    aria-describedby="singer-weight-help"
-                                    aria-invalid={addError ? 'true' : undefined}
-                                    style={{
-                                        flex: '1 1 180px',
-                                        minHeight: '40px',
-                                        padding: 'var(--space-2) var(--space-3)',
-                                        fontSize: 'max(1rem, 1em)',
-                                        borderRadius: 'var(--radius-md)',
-                                        border: `1px solid ${addError ? 'var(--color-danger)' : 'var(--color-border)'}`,
-                                        background: 'var(--color-surface-alt)',
-                                        color: 'var(--color-text)',
-                                    }}
-                                />
-                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                    <button
-                                        type="button"
-                                        class="btn btn-secondary btn-sm"
-                                        onClick={() => setNewSingerWeight(w => clampSingerWeight(w - 1))}
-                                        disabled={newSingerWeight <= MIN_SINGER_WEIGHT}
-                                        aria-label="Decrease new singer weight"
-                                    >
-                                        −
-                                    </button>
-                                    <span style={{
-                                        minWidth: '36px',
-                                        textAlign: 'center',
-                                        fontSize: 'var(--text-sm)',
-                                        fontWeight: 'var(--font-bold)',
-                                        color: newSingerWeight > 0 ? 'var(--color-success)' : (newSingerWeight < 0 ? 'var(--color-danger)' : 'var(--color-text-dim)'),
-                                    }}>
-                                        {newSingerWeight > 0 ? `+${newSingerWeight}` : newSingerWeight}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        class="btn btn-secondary btn-sm"
-                                        onClick={() => setNewSingerWeight(w => clampSingerWeight(w + 1))}
-                                        disabled={newSingerWeight >= MAX_SINGER_WEIGHT}
-                                        aria-label="Increase new singer weight"
-                                    >
-                                        +
-                                    </button>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="btn btn-secondary btn-sm"
-                                    onClick={handleAddSinger}
-                                    style={{ minHeight: '40px' }}
-                                >
-                                    Add
-                                </button>
-                            </div>
-                            <div
-                                id="singer-weight-help"
-                                role="status"
-                                aria-live="polite"
-                                style={{
-                                    marginTop: 'var(--space-1)',
-                                    fontSize: 'var(--text-xs)',
-                                    color: addError ? 'var(--color-danger)' : 'var(--color-text-dim)',
-                                }}
-                            >
-                                {addError || 'Matched by singer name (case-insensitive). Takes effect on future queue placements.'}
-                            </div>
-                        </div>
-
-                        {/* Singer list */}
-                        {singerRows.length === 0 ? (
-                            <div style={{
-                                textAlign: 'center',
-                                padding: 'var(--space-6)',
-                                borderRadius: 'var(--radius-md)',
-                                border: '1px dashed var(--color-border)',
-                                color: 'var(--color-text-dim)',
-                                fontSize: 'var(--text-sm)',
-                            }}>
-                                No singers in tonight's show yet. Add a singer above to pre-set a VIP boost.
-                            </div>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                                {singerRows.map(row => {
-                                    const badgeColor = row.weight > 0
-                                        ? 'var(--color-success)'
-                                        : (row.weight < 0 ? 'var(--color-danger)' : 'var(--color-text-dim)')
-                                    return (
-                                        <div
-                                            key={row.key}
-                                            style={{
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
-                                                gap: 'var(--space-2)',
-                                                padding: 'var(--space-2) var(--space-3)',
-                                                borderRadius: 'var(--radius-md)',
-                                                background: row.isFocused ? 'var(--color-accent-tint)' : 'var(--color-surface-alt)',
-                                                border: `1px solid ${row.isFocused ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                                            }}
-                                        >
-                                            <div style={{ minWidth: 0, flex: 1 }}>
-                                                <div style={{
-                                                    fontSize: 'var(--text-sm)',
-                                                    fontWeight: 'var(--font-bold)',
-                                                    color: 'var(--color-text)',
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap',
-                                                }}>
-                                                    {row.displayName}
-                                                </div>
-                                                <div style={{ fontSize: 'var(--text-xs)', color: badgeColor, fontWeight: 'var(--font-semibold)' }}>
-                                                    {formatWeightLabel(row.weight)}
-                                                </div>
-                                            </div>
-                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-secondary btn-sm"
-                                                    onClick={() => adjustWeight(row.key, -1)}
-                                                    disabled={row.weight <= MIN_SINGER_WEIGHT}
-                                                    aria-label={`Decrease weight for ${row.displayName}`}
-                                                >
-                                                    −
-                                                </button>
-                                                <span style={{
-                                                    minWidth: '34px',
-                                                    textAlign: 'center',
-                                                    fontSize: 'var(--text-sm)',
-                                                    fontWeight: 'var(--font-bold)',
-                                                    color: badgeColor,
-                                                }}>
-                                                    {row.weight > 0 ? `+${row.weight}` : row.weight}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-secondary btn-sm"
-                                                    onClick={() => adjustWeight(row.key, 1)}
-                                                    disabled={row.weight >= MAX_SINGER_WEIGHT}
-                                                    aria-label={`Increase weight for ${row.displayName}`}
-                                                >
-                                                    +
-                                                </button>
-                                                {row.weight !== 0 && (
-                                                    <button
-                                                        type="button"
-                                                        class="btn btn-secondary btn-sm"
-                                                        onClick={() => resetWeight(row.key)}
-                                                        aria-label={`Reset weight for ${row.displayName} to 0`}
-                                                        title="Reset to 0"
-                                                    >
-                                                        Reset
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )
-                                })}
-                            </div>
+                                Clear All ({activeWeightCount})
+                            </Button>
                         )}
                     </div>
-
-                    <div class="kj-modal-footer" style={{ justifyContent: 'space-between' }}>
-                        <div>
-                            {activeWeightCount > 0 && (
-                                <button
-                                    type="button"
-                                    class="btn btn-secondary btn-sm"
-                                    onClick={handleClearAll}
-                                    style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }}
-                                >
-                                    Clear All ({activeWeightCount})
-                                </button>
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                            <button type="button" class="btn btn-secondary" onClick={onClose}>Cancel</button>
-                            <button type="submit" class="btn btn-primary" disabled={savingWeights}>
-                                {savingWeights ? 'Saving...' : 'Save Weights'}
-                            </button>
-                        </div>
+                    <div class="kj-footer-actions">
+                        <Button type="button" variant="secondary" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" form={formId} variant="main" disabled={savingWeights}>
+                            {savingWeights ? 'Saving...' : 'Save Weights'}
+                        </Button>
                     </div>
-                </form>
-            </div>
-        </div>
+                </div>
+            }
+        >
+            <form
+                id={formId}
+                class="kj-dialog-stack"
+                onSubmit={handleSubmit}
+                aria-labelledby="singer-weights-title"
+            >
+                <div class="kj-dialog-panel">
+                    <div class="kj-dialog-check-desc kj-dialog-check-desc--flush">
+                        <strong class="kj-dialog-check-title">
+                            <Icon name="lock" size={14} />
+                            Private to host
+                        </strong>{' '}
+                        — never shown to singers or on the stage TV.
+                        Positive values (<code>+1</code> to <code>+10</code>) gently boost VIPs; negative values (<code>-1</code> to <code>-10</code>) quietly cool down singers within their cycle without breaking the 3-song stage lock.
+                    </div>
+                </div>
+
+                <div>
+                    <label htmlFor="singer-weight-name" class="kj-dialog-label">
+                        Add or pre-set a singer
+                    </label>
+                    <div class="kj-weights-add-row">
+                        <input
+                            id="singer-weight-name"
+                            name="new_singer_name"
+                            type="text"
+                            class={`kj-dialog-input${addError ? ' has-error' : ''}`}
+                            value={newSingerName}
+                            onInput={e => {
+                                setNewSingerName(e.currentTarget.value)
+                                if (addError) setAddError('')
+                            }}
+                            onKeyDown={e => {
+                                if (e.key === 'Enter' && !e.isComposing) {
+                                    e.preventDefault()
+                                    handleAddSinger()
+                                }
+                            }}
+                            placeholder="Singer name (e.g. Birthday Sarah)"
+                            maxLength={60}
+                            aria-describedby="singer-weight-help"
+                            aria-invalid={addError ? 'true' : undefined}
+                        />
+                        <div class="kj-weights-stepper">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setNewSingerWeight(w => clampSingerWeight(w - 1))}
+                                disabled={newSingerWeight <= MIN_SINGER_WEIGHT}
+                                aria-label="Decrease new singer weight"
+                            >
+                                −
+                            </Button>
+                            <span class={`kj-weights-val${weightSignClass(newSingerWeight)}`}>
+                                {newSingerWeight > 0 ? `+${newSingerWeight}` : newSingerWeight}
+                            </span>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setNewSingerWeight(w => clampSingerWeight(w + 1))}
+                                disabled={newSingerWeight >= MAX_SINGER_WEIGHT}
+                                aria-label="Increase new singer weight"
+                            >
+                                +
+                            </Button>
+                        </div>
+                        <Button type="button" variant="secondary" size="sm" onClick={handleAddSinger}>
+                            Add
+                        </Button>
+                    </div>
+                    <div
+                        id="singer-weight-help"
+                        role="status"
+                        aria-live="polite"
+                        class={`kj-weights-help${addError ? ' has-error' : ''}`}
+                    >
+                        {addError || 'Matched by singer name (case-insensitive). Takes effect on future queue placements.'}
+                    </div>
+                </div>
+
+                {singerRows.length === 0 ? (
+                    <div class="kj-weights-empty">
+                        No singers in tonight's show yet. Add a singer above to pre-set a VIP boost.
+                    </div>
+                ) : (
+                    <div class="kj-dialog-stack kj-dialog-stack--xs">
+                        {singerRows.map(row => {
+                            const signCls = weightSignClass(row.weight)
+                            return (
+                                <div key={row.key} class={`kj-weights-row${row.isFocused ? ' is-focused' : ''}`}>
+                                    <div class="kj-weights-row__meta">
+                                        <div class="kj-weights-row__name">{row.displayName}</div>
+                                        <div class={`kj-weights-row__label${signCls}`}>
+                                            {formatWeightLabel(row.weight)}
+                                        </div>
+                                    </div>
+                                    <div class="kj-weights-stepper">
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => adjustWeight(row.key, -1)}
+                                            disabled={row.weight <= MIN_SINGER_WEIGHT}
+                                            aria-label={`Decrease weight for ${row.displayName}`}
+                                        >
+                                            −
+                                        </Button>
+                                        <span class={`kj-weights-val${signCls}`}>
+                                            {row.weight > 0 ? `+${row.weight}` : row.weight}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => adjustWeight(row.key, 1)}
+                                            disabled={row.weight >= MAX_SINGER_WEIGHT}
+                                            aria-label={`Increase weight for ${row.displayName}`}
+                                        >
+                                            +
+                                        </Button>
+                                        {row.weight !== 0 && (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() => resetWeight(row.key)}
+                                                aria-label={`Reset weight for ${row.displayName} to 0`}
+                                                title="Reset to 0"
+                                            >
+                                                Reset
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </div>
+                )}
+            </form>
+        </Sheet>
     )
 }

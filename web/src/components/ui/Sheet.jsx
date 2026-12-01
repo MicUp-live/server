@@ -29,6 +29,7 @@ export function Sheet({
     title,
     subtitle,
     onClose,
+    closeLabel = 'Close',
     footer,
     size = 'md',
     tone = 'default',
@@ -45,23 +46,30 @@ export function Sheet({
     const titleId = labelledBy || fallbackTitleId
 
     useLayoutEffect(() => {
-        if (!open) return undefined
+        if (!open || typeof document === 'undefined') return undefined
         const panel = panelRef.current
+        if (!panel) return undefined
         const onKey = (e) => {
             if (e.isComposing || e.defaultPrevented) return
-            const sheets = document.querySelectorAll('.ui-sheet[aria-modal="true"]')
-            if (sheets[sheets.length - 1] !== panel) return
+            const sheets = typeof document.querySelectorAll === 'function'
+                ? document.querySelectorAll('.ui-sheet[aria-modal="true"]')
+                : []
+            if (sheets.length > 0 && sheets[sheets.length - 1] !== panel) return
             if (e.key === 'Tab') containTab(e, panel)
             if (e.key === 'Escape' && closeRef.current) {
                 e.preventDefault()
                 closeRef.current()
             }
         }
-        document.addEventListener('keydown', onKey)
+        if (typeof document.addEventListener === 'function') {
+            document.addEventListener('keydown', onKey)
+        }
         const prev = document.activeElement
-        panel.focus()
+        panel.focus?.()
         return () => {
-            document.removeEventListener('keydown', onKey)
+            if (typeof document.removeEventListener === 'function') {
+                document.removeEventListener('keydown', onKey)
+            }
             if (prev?.isConnected) prev.focus?.()
         }
     }, [open])
@@ -99,7 +107,7 @@ export function Sheet({
                             {subtitle && <p class="ui-sheet__subtitle">{subtitle}</p>}
                         </div>
                         {onClose && (
-                            <button type="button" class="ui-sheet__close" onClick={onClose} aria-label="Close">
+                            <button type="button" class="ui-sheet__close" onClick={onClose} aria-label={closeLabel}>
                                 <Icon name="x" size={20} />
                             </button>
                         )}

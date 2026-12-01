@@ -6,6 +6,7 @@
  * - As a singer whose phone went offline, I want my spot to refresh when I reconnect so that I know where I stand.
  * - As a singer, I want to see when the show has ended so that I stop waiting.
  * - As a host, I want to restart an ended show without clearing the queue so that a mistaken End doesn't cost anyone their spot.
+ * - As a host, I want saved queue links to reopen the show they point to so that I can find its rotation again.
  *
  * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
  */
@@ -45,6 +46,7 @@ export async function run(runner, config) {
   }
 
   let show
+  let otherShow
   let songNumber = 0
   let singerOffline = false
 
@@ -136,6 +138,24 @@ export async function run(runner, config) {
       ['host', 'stage', 'Blake']
     )
 
+    otherShow = await createShowViaUI(host, { venueName: 'Another Vignette Show', songbookName: config.songbookName })
+    for (const prefix of ['/kj/queue', '/kj/queue/event']) {
+      await host.page.goto(`/kj/queue?id=${encodeURIComponent(otherShow.eventId)}`)
+      await host.page.getByTestId('host-join-code').filter({ hasText: otherShow.joinCode }).waitFor()
+      await host.page.evaluate((destination) => {
+        window.history.pushState({}, '', destination)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }, `${prefix}/${encodeURIComponent(show.eventId)}`)
+      await host.page.getByTestId('host-join-code').filter({ hasText: show.joinCode }).waitFor()
+      await host.page.getByRole('button', { name: /Restart Show$/ }).waitFor()
+    }
+    await runner.snap(
+      'legacy-queue-links',
+      'Saved queue links reopen the intended show',
+      'Both legacy URLs select the ended show while another show is live.',
+      ['host']
+    )
+
     await host.page.getByRole('button', { name: /Restart Show$/ }).click()
     const restartDialog = host.page.getByRole('dialog', { name: /Restart/ })
     await restartDialog.getByRole('checkbox', { name: /Start with a fresh queue/ }).uncheck()
@@ -168,8 +188,12 @@ export async function run(runner, config) {
     )
   } finally {
     if (singerOffline) await singers.Blake.context.setOffline(false)
-    if (show && !config.keepEvent) {
-      await hostDeleteEventViaApi(host, show.eventId, Array.from(runner.actors.values()))
+    for (const fixture of [otherShow, config.keepEvent ? null : show].filter(Boolean)) {
+      try {
+        await hostDeleteEventViaApi(host, fixture.eventId, Array.from(runner.actors.values()))
+      } catch (error) {
+        runner.recordFinding({ severity: 'high', category: 'cleanup.event', actor: 'host', message: error.message })
+      }
     }
   }
 }

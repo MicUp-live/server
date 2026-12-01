@@ -46,6 +46,11 @@ export async function run(runner, config) {
     await ensureHostLoggedIn(host, { email: config.hostEmail, password: config.hostPassword })
     songbook = await createSongbookViaUI(host, bookName)
     let card = page.locator('.kj-songbook-card').filter({ hasText: bookName })
+    const latestImport = new RegExp(`/songbooks/${songbook.id}/import-jobs/latest$`)
+    const clearFirstJobLookup = runner.expectFailure({ actor: 'host', method: 'GET', status: 404, url: latestImport })
+    const firstJobLookup = page.waitForResponse((response) =>
+      response.request().method() === 'GET' && latestImport.test(response.url())
+    )
 
     const basePreview = await uploadCsv(
       page,
@@ -59,13 +64,17 @@ export async function run(runner, config) {
       ].join('\n'),
       3
     )
+    const noPriorJob = await firstJobLookup
+    assert.equal(noPriorJob.status(), 404, 'A new songbook has no previous import job')
+    assert.equal((await noPriorJob.text()).trim(), 'no import job')
     await basePreview.getByText('Base Track One').waitFor()
     await runner.snap(
       'import-preview-reviewed',
       'Host reviews a parsed catalog file',
-      'Three locally generated CSV rows are parsed and shown in the import audit before submission.',
+      'A new book has no prior import job. Three locally generated CSV rows appear in the audit before submission.',
       ['host']
     )
+    clearFirstJobLookup()
     await page.getByRole('button', { name: 'Import 3 Songs' }).click()
     await card.getByText('3 songs').waitFor({ timeout: 60000 })
 

@@ -181,7 +181,7 @@ empty `GET /import-jobs/latest` lookup before the first import.
 
 ### Manual Vignette: Songbook Collaboration
 
-**Status:** Not yet executed. This is manual by choice; do not build a mail-capture fixture for it.
+**Status (2026-11-30):** Passed on an isolated local API and separate disposable browser accounts. The invitee previewed and accepted the link, edited the catalog, and launched a show. The owner saw the linked-show deletion warning and cancelled it. Removing edit permission returned `403` for catalog writes. Removing the grant returned `404` and removed the shared book from the collaborator's library while the live show stayed available.
 
 **Setup:** Use an isolated local backend with its own development log sender and
 two dedicated, email-verified host accounts in separate browser sessions. Use a
@@ -203,7 +203,7 @@ Do not use production resources or reset local data.
    `POST /api/v1/songbooks/{id}/songs` request for the test book and verify
    `403`; UI visibility alone does not establish authorization.
 4. As owner, remove the collaborator and confirm the book is no longer listed
-   for that host and a new catalog write is denied. Any already active or paused
+   for that host and a new catalog write returns `404`. Any already active or paused
    collaborator show may still finish; do not assert that revocation ends it.
    Delete only the temporary show, songbook, and dedicated accounts created for
    this vignette. Record outcomes without secrets.
@@ -216,6 +216,6 @@ remain the primary evidence for authorization and commit-time revocation races.
 - **Evidence boundary (VB1):** Browser vignettes cover observable cross-boundary user journeys such as replacement-import confirmation and catalog results, reconnect/recovery, and isolated account export/deletion and show restart. Invitation acceptance and permission changes are manual. Prioritize user journeys over testing internals through the UI.
 - Deterministic backend and real PostgreSQL 16 tests remain the primary evidence for concurrent admission, transaction conflicts, migrations, and publication fencing. Browser scenarios can illustrate outcomes but cannot prove those guarantees. Tier 1 show policies are covered by `show-policies`; add browser coverage for catalog comparison when implemented, not before.
 - The new browser assertions cover the previously listed kiosk, multi-round Round Robin, admission limit/cooldown, host reorder, and reconnect scenarios against local services. They do not prove concurrency/transaction guarantees; those remain covered by backend tests in C02/C03.
-- The collaboration manual vignette has not been run. Songbook vignettes do not cover all replacement/pruning paths or catalog recovery failures. Account deletion covers one successful cascade, not partial failures or recovery.
+- Songbook vignettes do not cover all replacement/pruning paths or catalog recovery failures. Account deletion covers one successful cascade, with partial failure and recovery covered at the backend contract boundary.
 - C09 still needs targeted checks for unchanged polling responses, long backoff, stale event results, and cleanup across every view lifecycle.
 - C11 is partial: `show-policies` covers the Tier 1 swap/defer/disable journeys; capability-token separation, write-in fencing, and idempotency replay remain backend evidence. Policies beyond Tier 1 are not implemented.

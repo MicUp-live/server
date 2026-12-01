@@ -89,27 +89,9 @@ export async function run(runner, config) {
       )
       await host.page.getByRole('button', { name: /\+ Add Song/ }).click()
       assert.ok((await added).ok(), `Added ${title}`)
-      const songCard = host.page.locator('.kj-sm-song-card').filter({ hasText: title }).filter({ hasText: disc || title }).first()
-      const shown = await songCard.waitFor({ timeout: 10000 }).then(() => true, () => false)
-      if (!shown) {
-        // Known race: a catalog publish can land between the add and the list reload, so the new
-        // song is missing until Manage Songs is reopened. Record it and carry on.
-        runner.recordFinding({
-          severity: 'info',
-          category: 'catalog.added_song_lagged',
-          actor: 'host',
-          message: `"${title}" was saved but missing from Manage Songs until it was reopened`,
-        })
-        let reopened = false
-        for (let attempt = 0; attempt < 4 && !reopened; attempt++) {
-          await host.page.waitForTimeout(2500)
-          await host.page.getByRole('button', { name: '← Back' }).click()
-          await bookCard.getByRole('button', { name: 'Manage Songs' }).click()
-          reopened = await songCard.waitFor({ timeout: 4000 }).then(() => true, () => false)
-          await host.page.waitForTimeout(500)
-        }
-        assert.ok(reopened, `"${title}" shows in Manage Songs after reopening`)
-      }
+      const songCard = host.page.locator('.kj-sm-song-card').filter({ hasText: title }).filter({ hasText: disc || title })
+      await songCard.first().waitFor({ timeout: 10000 })
+      assert.equal(await songCard.count(), 1, `"${title}" appears once without reopening Manage Songs`)
     }
     await host.page.getByRole('button', { name: '← Back' }).click()
     await bookCard.getByRole('button', { name: `More actions for ${bookName}` }).click()

@@ -103,6 +103,11 @@ export async function run(runner, config) {
     ])
     await submit('Avery', singers.Avery)
     await singerCloseQueueModal(singers.Avery)
+    const limitAlert = /already have 1 active request/i
+    const clearLimit = runner.expectFailure({
+      actor: 'Avery', method: 'POST', status: 409,
+      url: new RegExp(`/events/${show.eventId}/requests$`), alert: limitAlert,
+    })
     const limited = await singerSubmitWriteInSong(singers.Avery, {
       songTitle: `Vignette ${show.joinCode} Limited`,
       artistName: 'Vignette Admission',
@@ -111,12 +116,14 @@ export async function run(runner, config) {
     assert.equal(limited.status, 409)
     assert.equal(limited.payload?.error, 'max_active_limit')
     assert.equal((await publicQueue(stage, show.eventId)).length, 1, 'Rejected limit request is not admitted')
+    await singers.Avery.page.getByRole('alert').filter({ hasText: limitAlert }).waitFor()
     await runner.snap(
       'active-request-limit',
       'Singer active-request limit is enforced',
       'With a one-request limit, a second active request is rejected without admission.',
       ['host', 'Avery']
     )
+    clearLimit()
 
     show = await createShowViaUI(host, {
       venueName: 'Vignette Admission Cooldown',
@@ -132,6 +139,11 @@ export async function run(runner, config) {
     ])
     await submit('Avery', singers.Avery)
     await singerOpenEvent(singers.CooldownProbe, show.eventId)
+    const cooldownAlert = /please wait \d+ second\(s\) before submitting another request/i
+    const clearCooldown = runner.expectFailure({
+      actor: 'cooldown-probe', method: 'POST', status: 429,
+      url: new RegExp(`/events/${show.eventId}/requests$`), alert: cooldownAlert,
+    })
     const cooledDown = await singerSubmitWriteInSong(singers.CooldownProbe, {
       songTitle: `Vignette ${show.joinCode} Cooldown`,
       artistName: 'Vignette Admission',
@@ -141,12 +153,14 @@ export async function run(runner, config) {
     assert.equal(cooledDown.payload?.error, 'submission_cooldown')
     assert.ok(cooledDown.payload?.seconds_remaining > 0)
     assert.equal((await publicQueue(stage, show.eventId)).length, 1, 'Rejected cooldown request is not admitted')
+    await singers.CooldownProbe.page.getByRole('alert').filter({ hasText: cooldownAlert }).waitFor()
     await runner.snap(
       'submission-cooldown',
       'Singer submission cooldown is enforced',
       'A second immediate request receives the configured cooldown response and remaining time.',
       ['host', 'cooldown-probe']
     )
+    clearCooldown()
   } finally {
     if (!config.keepEvent) {
       for (const show of shows.reverse()) {

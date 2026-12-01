@@ -5,48 +5,34 @@ import { setScreenName } from '../utils/screenNameStore'
 import { route } from 'preact-router'
 import { api } from '../api/client'
 import { ErrorBanner } from '../components/Banner'
+import { Button, Icon } from '../components/ui/index.js'
+import '../components/AccountDialogs.css'
 
 const MODE_COPY = {
     signin: {
-        title: '👤 Sign In',
+        icon: 'user',
+        title: 'Sign In',
         subtitle: 'Sign in with a biometric passkey or password',
         footerPrompt: "Don't have an account?",
         footerActionLabel: 'Register',
         nextMode: 'register',
     },
     register: {
-        title: '📝 Create Account',
+        icon: 'userPlus',
+        title: 'Create Account',
         subtitle: 'Create an account to host karaoke shows or save songbooks',
         footerPrompt: 'Already have an account?',
         footerActionLabel: 'Sign In',
         nextMode: 'signin',
     },
     forgot: {
-        title: '🔑 Reset Password',
+        icon: 'key',
+        title: 'Reset Password',
         subtitle: 'Enter your email to receive a password reset link',
         footerPrompt: 'Remember your password?',
         footerActionLabel: 'Back to Sign In',
         nextMode: 'signin',
     },
-}
-
-// Passkey is the one main action on the sign-in / register screen when the
-// browser supports it: solid mic yellow (.btn-main), no custom color.
-const PASSKEY_BUTTON_STYLE = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '10px',
-}
-
-const LINK_BUTTON_STYLE = {
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    color: 'var(--color-accent)',
-    padding: 0,
-    font: 'inherit',
-    textDecoration: 'underline',
 }
 
 function getInitialIsHost() {
@@ -162,41 +148,27 @@ async function submitForgotPassword({ email, setError, setSubmitting, setForgotS
     }
 }
 
-function PasskeySection({ supported, buttonId, marginBottom, onClick, disabled, loading, loadingLabel, idleLabel, caption, dividerLabel }) {
+function PasskeySection({ supported, buttonId, compact, onClick, disabled, loading, loadingLabel, idleLabel, caption, dividerLabel }) {
     if (!supported) return null
     return (
-        <div style={{ marginBottom }}>
-            <button
-                type="button"
+        <div class={compact ? 'auth-passkey-box--compact' : 'auth-passkey-box'}>
+            <Button
                 id={buttonId}
+                variant="main"
+                size="lg"
+                block
+                icon="key"
                 onClick={onClick}
                 disabled={disabled}
-                class="btn btn-main btn-lg btn-full"
-                style={PASSKEY_BUTTON_STYLE}
             >
-                <span style={{ fontSize: '1.25rem' }}>🔑</span>
-                <span>{loading ? loadingLabel : idleLabel}</span>
-            </button>
-            <p style={{
-                textAlign: 'center',
-                fontSize: '0.75rem',
-                color: 'var(--color-text-muted)',
-                marginTop: 'var(--space-2)',
-            }}>
-                {caption}
-            </p>
+                {loading ? loadingLabel : idleLabel}
+            </Button>
+            <p class="auth-passkey-caption">{caption}</p>
 
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                margin: 'var(--space-5) 0 var(--space-4) 0',
-                gap: 'var(--space-3)',
-            }}>
-                <div style={{ flex: 1, height: '1px', background: 'var(--color-border)' }} />
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    {dividerLabel}
-                </span>
-                <div style={{ flex: 1, height: '1px', background: 'var(--color-border)' }} />
+            <div class="auth-divider">
+                <div class="auth-divider__line" />
+                <span class="auth-divider__text">{dividerLabel}</span>
+                <div class="auth-divider__line" />
             </div>
         </div>
     )
@@ -220,7 +192,6 @@ function SignInView({
             <PasskeySection
                 supported={supported}
                 buttonId="btn-passkey-login"
-                marginBottom="var(--space-6)"
                 onClick={onPasskeyLogin}
                 disabled={busy}
                 loading={passkeyLoading}
@@ -231,34 +202,24 @@ function SignInView({
             />
 
             <form onSubmit={onSubmit} noValidate>
-                <label htmlFor="email" style={{
-                    display: 'block', marginBottom: 'var(--space-2)',
-                    color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-                }}>
-                    Email
-                </label>
+                <label htmlFor="email" class="auth-field-label">Email</label>
                 <input
                     type="email"
                     id="email"
+                    class="auth-input"
                     autocomplete="email"
                     maxLength={320}
                     placeholder="you@example.com"
                     value={email}
                     onInput={(e) => onEmailInput(e.target.value)}
-                    style={{ width: '100%', marginBottom: 'var(--space-4)' }}
                 />
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
-                    <label htmlFor="password" style={{
-                        margin: 0,
-                        color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-                    }}>
-                        Password
-                    </label>
+                <div class="auth-field-header">
+                    <label htmlFor="password" class="auth-field-label">Password</label>
                     <button
                         type="button"
                         onClick={onForgotClick}
-                        style={{ ...LINK_BUTTON_STYLE, fontSize: 'var(--text-xs)' }}
+                        class="auth-link-btn auth-link-btn--sm"
                     >
                         Forgot password?
                     </button>
@@ -266,21 +227,23 @@ function SignInView({
                 <input
                     type="password"
                     id="password"
+                    class="auth-input--last"
                     autocomplete="current-password"
                     maxLength={128}
                     placeholder="Your password"
                     value={password}
                     onInput={(e) => onPasswordInput(e.target.value)}
-                    style={{ width: '100%', marginBottom: 'var(--space-6)' }}
                 />
 
-                <button
+                <Button
                     type="submit"
-                    class={`btn ${supported ? 'btn-secondary' : 'btn-main'} btn-lg btn-full`}
+                    variant={supported ? 'secondary' : 'main'}
+                    size="lg"
+                    block
                     disabled={busy}
                 >
                     {submitting ? 'Signing in...' : 'Sign In with Password'}
-                </button>
+                </Button>
             </form>
         </>
     )
@@ -304,51 +267,37 @@ function RegisterView({
     const busy = passkeyLoading || submitting
     return (
         <form onSubmit={onSubmit} noValidate>
-            <label htmlFor="display-name" style={{
-                display: 'block', marginBottom: 'var(--space-2)',
-                color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-            }}>
-                Screen Name / Stage Name <span style={{ color: 'var(--color-accent)' }}>*</span>
+            <label htmlFor="display-name" class="auth-field-label">
+                Screen Name / Stage Name <span class="acct-required">*</span>
             </label>
             <input
                 type="text"
                 id="display-name"
+                class="auth-input"
                 autocomplete="name"
                 maxLength={50}
                 placeholder="Your screen name (e.g. KJ Dave or Rockin Singer)"
                 value={displayName}
                 onInput={(e) => onDisplayNameInput(e.target.value)}
-                style={{ width: '100%', marginBottom: 'var(--space-4)' }}
                 required
             />
 
-            <label htmlFor="email" style={{
-                display: 'block', marginBottom: 'var(--space-2)',
-                color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-            }}>
-                Email Address <span style={{ color: 'var(--color-accent)' }}>*</span>
+            <label htmlFor="email" class="auth-field-label">
+                Email Address <span class="acct-required">*</span>
             </label>
             <input
                 type="email"
                 id="email"
+                class="auth-input"
                 autocomplete="email"
                 maxLength={320}
                 placeholder="you@example.com"
                 value={email}
                 onInput={(e) => onEmailInput(e.target.value)}
-                style={{ width: '100%', marginBottom: 'var(--space-4)' }}
                 required
             />
 
-            <label style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                marginBottom: 'var(--space-5)',
-                cursor: 'pointer',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--color-text)',
-            }}>
+            <label class="auth-checkbox-row">
                 <input
                     type="checkbox"
                     checked={isKjHost}
@@ -360,7 +309,7 @@ function RegisterView({
             <PasskeySection
                 supported={supported}
                 buttonId="btn-passkey-register"
-                marginBottom="var(--space-5)"
+                compact
                 onClick={onPasskeyRegister}
                 disabled={busy}
                 loading={passkeyLoading}
@@ -370,30 +319,27 @@ function RegisterView({
                 dividerLabel="or create with password"
             />
 
-            <label htmlFor="password" style={{
-                display: 'block', marginBottom: 'var(--space-2)',
-                color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-            }}>
-                Password
-            </label>
+            <label htmlFor="password" class="auth-field-label">Password</label>
             <input
                 type="password"
                 id="password"
+                class="auth-input--last"
                 autocomplete="new-password"
                 maxLength={128}
                 placeholder="At least 8 characters"
                 value={password}
                 onInput={(e) => onPasswordInput(e.target.value)}
-                style={{ width: '100%', marginBottom: 'var(--space-6)' }}
             />
 
-            <button
+            <Button
                 type="submit"
-                class={`btn ${supported ? 'btn-secondary' : 'btn-main'} btn-lg btn-full`}
+                variant={supported ? 'secondary' : 'main'}
+                size="lg"
+                block
                 disabled={busy}
             >
                 {submitting ? 'Creating account...' : 'Create Account with Password'}
-            </button>
+            </Button>
         </form>
     )
 }
@@ -401,31 +347,24 @@ function RegisterView({
 function ForgotPasswordView({ email, submitting, onEmailInput, onSubmit }) {
     return (
         <form onSubmit={onSubmit} noValidate>
-            <label htmlFor="email" style={{
-                display: 'block', marginBottom: 'var(--space-2)',
-                color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-            }}>
-                Account Email Address <span style={{ color: 'var(--color-accent)' }}>*</span>
+            <label htmlFor="email" class="auth-field-label">
+                Account Email Address <span class="acct-required">*</span>
             </label>
             <input
                 type="email"
                 id="email"
+                class="auth-input--last"
                 autocomplete="email"
                 maxLength={320}
                 placeholder="you@example.com"
                 value={email}
                 onInput={(e) => onEmailInput(e.target.value)}
-                style={{ width: '100%', marginBottom: 'var(--space-6)' }}
                 required
             />
 
-            <button
-                type="submit"
-                class="btn btn-primary btn-lg btn-full"
-                disabled={submitting}
-            >
+            <Button type="submit" variant="primary" size="lg" block disabled={submitting}>
                 {submitting ? 'Sending link...' : 'Send Password Reset Link'}
-            </button>
+            </Button>
         </form>
     )
 }
@@ -516,42 +455,26 @@ export function Login({ returnTo }) {
     }
 
     return (
-        <div class="container-narrow" style={{ paddingTop: 'var(--space-12)' }}>
-            <div class="card" style={{ maxWidth: '440px', margin: '0 auto' }}>
-                <h2 style={{ marginBottom: 'var(--space-2)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                    {copy.title}
+        <div class="container-narrow auth-page">
+            <div class="card auth-card">
+                <h2 class="auth-title">
+                    <Icon name={copy.icon} size={22} />
+                    <span>{copy.title}</span>
                 </h2>
-                <p style={{
-                    textAlign: 'center', color: 'var(--color-text-muted)',
-                    fontSize: 'var(--text-sm)', marginBottom: 'var(--space-6)',
-                }}>
-                    {copy.subtitle}
-                </p>
+                <p class="auth-subtitle">{copy.subtitle}</p>
 
                 {error && <ErrorBanner message={error} />}
                 {forgotSuccess && (
-                    <div style={{
-                        padding: 'var(--space-3) var(--space-4)',
-                        borderRadius: 'var(--radius-md)',
-                        background: 'var(--color-success-tint)',
-                        border: '1px solid var(--color-success-border)',
-                        color: 'var(--color-success)',
-                        fontSize: 'var(--text-sm)',
-                        marginBottom: 'var(--space-4)',
-                        textAlign: 'center',
-                    }}>
+                    <div class="acct-alert acct-alert--success">
                         {forgotSuccess}
                     </div>
                 )}
 
                 {modeView}
 
-                <p style={{
-                    textAlign: 'center', marginTop: 'var(--space-5)',
-                    fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)',
-                }}>
+                <p class="auth-footer-note">
                     {copy.footerPrompt}{' '}
-                    <button onClick={() => switchMode(copy.nextMode)} style={LINK_BUTTON_STYLE}>
+                    <button type="button" onClick={() => switchMode(copy.nextMode)} class="auth-link-btn">
                         {copy.footerActionLabel}
                     </button>
                 </p>

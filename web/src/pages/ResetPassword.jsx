@@ -2,6 +2,8 @@ import { useState } from 'preact/hooks'
 import { route } from 'preact-router'
 import { api } from '../api/client'
 import { ErrorBanner } from '../components/Banner'
+import { Button, Icon } from '../components/ui/index.js'
+import '../components/AccountDialogs.css'
 
 export function ResetPassword() {
     const [tokenFromLink] = useState(() => {
@@ -47,109 +49,87 @@ export function ResetPassword() {
     }
 
     return (
-        <div class="container-narrow" style={{ paddingTop: 'var(--space-12)' }}>
-            <div class="card" style={{ maxWidth: '440px', margin: '0 auto' }}>
-                <h2 style={{ marginBottom: 'var(--space-2)', textAlign: 'center' }}>
-                    🔑 Set New Password
+        <div class="container-narrow auth-page">
+            <div class="card auth-card">
+                <h2 class="auth-title">
+                    <Icon name="key" size={22} />
+                    <span>Set New Password</span>
                 </h2>
-                <p style={{
-                    textAlign: 'center', color: 'var(--color-text-muted)',
-                    fontSize: 'var(--text-sm)', marginBottom: 'var(--space-6)',
-                }}>
+                <p class="auth-subtitle">
                     Choose a secure new password for your MicUp account.
                 </p>
 
-                {error && <ErrorBanner message={error} style={{ marginBottom: 'var(--space-4)' }} />}
+                {error && <ErrorBanner message={error} />}
 
                 {success ? (
-                    <div style={{ textAlign: 'center', padding: 'var(--space-4) 0' }}>
-                        <div style={{ fontSize: '3rem', marginBottom: 'var(--space-2)' }}>🎉</div>
-                        <h3 style={{ margin: '0 0 var(--space-2) 0', color: 'var(--color-success)' }}>Password Updated!</h3>
-                        <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-6)' }}>
+                    <div class="acct-stack">
+                        <div class="auth-badge-circle auth-badge-circle--success">
+                            <Icon name="check" size={28} />
+                        </div>
+                        <h3 class="auth-verify-title auth-verify-title--success">Password Updated!</h3>
+                        <p class="auth-verify-copy">
                             Your password has been reset successfully. You can now sign in with your new credentials.
                         </p>
-                        <button
-                            type="button"
-                            class="btn btn-primary btn-lg btn-full"
-                            onClick={() => route('/login')}
-                        >
+                        <Button variant="primary" size="lg" block onClick={() => route('/login')}>
                             Sign In Now
-                        </button>
+                        </Button>
                     </div>
                 ) : (
                     <form onSubmit={handleSubmit}>
                         {!tokenFromLink && (
-                            <div style={{ marginBottom: 'var(--space-4)' }}>
-                                <label for="reset-token" style={{
-                                    display: 'block', marginBottom: 'var(--space-2)',
-                                    color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-                                }}>
+                            <div>
+                                <label for="reset-token" class="auth-field-label">
                                     Reset Token
                                 </label>
                                 <input
                                     type="text"
                                     id="reset-token"
+                                    class="auth-input"
                                     value={token}
                                     onInput={(e) => setToken(e.target.value)}
                                     placeholder="Paste token from email"
-                                    style={{ width: '100%' }}
                                     required
                                 />
                             </div>
                         )}
 
-                        <label for="new-password" style={{
-                            display: 'block', marginBottom: 'var(--space-2)',
-                            color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-                        }}>
+                        <label for="new-password" class="auth-field-label">
                             New Password
                         </label>
                         <input
                             type="password"
                             id="new-password"
+                            class="auth-input"
                             autocomplete="new-password"
                             maxLength={128}
                             placeholder="At least 8 characters"
                             value={password}
                             onInput={(e) => setPassword(e.target.value)}
-                            style={{ width: '100%', marginBottom: 'var(--space-4)' }}
                             required
                             autoFocus
                         />
 
-                        <label for="confirm-password" style={{
-                            display: 'block', marginBottom: 'var(--space-2)',
-                            color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
-                        }}>
+                        <label for="confirm-password" class="auth-field-label">
                             Confirm New Password
                         </label>
                         <input
                             type="password"
                             id="confirm-password"
+                            class="auth-input--last"
                             autocomplete="new-password"
                             maxLength={128}
                             placeholder="Re-enter your new password"
                             value={confirmPassword}
                             onInput={(e) => setConfirmPassword(e.target.value)}
-                            style={{ width: '100%', marginBottom: 'var(--space-6)' }}
                             required
                         />
 
-                        <button
-                            type="submit"
-                            class="btn btn-primary btn-lg btn-full"
-                            disabled={submitting}
-                        >
+                        <Button type="submit" variant="primary" size="lg" block disabled={submitting}>
                             {submitting ? 'Resetting password...' : 'Reset Password'}
-                        </button>
+                        </Button>
 
-                        <p style={{
-                            textAlign: 'center', marginTop: 'var(--space-5)',
-                            fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)',
-                        }}>
-                            <a href="/login" style={{ color: 'var(--color-accent)', textDecoration: 'underline' }}>
-                                Back to Sign In
-                            </a>
+                        <p class="auth-footer-note">
+                            <a href="/login">Back to Sign In</a>
                         </p>
                     </form>
                 )}

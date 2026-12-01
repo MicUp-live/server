@@ -45,7 +45,7 @@ export function Header({ currentPath = '' }) {
         setSendingVerification(true)
         try {
             await requestEmailVerification()
-            showToast('Verification email sent! Please check your inbox. ✉️')
+            showToast('Verification email sent! Please check your inbox.')
         } catch (err) {
             showToast(err.message || 'Failed to send verification email', 'error')
         } finally {
@@ -59,7 +59,7 @@ export function Header({ currentPath = '' }) {
         const nextIsHost = !currentUser?.is_host
         try {
             await toggleHostMode()
-            showToast(nextIsHost ? 'Switched to KJ Host mode! 🎤' : 'Switched to Singer mode! 🎵')
+            showToast(nextIsHost ? 'Switched to KJ Host mode!' : 'Switched to Singer mode!')
         } catch (err) {
             showToast(err.message || 'Failed to switch account mode', 'error')
         } finally {

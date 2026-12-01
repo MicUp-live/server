@@ -5,6 +5,7 @@ import {
     FAVORITE_ARTISTS_STORAGE_KEY,
     getFavoritesCount,
 } from '../utils/favoritesStore'
+import './AccountDialogs.css'
 
 export function normalizeHeaderPath(currentPath) {
     const activePath = currentPath || (typeof window !== 'undefined' ? window.location.pathname : '')
@@ -101,7 +102,9 @@ function LoggedInAvatarContent({ currentUser, initials }) {
                 <span class="profile-avatar-initials">{initials}</span>
             )}
             {currentUser?.is_host && (
-                <span class="profile-host-badge" title="KJ Host">🎤</span>
+                <span class="profile-host-badge" title="KJ Host">
+                    <Icon name="mic" size={11} />
+                </span>
             )}
         </>
     )
@@ -131,35 +134,13 @@ function EmailVerificationBadge({ email, emailVerified }) {
     if (!email) return null
     if (emailVerified) {
         return (
-            <span
-                title="Email Verified"
-                style={{
-                    fontSize: 'var(--text-xs)',
-                    color: 'var(--color-success)',
-                    background: 'var(--color-success-tint)',
-                    padding: '1px 6px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--color-success-border)',
-                    fontWeight: 600,
-                }}
-            >
-                ✓
+            <span title="Email Verified" class="header-verify-badge header-verify-badge--ok">
+                <Icon name="check" size={11} />
             </span>
         )
     }
     return (
-        <span
-            title="Email Unverified"
-            style={{
-                fontSize: 'var(--text-xs)',
-                color: 'var(--color-warning)',
-                background: 'var(--color-warning-tint)',
-                padding: '1px 6px',
-                borderRadius: '10px',
-                border: '1px solid var(--color-warning-border)',
-                fontWeight: 700,
-            }}
-        >
+        <span title="Email Unverified" class="header-verify-badge header-verify-badge--warn">
             !
         </span>
     )
@@ -202,7 +183,7 @@ function DocsAndSupportLinks({ onClose }) {
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">📖</span>
+                    <span class="profile-item-icon"><Icon name="book" size={16} /></span>
                     <span class="profile-item-label">Documentation & Guides</span>
                 </div>
                 <span class="profile-item-arrow">›</span>
@@ -217,7 +198,7 @@ function DocsAndSupportLinks({ onClose }) {
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">💬</span>
+                    <span class="profile-item-icon"><Icon name="message" size={16} /></span>
                     <span class="profile-item-label">Discord Support</span>
                 </div>
                 <span class="profile-item-arrow">↗</span>
@@ -238,7 +219,7 @@ function HostControlsSection({ onClose }) {
                     role="menuitem"
                 >
                     <div class="profile-item-left">
-                        <span class="profile-item-icon">🎤</span>
+                        <span class="profile-item-icon"><Icon name="mic" size={16} /></span>
                         <div>
                             <div class="profile-item-label">Live Events & Queue</div>
                             <div class="profile-item-desc">Run shows, manage rotation & stage</div>
@@ -253,7 +234,7 @@ function HostControlsSection({ onClose }) {
                     role="menuitem"
                 >
                     <div class="profile-item-left">
-                        <span class="profile-item-icon">📚</span>
+                        <span class="profile-item-icon"><Icon name="list" size={16} /></span>
                         <div>
                             <div class="profile-item-label">Songbooks Catalog</div>
                             <div class="profile-item-desc">Upload, edit & sync master songbooks</div>
@@ -289,7 +270,7 @@ function AccountSettingsSection({
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">{isHost ? '🎵' : '🎤'}</span>
+                    <span class="profile-item-icon"><Icon name={isHost ? 'music' : 'mic'} size={16} /></span>
                     <div>
                         <div class="profile-item-label">
                             {isHost ? 'Switch to Singer Mode' : 'Switch to Host (KJ) Mode'}
@@ -299,7 +280,7 @@ function AccountSettingsSection({
                         </div>
                     </div>
                 </div>
-                <span class="profile-item-arrow">⇄</span>
+                <span class="profile-item-arrow"><Icon name="shuffle" size={14} /></span>
             </button>
 
             <button
@@ -310,7 +291,7 @@ function AccountSettingsSection({
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">✏️</span>
+                    <span class="profile-item-icon"><Icon name="edit" size={16} /></span>
                     <div>
                         <div class="profile-item-label">Change Screen Name & Profile</div>
                         <div class="profile-item-desc">Change stage/screen name & email</div>
@@ -327,7 +308,7 @@ function AccountSettingsSection({
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">🔑</span>
+                    <span class="profile-item-icon"><Icon name="key" size={16} /></span>
                     <div>
                         <div class="profile-item-label">Passkeys & Biometrics</div>
                         <div class="profile-item-desc">Manage Touch ID, Face ID, keys</div>
@@ -345,7 +326,7 @@ function AccountSettingsSection({
                     role="menuitem"
                 >
                     <div class="profile-item-left">
-                        <span class="profile-item-icon">⚡</span>
+                        <span class="profile-item-icon"><Icon name="sliders" size={16} /></span>
                         <div>
                             <div class="profile-item-label">Developer API Keys</div>
                             <div class="profile-item-desc">Personal access tokens for tools & scripts</div>
@@ -376,14 +357,14 @@ function LoggedInDropdownMenu({
             <div class="profile-dropdown-header">
                 <div class="profile-dropdown-avatar">
                     {currentUser?.avatar_url ? (
-                        <img src={currentUser.avatar_url} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%' }} />
+                        <img src={currentUser.avatar_url} alt="" />
                     ) : (
                         <span>{initials}</span>
                     )}
                 </div>
                 <div class="profile-dropdown-info">
                     <div class="profile-dropdown-name">{currentUser?.display_name || 'Singer'}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    <div class="profile-dropdown-meta">
                         {currentUser?.email && (
                             <span class="profile-dropdown-email">{currentUser.email}</span>
                         )}
@@ -432,7 +413,7 @@ function LoggedInDropdownMenu({
                 role="menuitem"
             >
                 <div class="profile-item-left">
-                    <span class="profile-item-icon">🚪</span>
+                    <span class="profile-item-icon"><Icon name="logOut" size={16} /></span>
                     <span class="profile-item-label">Log Out</span>
                 </div>
             </button>
@@ -462,7 +443,7 @@ function GuestDropdownMenu({ normalizedPath, favoritesCount, onClose }) {
                     role="menuitem"
                 >
                     <div class="profile-item-left">
-                        <span class="profile-item-icon">🔑</span>
+                        <span class="profile-item-icon"><Icon name="key" size={16} /></span>
                         <div>
                             <div class="profile-item-label">Sign In</div>
                             <div class="profile-item-desc">Host shows or manage your account</div>

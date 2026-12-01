@@ -3,11 +3,12 @@ import { user, isLoggedIn, updateProfile } from '../auth/store'
 import { getScreenName, setScreenName } from '../utils/screenNameStore'
 import { showToast } from './Toast'
 import { Spinner } from './Spinner'
+import { Button, Field, Icon, Sheet } from './ui/index.js'
+import './AccountDialogs.css'
 
 export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
     const currentUser = user.value
     const currentName = getScreenName(currentUser) || ''
-    const currentScreenName = currentName
     const [nameInput, setNameInput] = useState(currentName)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
@@ -15,21 +16,10 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
 
     useEffect(() => {
         if (!isOpen) return
-        setNameInput(currentScreenName || '')
+        setNameInput(currentName)
         setError('')
         inputRef.current?.focus()
-
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation()
-                onClose?.()
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isOpen, currentScreenName])
-
-    if (!isOpen) return null
+    }, [isOpen, currentName])
 
     const handleSave = async (e) => {
         e.preventDefault()
@@ -52,7 +42,7 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
                 }
             }
 
-            showToast(`Screen name set to "${trimmed}"! 🎤`)
+            showToast(`Screen name set to "${trimmed}"!`)
             if (onUpdated) onUpdated(trimmed)
             onClose()
         } catch (err) {
@@ -63,198 +53,58 @@ export function EditScreenNameModal({ isOpen, onClose, onUpdated }) {
     }
 
     return (
-        <dialog
-            open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="screen-name-modal-title"
-            onCancel={(e) => {
-                e.preventDefault()
-                onClose?.()
-            }}
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'var(--color-overlay-backdrop)',
-                backdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 1100,
-                padding: 'var(--space-4)',
-                border: 'none',
-                margin: 0,
-                maxWidth: 'none',
-                maxHeight: 'none',
-                width: '100%',
-                height: '100%',
-            }}
-        >
-            <div
-                style={{
-                    background: 'var(--color-surface)',
-                    border: 'var(--border-width) solid var(--color-border)',
-                    borderRadius: 'var(--radius-card)',
-                    width: '100%',
-                    maxWidth: '420px',
-                    maxHeight: 'min(90vh, 500px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    boxShadow: 'var(--shadow-sticker-accent)',
-                    overflow: 'hidden',
-                    position: 'relative',
-                }}
-            >
-                {/* Header */}
-                <div
-                    style={{
-                        padding: 'var(--space-4) var(--space-5)',
-                        background: 'var(--color-accent-tint)',
-                        borderBottom: '1px solid var(--color-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexShrink: 0,
-                    }}
-                >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                        <div
-                            style={{
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: 'var(--radius-full)',
-                                background: 'var(--color-accent-tint)',
-                                border: '1px solid var(--color-accent)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '1.1rem',
-                            }}
-                        >
-                            🎤
-                        </div>
-                        <div>
-                            <h3 id="screen-name-modal-title" style={{ margin: 0, fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--color-text)' }}>
-                                Change Screen Name
-                            </h3>
-                            <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                                Name shown on the stage screen & host queue
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        style={{
-                            minWidth: 'var(--touch-target-min, 48px)',
-                            minHeight: 'var(--touch-target-min, 48px)',
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--color-text-muted)',
-                            fontSize: '1.4rem',
-                            cursor: 'pointer',
-                            padding: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: 'var(--radius-btn)',
-                            lineHeight: 1,
-                        }}
-                        aria-label="Close"
+        <Sheet
+            open={isOpen}
+            onClose={onClose}
+            size="sm"
+            labelledBy="screen-name-modal-title"
+            title="Change Screen Name"
+            subtitle="Name shown on the stage screen & host queue"
+            footer={
+                <>
+                    <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
+                        Cancel
+                    </Button>
+                    <Button
+                        id="btn-save-screen-name"
+                        type="submit"
+                        form="edit-screen-name-form"
+                        variant="primary"
+                        size="sm"
+                        disabled={saving}
                     >
-                        ✕
-                    </button>
-                </div>
+                        {saving ? <Spinner size="12px" /> : null}
+                        <span>{saving ? 'Saving...' : 'Save Name'}</span>
+                    </Button>
+                </>
+            }
+        >
+            <form id="edit-screen-name-form" onSubmit={handleSave} class="acct-stack">
+                {error && (
+                    <div role="alert" class="acct-alert acct-alert--error">
+                        <Icon name="alert" size={16} />
+                        <span>{error}</span>
+                    </div>
+                )}
 
-                {/* Form */}
-                <form
-                    onSubmit={handleSave}
-                    style={{
-                        padding: 'var(--space-5)',
-                        flex: 1,
-                        overflowY: 'auto',
-                        WebkitOverflowScrolling: 'touch',
-                    }}
+                <Field
+                    label={<>Your Stage / Screen Name <span class="acct-required">*</span></>}
+                    htmlFor="input-screen-name"
+                    hint="The KJ and audience see this when you're up next!"
                 >
-                    {error && (
-                        <div
-                            role="alert"
-                            style={{
-                                padding: 'var(--space-2) var(--space-3)',
-                                background: 'var(--color-error-tint)',
-                                border: '1px solid var(--color-error-border)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--color-error)',
-                                fontSize: 'var(--text-xs)',
-                                marginBottom: 'var(--space-3)',
-                            }}
-                        >
-                            <span aria-hidden="true">⚠ </span>{error}
-                        </div>
-                    )}
-
-                    <div style={{ marginBottom: 'var(--space-4)' }}>
-                        <label
-                            htmlFor="input-screen-name"
-                            style={{
-                                display: 'block',
-                                marginBottom: 'var(--space-2)',
-                                fontSize: 'var(--text-xs)',
-                                fontWeight: 600,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em',
-                                color: 'var(--color-text-muted)',
-                            }}
-                        >
-                            Your Stage / Screen Name <span style={{ color: 'var(--color-accent)' }}>*</span>
-                        </label>
-                        <input
-                            ref={inputRef}
-                            id="input-screen-name"
-                            type="text"
-                            maxLength={50}
-                            value={nameInput}
-                            onInput={(e) => setNameInput(e.target.value)}
-                            placeholder="e.g. Rockin Sarah or Dave The Wave"
-                            style={{
-                                width: '100%',
-                                padding: 'var(--space-3)',
-                                borderRadius: 'var(--radius-md)',
-                                background: 'var(--color-bg)',
-                                border: '1px solid var(--color-border)',
-                                color: 'var(--color-text)',
-                                fontSize: 'var(--text-sm)',
-                                fontWeight: 500,
-                            }}
-                            required
-                        />
-                        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', display: 'block', marginTop: '4px' }}>
-                            The KJ and audience see this when you're up next!
-                        </span>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            class="btn btn-secondary btn-sm"
-                            disabled={saving}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            id="btn-save-screen-name"
-                            type="submit"
-                            class="btn btn-primary btn-sm"
-                            disabled={saving}
-                            style={{ minWidth: '100px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                        >
-                            {saving && <Spinner size="12px" />}
-                            <span>{saving ? 'Saving...' : 'Save Name'}</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </dialog>
+                    <input
+                        ref={inputRef}
+                        id="input-screen-name"
+                        type="text"
+                        class="ui-field__control"
+                        maxLength={50}
+                        value={nameInput}
+                        onInput={(e) => setNameInput(e.target.value)}
+                        placeholder="e.g. Rockin Sarah or Dave The Wave"
+                        required
+                    />
+                </Field>
+            </form>
+        </Sheet>
     )
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef } from 'preact/hooks'
 import { Icon } from './Icon.jsx'
 
 const CONTROL_SELECTOR = 'a[href], button, input, select, textarea, summary, [contenteditable="true"], [tabindex]'
@@ -31,6 +31,7 @@ export function Sheet({
     onClose,
     footer,
     size = 'md',
+    tone = 'default',
     labelledBy,
     class: className = '',
     children,
@@ -38,8 +39,10 @@ export function Sheet({
 }) {
     const panelRef = useRef(null)
     const closeRef = useRef(onClose)
+    const pressedBackdropRef = useRef(false)
     closeRef.current = onClose
-    const titleId = labelledBy || 'ui-sheet-title'
+    const fallbackTitleId = useId()
+    const titleId = labelledBy || fallbackTitleId
 
     useLayoutEffect(() => {
         if (!open) return undefined
@@ -65,11 +68,24 @@ export function Sheet({
 
     if (!open) return null
 
+    const toneClass = tone && tone !== 'default' ? `ui-sheet--${tone}` : ''
+
     return (
-        <div class="ui-sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose?.() }}>
+        <div
+            class="ui-sheet-backdrop"
+            onPointerDown={(e) => {
+                pressedBackdropRef.current = e.target === e.currentTarget
+            }}
+            onClick={(e) => {
+                if (pressedBackdropRef.current && e.target === e.currentTarget) {
+                    onClose?.()
+                }
+                pressedBackdropRef.current = false
+            }}
+        >
             <div
                 ref={panelRef}
-                class={`ui-sheet ui-sheet--${size} ${className}`.trim()}
+                class={`ui-sheet ui-sheet--${size} ${toneClass} ${className}`.trim()}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={title ? titleId : undefined}

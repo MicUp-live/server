@@ -2,7 +2,9 @@ import { useState, useEffect } from 'preact/hooks'
 import { user, isLoggedIn, confirmEmailVerification, requestEmailVerification } from '../auth/store'
 import { Spinner } from '../components/Spinner'
 import { showToast } from '../components/Toast'
+import { Button, Icon } from '../components/ui/index.js'
 import { peekPendingInvitationReturn } from '../utils/songbookPermissions.js'
+import '../components/AccountDialogs.css'
 
 export function VerifyEmail() {
     const [status, setStatus] = useState('verifying') // 'verifying', 'success', 'error', 'prompt'
@@ -22,7 +24,7 @@ export function VerifyEmail() {
             try {
                 await confirmEmailVerification(token)
                 setStatus('success')
-                showToast('Email verified successfully! 🎉')
+                showToast('Email verified successfully!')
             } catch (err) {
                 setStatus('error')
                 setErrorMessage(err.message || 'The verification link is invalid or has expired.')
@@ -37,7 +39,7 @@ export function VerifyEmail() {
         setResending(true)
         try {
             await requestEmailVerification()
-            showToast('New verification email sent! Please check your inbox. ✉️')
+            showToast('New verification email sent! Please check your inbox.')
         } catch (err) {
             showToast(err.message || 'Failed to send verification email.', 'error')
         } finally {
@@ -49,32 +51,15 @@ export function VerifyEmail() {
     const pendingInviteReturn = peekPendingInvitationReturn()
 
     return (
-        <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 'calc(100vh - 80px)',
-            padding: 'var(--space-6) var(--space-4)',
-        }}>
-            <div style={{
-                background: 'var(--color-surface)',
-                border: 'var(--border-width) solid var(--color-border)',
-                borderRadius: 'var(--radius-card)',
-                width: '100%',
-                maxWidth: '480px',
-                padding: 'var(--space-8)',
-                textAlign: 'center',
-                boxShadow: 'var(--shadow-sticker)',
-            }}>
+        <div class="auth-page--centered">
+            <div class="auth-card--verify">
                 {status === 'verifying' && (
                     <div>
-                        <div style={{ marginBottom: 'var(--space-4)' }}>
-                            <Spinner size="40px" />
+                        <div class="auth-badge-circle">
+                            <Spinner size="28px" />
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 600, color: 'var(--color-text)', marginBottom: 'var(--space-2)' }}>
-                            Verifying Email Address
-                        </h2>
-                        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                        <h2 class="auth-verify-title">Verifying Email Address</h2>
+                        <p class="auth-verify-copy">
                             Confirming your cryptographic token with MicUp...
                         </p>
                     </div>
@@ -82,141 +67,96 @@ export function VerifyEmail() {
 
                 {status === 'success' && (
                     <div>
-                        <div style={{
-                            width: '64px',
-                            height: '64px',
-                            borderRadius: 'var(--radius-full)',
-                            background: 'var(--color-success-tint)',
-                            border: 'var(--border-width) solid var(--color-success-border)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '2rem',
-                            margin: '0 auto var(--space-4)',
-                        }}>
-                            ✅
+                        <div class="auth-badge-circle auth-badge-circle--success">
+                            <Icon name="check" size={28} />
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-success)', marginBottom: 'var(--space-2)' }}>
-                            Email Verified!
-                        </h2>
-                        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
+                        <h2 class="auth-verify-title auth-verify-title--success">Email Verified!</h2>
+                        <p class="auth-verify-copy">
                             Your email address has been successfully verified. You have full access to your MicUp account and notifications.
                         </p>
-                        <a
+                        <Button
                             href={pendingInviteReturn || (currentUser?.is_host ? '/kj/songbooks' : '/')}
-                            class="btn btn-primary"
-                            style={{ display: 'inline-block', width: '100%', textAlign: 'center', padding: 'var(--space-3)' }}
+                            variant="primary"
+                            block
                         >
                             {pendingInviteReturn
                                 ? 'Return to Songbook Invitation'
                                 : (currentUser?.is_host ? 'Go to KJ Dashboard' : 'Explore Karaoke Shows')}
-                        </a>
+                        </Button>
                     </div>
                 )}
 
                 {status === 'error' && (
                     <div>
-                        <div style={{
-                            width: '64px',
-                            height: '64px',
-                            borderRadius: 'var(--radius-full)',
-                            background: 'var(--color-error-tint)',
-                            border: 'var(--border-width) solid var(--color-error-border)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '2rem',
-                            margin: '0 auto var(--space-4)',
-                        }}>
-                            ⚠️
+                        <div class="auth-badge-circle auth-badge-circle--error">
+                            <Icon name="alert" size={28} />
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-error)', marginBottom: 'var(--space-2)' }}>
-                            Verification Link Expired
-                        </h2>
-                        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
+                        <h2 class="auth-verify-title auth-verify-title--error">Verification Link Expired</h2>
+                        <p class="auth-verify-copy">
                             {errorMessage || 'This verification link is invalid, altered, or has expired after 24 hours.'}
                         </p>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+                        <div class="acct-stack acct-stack--sm">
                             {isLoggedIn.value && (
-                                <button
+                                <Button
                                     id="btn-resend-verification"
-                                    type="button"
+                                    variant="primary"
+                                    block
                                     onClick={handleResend}
                                     disabled={resending}
-                                    class="btn btn-primary"
-                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                                 >
                                     {resending && <Spinner size="14px" />}
                                     <span>{resending ? 'Sending...' : 'Resend Verification Email'}</span>
-                                </button>
+                                </Button>
                             )}
-                            <a
-                                href="/"
-                                class="btn btn-secondary"
-                                style={{ display: 'inline-block', width: '100%', textAlign: 'center' }}
-                            >
+                            <Button href="/" variant="secondary" block>
                                 Back to MicUp
-                            </a>
+                            </Button>
                         </div>
                     </div>
                 )}
 
                 {status === 'prompt' && (
                     <div>
-                        <div style={{
-                            width: '64px',
-                            height: '64px',
-                            borderRadius: 'var(--radius-full)',
-                            background: 'var(--color-brand-discord-tint)',
-                            border: 'var(--border-width) solid var(--color-brand-discord-border)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '2rem',
-                            margin: '0 auto var(--space-4)',
-                        }}>
-                            ✉️
+                        <div class="auth-badge-circle auth-badge-circle--info">
+                            <Icon name="mail" size={28} />
                         </div>
-                        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 600, color: 'var(--color-text)', marginBottom: 'var(--space-2)' }}>
-                            Email Verification
-                        </h2>
+                        <h2 class="auth-verify-title">Email Verification</h2>
                         {isLoggedIn.value ? (
                             currentUser?.email_verified ? (
                                 <div>
-                                    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
+                                    <p class="auth-verify-copy">
                                         Your email address (<strong>{currentUser.email}</strong>) is already verified!
                                     </p>
-                                    <a href="/" class="btn btn-primary" style={{ display: 'inline-block', width: '100%' }}>
+                                    <Button href="/" variant="primary" block>
                                         Return Home
-                                    </a>
+                                    </Button>
                                 </div>
                             ) : (
                                 <div>
-                                    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
+                                    <p class="auth-verify-copy">
                                         Your email address (<strong>{currentUser.email}</strong>) is currently unverified. Click below to receive a secure verification link.
                                     </p>
-                                    <button
+                                    <Button
                                         id="btn-send-verification"
-                                        type="button"
+                                        variant="primary"
+                                        block
                                         onClick={handleResend}
                                         disabled={resending}
-                                        class="btn btn-primary"
-                                        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                                     >
                                         {resending && <Spinner size="14px" />}
                                         <span>{resending ? 'Sending...' : 'Send Verification Email'}</span>
-                                    </button>
+                                    </Button>
                                 </div>
                             )
                         ) : (
                             <div>
-                                <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 'var(--space-6)' }}>
+                                <p class="auth-verify-copy">
                                     Please sign in to verify or manage your account email address.
                                 </p>
-                                <a href="/login" class="btn btn-primary" style={{ display: 'inline-block', width: '100%' }}>
+                                <Button href="/login" variant="primary" block>
                                     Sign In
-                                </a>
+                                </Button>
                             </div>
                         )}
                     </div>

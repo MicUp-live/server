@@ -648,8 +648,9 @@ func TestCompactSongbook_ConcurrentLocationCompactionFencesAndRetriesWithoutClob
 	assets := &fakeAssetStore{}
 	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
 
+	songID := trackID(publicTrack{Artist: "Queen", Title: "Heroes"})
 	baseSongs := []*models.Song{{
-		ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v1\heroes.cdg`, IsAvailable: true,
+		ID: songID, SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v1\heroes.cdg`, IsAvailable: true,
 	}}
 	v1, err := builder.BuildAndPublish(ctx, "sb-loc-race", baseSongs)
 	if err != nil {
@@ -660,7 +661,7 @@ func TestCompactSongbook_ConcurrentLocationCompactionFencesAndRetriesWithoutClob
 	// Simulate a competing location-only compaction publishing v2 (same public CatalogID,
 	// newer private locations) before this compaction publishes.
 	v2Compiled, err := Compile([]*models.Song{{
-		ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v2\heroes.cdg`, IsAvailable: true,
+		ID: songID, SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v2\heroes.cdg`, IsAvailable: true,
 	}}, builder.Options)
 	if err != nil {
 		t.Fatal(err)
@@ -675,9 +676,9 @@ func TestCompactSongbook_ConcurrentLocationCompactionFencesAndRetriesWithoutClob
 	changes := newFakeCatalogChangeStore()
 	changes.changes["sb-loc-race"] = []*models.CatalogChange{{
 		SongbookID: "sb-loc-race",
-		SongID:     "trk_queen",
+		SongID:     songID,
 		Song: &models.Song{
-			ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v3\heroes.cdg`, IsAvailable: true,
+			ID: songID, SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v3\heroes.cdg`, IsAvailable: true,
 		},
 		UpdatedAt: time.Now().UTC(),
 	}}

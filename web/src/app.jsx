@@ -21,6 +21,11 @@ import { Favorites } from './pages/Favorites'
 import { NotFound } from './pages/NotFound'
 import { loading, restoreSession } from './auth/store'
 
+function HostQueue({ id, event_id, songbook_id }) {
+  const targetId = id || event_id || songbook_id || ''
+  return <KjAuthGate><LiveQueue key={targetId} id={targetId} /></KjAuthGate>
+}
+
 export function App() {
   const [path, setPath] = useState(() => window.location.pathname)
   useEffect(() => {
@@ -62,9 +67,9 @@ export function App() {
           <WhyMicUp path="/why" />
           <Favorites path="/favorites" />
           <KjAuthGate path="/kj/songbooks"><Songbooks /></KjAuthGate>
-          <KjAuthGate path="/kj/queue"><LiveQueue /></KjAuthGate>
-          <KjAuthGate path="/kj/queue/:id"><LiveQueue /></KjAuthGate>
-          <KjAuthGate path="/kj/queue/event/:id"><LiveQueue /></KjAuthGate>
+          <HostQueue path="/kj/queue" />
+          <HostQueue path="/kj/queue/:id" />
+          <HostQueue path="/kj/queue/event/:id" />
           <NotFound default />
         </Router>
       </main>

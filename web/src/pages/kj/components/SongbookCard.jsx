@@ -1,5 +1,6 @@
 import { useId } from 'preact/hooks'
 import { ActionPopover } from '../../../components/ui/ActionPopover.jsx'
+import { Badge } from '../../../components/ui/Badge.jsx'
 import { resolveSongbookShowState } from '../hooks/useStartShowHandoff.js'
 import { getSongbookPermissions } from '../../../utils/songbookPermissions.js'
 
@@ -44,22 +45,11 @@ function SharedBadge({ songbook, perms }) {
     const roles = [perms.canEditCatalog && 'Edit', perms.canHostShows && 'Host'].filter(Boolean).join(' + ')
 
     return (
-        <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            background: 'var(--color-brand-discord-tint)',
-            border: '1px solid var(--color-brand-discord-border)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '1px 8px',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 600,
-            color: 'var(--color-brand-discord)',
-        }}>
+        <Badge>
             Shared{ownerSuffix}
             {' · '}
             {roles}
-        </span>
+        </Badge>
     )
 }
 

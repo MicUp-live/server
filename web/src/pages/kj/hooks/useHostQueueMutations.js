@@ -195,14 +195,16 @@ export function useHostQueueMutations({
     }, [selectedEventId, setRequests, refreshQueue])
 
     const updateEventStatus = useCallback(async (newStatus) => {
-        if (!currentEvent) return
+        if (!currentEvent) return false
         try {
             const updated = await api.patch(`/events/${currentEvent.id}`, { status: newStatus })
             setEvents(prev => prev.map(e => e.id === currentEvent.id ? updated : e))
             showToast(`Show status updated: ${newStatus}`)
             refreshQueue?.(true)
+            return true
         } catch {
             showToast('Failed to update show status', 'error')
+            return false
         }
     }, [currentEvent, setEvents, refreshQueue])
 

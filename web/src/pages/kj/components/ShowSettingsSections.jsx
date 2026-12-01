@@ -335,13 +335,7 @@ export function OpenKJSyncSection({ openkjKey, rotatingKey, onRotateOpenKJKey })
     )
 }
 
-export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent, deletingEvent }) {
-    const handleEndShow = () => {
-        if (!confirm(`Are you sure you want to end "${currentEvent.name}"?`)) return
-        onClose()
-        onEndShow()
-    }
-
+export function ShowDangerZone({ currentEvent, onEndShow, onDeleteEvent, deletingEvent }) {
     return (
         <>
             {currentEvent.status !== 'ended' && (
@@ -363,8 +357,8 @@ export function ShowDangerZone({ currentEvent, onClose, onEndShow, onDeleteEvent
                     </div>
                     <button
                         type="button"
-                        onClick={handleEndShow}
-                        class="ui-btn ui-btn--destructive ui-btn--sm"
+                        onClick={onEndShow}
+                        class="ui-btn ui-btn--danger ui-btn--sm"
                         style={{ flexShrink: 0 }}
                     >
                         End Show

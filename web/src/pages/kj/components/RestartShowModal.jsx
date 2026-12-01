@@ -2,6 +2,8 @@ import { useState, useEffect } from 'preact/hooks'
 import { api } from '../../../api/client.js'
 import { filterHostableSongbooks } from '../../../utils/songbookPermissions.js'
 import { showToast } from '../../../components/Toast.jsx'
+import { Button, Field, Sheet } from '../../../components/ui/index.js'
+import './QueueDialogs.css'
 
 export function RestartShowModal({
     isOpen,
@@ -25,6 +27,11 @@ export function RestartShowModal({
 
     if (!isOpen || !currentEvent) return null
 
+    const busy = restarting || rebinding
+    const close = () => {
+        if (!busy) onClose()
+    }
+
     const handleRestart = async () => {
         if (isDetached) {
             if (!replacementSongbookId) return
@@ -38,130 +45,58 @@ export function RestartShowModal({
             }
             setRebinding(false)
         }
-        const ok = await onRestartShow(restartClearQueue)
-        if (ok) {
-            onClose()
-        }
+        if (await onRestartShow(restartClearQueue)) onClose()
     }
 
     return (
-        <div
-            class="modal-overlay"
-            onClick={onClose}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="restart-show-title"
+        <Sheet
+            title={`Restart "${currentEvent.name}"`}
+            labelledBy="restart-show-title"
+            onClose={close}
+            footer={(
+                <>
+                    <Button onClick={close} disabled={busy}>Cancel</Button>
+                    <Button variant="main" onClick={handleRestart} disabled={busy || (isDetached && !replacementSongbookId)}>
+                        {busy ? 'Restarting...' : 'Restart Show Now'}
+                    </Button>
+                </>
+            )}
         >
-            <div
-                class="modal-sheet"
-                onClick={e => e.stopPropagation()}
-            >
-                <div class="modal-drag-handle" aria-hidden="true" />
-                <div
-                    class="kj-modal-header"
-                    style={{ background: 'var(--color-success-tint)' }}
-                >
-                    <div>
-                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-success)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                            Resume Gig / Residency
-                        </div>
-                        <h3 id="restart-show-title" style={{ margin: '2px 0 0', fontSize: 'var(--text-xl)', color: 'var(--color-text)' }}>
-                            Restart "{currentEvent.name}"
-                        </h3>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close restart show modal"
-                        style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', fontSize: '1.25rem', cursor: 'pointer' }}
-                    >
-                        ✕
-                    </button>
-                </div>
+            <p>Singers can use the same join code (<strong>{currentEvent.join_code}</strong>) when the show restarts.</p>
 
-                <div class="kj-modal-body">
-                    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', margin: '0 0 var(--space-4)', lineHeight: 1.5 }}>
-                        Restarting will activate the show immediately so singers can use the same join code (<strong>{currentEvent.join_code}</strong>) and open the catalog.
-                    </p>
-
-                    {isDetached && (
-                        <div style={{
-                            background: 'var(--color-warning-tint)',
-                            border: '1px solid var(--color-warning-border)',
-                            borderRadius: 'var(--radius-card)',
-                            padding: 'var(--space-4)',
-                            marginBottom: 'var(--space-4)',
-                        }}>
-                            <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'bold', marginBottom: '4px' }}>
-                                Original songbook removed{currentEvent.detached_songbook_name ? ` ("${currentEvent.detached_songbook_name}")` : ''}
-                            </div>
-                            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>
-                                Select an authorized replacement songbook before restarting this show:
-                            </div>
-                            {hostableSongbooks.length > 0 ? (
-                                <select
-                                    value={replacementSongbookId}
-                                    onChange={e => setReplacementSongbookId(e.target.value)}
-                                    style={{ width: '100%' }}
-                                >
-                                    {hostableSongbooks.map(sb => (
-                                        <option key={sb.id} value={sb.id}>{sb.name}</option>
-                                    ))}
-                                </select>
-                            ) : (
-                                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-error)' }}>
-                                    ⚠ You have no authorized songbooks available for hosting. Create or obtain hosting access to a songbook first.
-                                </div>
-                            )}
-                        </div>
+            {isDetached && (
+                <div class="restart-songbook-warning">
+                    <p>Original songbook removed{currentEvent.detached_songbook_name ? ` ("${currentEvent.detached_songbook_name}")` : ''}.</p>
+                    {hostableSongbooks.length > 0 ? (
+                        <Field id="restart-songbook" label="Replacement songbook">
+                            <select
+                                id="restart-songbook"
+                                class="ui-field__control"
+                                value={replacementSongbookId}
+                                onChange={e => setReplacementSongbookId(e.target.value)}
+                            >
+                                {hostableSongbooks.map(sb => (
+                                    <option key={sb.id} value={sb.id}>{sb.name}</option>
+                                ))}
+                            </select>
+                        </Field>
+                    ) : (
+                        <p>Create a songbook or get hosting access to another songbook before restarting.</p>
                     )}
-
-                    <div style={{
-                        background: 'var(--color-surface-alt)',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: 'var(--radius-lg)',
-                        padding: 'var(--space-4)',
-                        marginBottom: 'var(--space-5)',
-                    }}>
-                        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)', cursor: 'pointer' }}>
-                            <input
-                                type="checkbox"
-                                checked={restartClearQueue}
-                                onChange={e => setRestartClearQueue(e.target.checked)}
-                                style={{ marginTop: '3px' }}
-                            />
-                            <div>
-                                <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'bold', color: 'var(--color-text)' }}>
-                                    Start with a fresh queue
-                                </div>
-                                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', marginTop: '2px' }}>
-                                    Archives past session's pending requests so tonight starts with a clean slate.
-                                </div>
-                            </div>
-                        </label>
-                    </div>
-
                 </div>
+            )}
 
-                <div class="kj-modal-footer">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        class="btn btn-secondary btn-sm"
-                        disabled={restarting}
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleRestart}
-                        class="btn btn-success btn-sm"
-                        disabled={restarting || rebinding || (isDetached && !replacementSongbookId)}
-                    >
-                        {restarting || rebinding ? 'Restarting...' : '🔄 Restart Show Now'}
-                    </button>
-                </div>
-            </div>
-        </div>
+            <label class="restart-queue-option">
+                <input
+                    type="checkbox"
+                    checked={restartClearQueue}
+                    onChange={e => setRestartClearQueue(e.target.checked)}
+                />
+                <span>
+                    Start with a fresh queue
+                    <small>Archives pending requests from the previous session.</small>
+                </span>
+            </label>
+        </Sheet>
     )
 }

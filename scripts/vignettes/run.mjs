@@ -42,7 +42,7 @@ const VIGNETTES = {
 
 function parseArgs(argv) {
   const args = {
-    baseUrl: process.env.MICUP_BASE_URL || 'http://localhost:5173',
+    baseUrl: process.env.MICUP_BASE_URL || 'http://localhost:3000',
     vignette: 'queue-lifecycle',
     headed: false,
     slowMo: 0,
@@ -79,7 +79,7 @@ Usage:
   node scripts/vignettes/run.mjs [options]
 
 Options:
-  --base-url <url>      Target site (default: $MICUP_BASE_URL or http://localhost:5173)
+  --base-url <url>      Target site (default: $MICUP_BASE_URL or http://localhost:3000)
   --vignette <name>     Vignette to run: ${Object.keys(VIGNETTES).join(', ')}
                         (default: queue-lifecycle)
   --songbook <name>     Substring match for songbook when creating a show

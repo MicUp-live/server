@@ -10,6 +10,7 @@
  * - As a new singer, I want to be told to verify my email, and to see when a verification link is bad,
  *   so that I know what to do next.
  * - As a signed-in singer, I want my profile, passkeys and favorites in one menu so that I can manage my account.
+ * - As a returning singer, I want to register a passkey so that I can sign in without a password.
  * - As a singer who opens a host page, I want to be offered host mode instead of an error so that I can start hosting.
  * - As a brand-new host, I want an empty songbook library that tells me what to do first, and my developer keys
  *   close at hand, so that I can set up my catalog.
@@ -39,6 +40,46 @@ async function closeDialog(page, titleId) {
   const dialog = page.locator(`[aria-labelledby="${titleId}"]`)
   await dialog.getByRole('button', { name: /^(Close|✕)/ }).first().click()
   await dialog.waitFor({ state: 'hidden', timeout: 5000 })
+}
+
+async function registerPasskey(runner, actor) {
+  const { page, context } = actor
+  const authenticator = await context.newCDPSession(page)
+  try {
+    await authenticator.send('WebAuthn.enable')
+    await authenticator.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    })
+    const dialog = page.getByRole('dialog', { name: /Passkeys/ })
+    await dialog.getByRole('button', { name: 'Add Passkey for This Device' }).click()
+    await dialog.getByPlaceholder('Device or key name').fill('Vignette Passkey')
+    const registration = page.waitForResponse((res) =>
+      new URL(res.url()).pathname.endsWith('/api/v1/auth/passkey/register-verify') && res.request().method() === 'POST'
+    )
+    await dialog.getByRole('button', { name: 'Register Passkey' }).click()
+    const result = await registration
+    assert.ok(result.ok(), `Passkey registration succeeds (${result.status()})`)
+    await dialog.getByText('Vignette Passkey', { exact: true }).waitFor()
+
+    await closeDialog(page, 'passkey-modal-title')
+    await openProfileItem(actor, 'btn-profile-passkeys')
+    await dialog.getByText('Vignette Passkey', { exact: true }).waitFor()
+    await runner.snap(
+      'passkey-registered',
+      'The singer registers a passkey',
+      'The browser authenticator creates a passkey and the saved name is visible after reopening the manager.',
+      [actor.id]
+    )
+  } finally {
+    await authenticator.detach()
+  }
 }
 
 export async function run(runner) {
@@ -171,9 +212,14 @@ export async function run(runner) {
     await runner.snap(
       'passkeys',
       'The singer opens Passkeys & Biometrics',
-      'The passkey manager lists registered passkeys (none yet) and offers to add one; nothing is registered.',
+      'The passkey manager starts empty and offers to add the first passkey.',
       ['newcomer']
     )
+    if (target.hostname === 'localhost' && ['3000', '8080'].includes(target.port)) {
+      await registerPasskey(runner, newcomer)
+    } else {
+      console.log('Passkey registration uses the default local WebAuthn origin, http://localhost:3000.')
+    }
     await closeDialog(newcomer.page, 'passkey-modal-title')
     await newcomer.page.goto('/favorites', { waitUntil: 'domcontentloaded' }).catch(() => {})
     await newcomer.page.getByText('Your repertoire is empty').waitFor({ timeout: 10000 })

@@ -304,7 +304,55 @@ export async function run(runner, config) {
     )
 
     // 10. Host ends the show
-    await hostEndShowViaUI(host)
+    await hostEndShowViaUI(host, { onConfirm: async (confirmation) => {
+      const confirm = confirmation.getByRole('button', { name: 'End show', exact: true })
+      const close = confirmation.getByRole('button', { name: 'Close', exact: true })
+      await confirmation.dispatchEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true })
+      assert.equal(await confirmation.isVisible(), true, 'Escape during composition keeps the sheet open')
+      await close.focus()
+      await host.page.keyboard.press('Shift+Tab')
+      assert.equal(await confirm.evaluate(button => button === document.activeElement), true)
+      await host.page.keyboard.press('Tab')
+      assert.equal(await close.evaluate(button => button === document.activeElement), true)
+      await runner.snap(
+        'end-show-confirmation',
+        'The host confirms closing the queue',
+        'End show opens a confirmation sheet with a Cancel action.',
+        ['host']
+      )
+      await confirmation.getByRole('button', { name: 'Cancel' }).click()
+      await confirmation.waitFor({ state: 'hidden' })
+      const endButton = host.page.locator('[aria-labelledby="settings-modal-title"]')
+        .getByRole('button', { name: 'End Show', exact: true })
+      await endButton.evaluate((button) => {
+        if (document.activeElement !== button) throw new Error('Cancel should restore focus to End Show')
+      })
+      await endButton.click()
+      await confirmation.waitFor()
+
+      const endUrl = new RegExp(`/events/${createdEvent.eventId}$`)
+      const clearExpectedFailure = runner.expectFailure({
+        actor: 'host', method: 'PATCH', status: 503, url: endUrl,
+        alert: /Could not end the show|Failed to update show status/i,
+      })
+      const failEnd = async (route) => {
+        const request = route.request()
+        if (request.method() === 'PATCH' && request.postDataJSON()?.status === 'ended') {
+          await route.fulfill({ status: 503, json: { error: 'temporarily_unavailable' } })
+        } else {
+          await route.continue()
+        }
+      }
+      await host.page.route(endUrl, failEnd)
+      try {
+        await confirm.click()
+        await confirmation.getByRole('alert').filter({ hasText: 'Could not end the show. Try again.' }).waitFor()
+        assert.equal(await confirm.isEnabled(), true, 'The failed update leaves confirmation open and retryable')
+      } finally {
+        await host.page.unroute(endUrl, failEnd)
+        clearExpectedFailure()
+      }
+    } })
     await waitForPollingSync(6800)
 
     await runner.snap(

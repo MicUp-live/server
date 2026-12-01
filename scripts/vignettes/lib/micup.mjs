@@ -375,7 +375,7 @@ export async function hostTogglePause(host, action = 'pause') {
   await page.waitForTimeout(600)
 }
 
-export async function hostEndShowViaUI(host) {
+export async function hostEndShowViaUI(host, { onConfirm } = {}) {
   const { page } = host
   const settingsBtn = page
     .locator('.kj-qh-toolbar')
@@ -386,30 +386,32 @@ export async function hostEndShowViaUI(host) {
   await settingsBtn.waitFor({ state: 'visible', timeout: 10000 })
   await settingsBtn.click()
 
-  const modal = page.locator('[aria-labelledby="settings-modal-title"], .modal-overlay, [role="dialog"]').last()
+  const modal = page.locator('[aria-labelledby="settings-modal-title"]')
   await modal.waitFor({ state: 'visible', timeout: 10000 })
 
   const endBtn = modal.getByRole('button', { name: /End Show/i }).first()
   await endBtn.scrollIntoViewIfNeeded()
 
-  // Handle native window.confirm() dialog
-  page.once('dialog', async (dialog) => {
-    await dialog.accept()
-  })
+  const confirmation = page.getByRole('dialog', { name: 'End show?' })
+  await endBtn.click()
+  await confirmation.waitFor({ timeout: 5000 })
+  await onConfirm?.(confirmation)
 
   const patchRespPromise = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/events') && res.request().method() === 'PATCH',
+    (res) => res.url().includes('/api/v1/events') && res.request().method() === 'PATCH' &&
+      res.request().postDataJSON()?.status === 'ended',
     { timeout: 15000 }
   )
 
-  await endBtn.click()
+  await confirmation.getByRole('button', { name: 'End show', exact: true }).click()
 
   const resp = await patchRespPromise
   if (!resp.ok()) {
     throw new Error(`End show failed (${resp.status()}): ${await resp.text()}`)
   }
 
-  await modal.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {})
+  await confirmation.waitFor({ state: 'hidden', timeout: 10000 })
+  await modal.waitFor({ state: 'detached', timeout: 10000 })
   await page.waitForTimeout(400)
 }
 

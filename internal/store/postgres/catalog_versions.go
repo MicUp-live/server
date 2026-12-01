@@ -372,6 +372,11 @@ func (s *Store) publishCatalogVersionTx(ctx context.Context, tx pgx.Tx, songbook
 	if err != nil {
 		return fmt.Errorf("publish catalog version: %w", err)
 	}
+	if len(opt.CompactedChanges) != 0 {
+		if err := retireCompactedChanges(ctx, tx, songbookID, opt.CompactedChanges); err != nil {
+			return err
+		}
+	}
 
 	if opt.JobID != "" {
 		return completeImportJobOnPublish(ctx, tx, songbookID, catalogVersionID, now, opt)

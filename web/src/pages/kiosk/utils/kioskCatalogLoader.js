@@ -1,5 +1,6 @@
+import { fetchCatalogSnapshot } from '../../../api/catalogSnapshot.js'
 import { firstAvailableLetter, loadCatalogManifest, loadCatalogShard, createCatalogWorker } from '../../../api/catalogAssets.js'
-import { sortSongsByTitle, loadOverlayOnlyCatalog } from '../../singer/utils/overlayCatalog.js'
+import { songsInCatalogLetter, buildOverlayCatalog } from '../../singer/utils/overlayCatalog.js'
 
 /**
  * Fetch the public event record for the kiosk by join code or event ID.
@@ -28,7 +29,7 @@ export function buildCatalogQuery(ev) {
 /**
  * Load the static catalog manifest and its first available letter shard.
  */
-export async function loadStaticCatalogInitial(manifestUrl) {
+export async function loadStaticCatalogInitial(manifestUrl, overrides) {
     const manifest = await loadCatalogManifest(manifestUrl)
     const baseDir = manifestUrl.substring(0, manifestUrl.lastIndexOf('/') + 1)
     manifest._baseDir = baseDir
@@ -40,7 +41,8 @@ export async function loadStaticCatalogInitial(manifestUrl) {
         manifest,
         baseDir,
         resolvedLetter,
-        songs: sortSongsByTitle(pages.flat()),
+        songs: songsInCatalogLetter(pages.flat(), overrides, resolvedLetter),
+        overrides,
         total: manifest.total || 0,
     }
 }
@@ -51,13 +53,13 @@ export async function loadStaticCatalogInitial(manifestUrl) {
 export async function resolveKioskCatalog(api, ev) {
     const catalogId = ev.public_songbook_id || ev.songbook_id
     const qs = buildCatalogQuery(ev)
-    const resolution = await api.get(`/songbooks/${catalogId}/public-manifest${qs}`)
-    if (resolution?.static_ready) {
-        const initial = await loadStaticCatalogInitial(resolution.manifest_url)
+    const resolution = await fetchCatalogSnapshot(api, `/songbooks/${catalogId}/public-manifest`, qs)
+    if (resolution.static_ready) {
+        const initial = await loadStaticCatalogInitial(resolution.manifest_url, resolution.overrides)
         return { mode: 'static', initial }
     }
-    if (resolution?.overlay_ready) {
-        const overlay = await loadOverlayOnlyCatalog(api, catalogId, qs)
+    if (resolution.overlay_ready) {
+        const overlay = buildOverlayCatalog(resolution.overrides)
         return { mode: 'overlay', overlay }
     }
     throw new Error('This catalog is still being prepared. Please try again shortly.')
@@ -66,13 +68,13 @@ export async function resolveKioskCatalog(api, ev) {
 /**
  * Initialize the background catalog search worker for a static catalog.
  */
-export function initKioskSearchWorker({ workerRef, baseDir, searchPath, isCancelled, onReady, onDone }) {
+export function initKioskSearchWorker({ workerRef, baseDir, searchPath, overrides, isCancelled, onReady, onDone }) {
     const worker = createCatalogWorker()
     if (!worker) throw new Error('This device does not support catalog search.')
     workerRef.current = worker
-    worker.init(baseDir + (searchPath || 'search.json.gz'))
+    worker.init(baseDir + (searchPath || 'search.json.gz'), overrides)
         .then((res) => {
-            if (!isCancelled()) onReady(res.artists || [])
+            if (!isCancelled()) onReady(res)
         })
         .catch(console.error)
         .finally(() => {

@@ -92,22 +92,27 @@ func (h *SongbookHandler) RequireAction(action songbook.Action, next http.Handle
 }
 
 func writeCatalogWriteError(w http.ResponseWriter, err error, fallbackStatus int, fallbackMsg string) {
+	status, message := catalogWriteError(err, fallbackStatus, fallbackMsg)
+	http.Error(w, message, status)
+}
+
+func catalogWriteError(err error, fallbackStatus int, fallbackMsg string) (int, string) {
 	if errors.Is(err, store.ErrPermissionDenied) {
-		http.Error(w, "insufficient permissions for this songbook", http.StatusForbidden)
-		return
+		return http.StatusForbidden, "insufficient permissions for this songbook"
 	}
 	if errors.Is(err, store.ErrSongbookDeleting) {
-		http.Error(w, "songbook is being deleted", http.StatusConflict)
-		return
+		return http.StatusConflict, "songbook is being deleted"
+	}
+	if errors.Is(err, store.ErrCatalogChangesConflict) {
+		return http.StatusConflict, "Catalog changed. Reload the song list and try again."
 	}
 	if errors.Is(err, os.ErrNotExist) {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
+		return http.StatusNotFound, "not found"
 	}
 	if fallbackMsg == "" {
 		fallbackMsg = err.Error()
 	}
-	http.Error(w, fallbackMsg, fallbackStatus)
+	return fallbackStatus, fallbackMsg
 }
 
 func (h *SongbookHandler) publicBaseURL(r *http.Request) string {

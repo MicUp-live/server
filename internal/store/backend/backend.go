@@ -21,6 +21,7 @@ type Store interface {
 	store.SongbookStore
 	store.CatalogStore
 	store.CatalogChangeStore
+	store.CatalogSnapshotStore
 	store.ImportJobStore
 	store.EventStore
 	store.RequestStore

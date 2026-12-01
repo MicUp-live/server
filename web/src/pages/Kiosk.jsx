@@ -15,7 +15,8 @@ import { KioskSuccessSplash } from './kiosk/components/KioskSuccessSplash.jsx'
 
 import {
     getLetterBucket,
-    sortSongsByTitle,
+    songsInCatalogLetter,
+    firstAvailableLetterFromCounts,
     countSongsByLetter,
     groupSongsByArtist,
 } from './singer/utils/overlayCatalog.js'
@@ -29,8 +30,10 @@ export function Kiosk({ id, code }) {
 
     // Catalog state
     const [staticManifest, setStaticManifest] = useState(null)
+    const [catalogOverrides, setCatalogOverrides] = useState([])
     const [allSongs, setAllSongs] = useState([])
     const [workerArtists, setWorkerArtists] = useState([])
+    const [workerLetterCounts, setWorkerLetterCounts] = useState(null)
     const [workerReady, setWorkerReady] = useState(false)
     const [expandedArtistSongs, setExpandedArtistSongs] = useState({})
     const [expandedArtists, setExpandedArtists] = useState(new Set())
@@ -112,8 +115,10 @@ export function Kiosk({ id, code }) {
         let cancelled = false
         setLoading(true)
         setStaticManifest(null)
+        setCatalogOverrides([])
         setAllSongs([])
         setWorkerArtists([])
+        setWorkerLetterCounts(null)
         setWorkerReady(false)
         setExpandedArtistSongs({})
         setExpandedArtists(new Set())
@@ -141,6 +146,7 @@ export function Kiosk({ id, code }) {
                 const { initial } = result
                 initialShardRef.current = { manifest: initial.manifest, letter: initial.resolvedLetter }
                 setStaticManifest(initial.manifest)
+                setCatalogOverrides(initial.overrides)
                 setAllSongs(initial.songs)
                 setCatalogTotal(initial.total)
                 setActiveLetter(initial.resolvedLetter)
@@ -149,9 +155,13 @@ export function Kiosk({ id, code }) {
                     workerRef,
                     baseDir: initial.baseDir,
                     searchPath: initial.manifest.search_path,
+                    overrides: initial.overrides,
                     isCancelled: () => cancelled,
-                    onReady: (artists) => {
-                        setWorkerArtists(artists)
+                    onReady: ({ artists, total, letterCounts }) => {
+                        setWorkerArtists(artists || [])
+                        setWorkerLetterCounts(letterCounts)
+                        setCatalogTotal(total)
+                        setActiveLetter(letter => letterCounts[letter] ? letter : firstAvailableLetterFromCounts(letterCounts))
                         setWorkerReady(true)
                     },
                     onDone: () => setIndexing(false),
@@ -175,15 +185,14 @@ export function Kiosk({ id, code }) {
         if (initial?.manifest === staticManifest && initial.letter === activeLetter) return
         const baseDir = staticManifest._baseDir || ''
         const shards = (staticManifest.letters?.[activeLetter]?.shards || []).map(p => baseDir + p)
-        if (!shards.length) { setAllSongs([]); return }
         let cancelled = false
         setLoadingSongs(true)
         Promise.all(shards.map(loadCatalogShard))
-            .then(pages => { if (!cancelled) setAllSongs(sortSongsByTitle(pages.flat())) })
+            .then(pages => { if (!cancelled) setAllSongs(songsInCatalogLetter(pages.flat(), catalogOverrides, activeLetter)) })
             .catch(() => { if (!cancelled) showToast('Failed to load catalog page', 'error') })
             .finally(() => { if (!cancelled) setLoadingSongs(false) })
         return () => { cancelled = true }
-    }, [staticManifest, activeLetter])
+    }, [staticManifest, activeLetter, catalogOverrides])
 
     // Search
     useEffect(() => {
@@ -210,10 +219,10 @@ export function Kiosk({ id, code }) {
     }, [query, workerReady, viewMode, allSongs])
 
     // Computed letter counts
-    const letterCounts = useMemo(() => staticManifest
+    const letterCounts = useMemo(() => workerLetterCounts || (staticManifest
         ? Object.fromEntries(Object.entries(staticManifest.letters || {}).map(([l, v]) => [l, v.count]))
-        : countSongsByLetter(allSongs)
-    , [staticManifest, allSongs])
+        : countSongsByLetter(allSongs))
+    , [staticManifest, allSongs, workerLetterCounts])
 
     const artistLetterCounts = useMemo(() => {
         const counts = {}

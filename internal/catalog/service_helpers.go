@@ -65,6 +65,10 @@ func (s *Service) applyAndFilterCatalogChanges(ctx context.Context, songbookID, 
 	if changeErr != nil {
 		return nil, changeErr
 	}
+	return mergeAndFilterSongs(songs, changes, query), nil
+}
+
+func mergeAndFilterSongs(songs []*models.Song, changes []*models.CatalogChange, query string) []*models.Song {
 	byID := models.ApplyCatalogChanges(songs, changes)
 	songs = songs[:0]
 	needle := strings.ToLower(query)
@@ -79,7 +83,7 @@ func (s *Service) applyAndFilterCatalogChanges(ctx context.Context, songbookID, 
 		right := strings.ToLower(songs[j].Artist + "\x00" + songs[j].Title)
 		return left < right
 	})
-	return songs, nil
+	return songs
 }
 
 func sanitizeAndPaginateSongs(songs []*models.Song, offset, pageSize int) []*models.Song {

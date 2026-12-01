@@ -283,6 +283,11 @@ func (s *Service) deleteCleanupCatalogChanges(ctx context.Context, songbookID st
 	if s.CatalogChanges == nil {
 		return nil
 	}
+	if snapshots, ok := s.CatalogChanges.(store.CatalogSnapshotStore); ok {
+		if err := snapshots.PurgeRetiredCatalogChanges(ctx, songbookID); err != nil {
+			return fmt.Errorf("purge retired catalog changes during cleanup: %w", err)
+		}
+	}
 	changes, err := s.CatalogChanges.ListCatalogChanges(ctx, songbookID)
 	if err != nil {
 		return fmt.Errorf("list catalog changes during cleanup: %w", err)

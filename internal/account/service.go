@@ -182,18 +182,35 @@ func (s *Service) exportSongbooks(ctx context.Context, userID string) ([]Songboo
 }
 
 func (s *Service) exportSongbookItem(ctx context.Context, book *models.Songbook) (SongbookExportItem, error) {
-	item := SongbookExportItem{Songbook: book}
-
+	if snapshots, ok := s.CatalogChanges.(store.CatalogSnapshotStore); ok {
+		snapshot, err := snapshots.ReadCatalogSnapshot(ctx, book.ID)
+		if err != nil {
+			return SongbookExportItem{}, &ExportError{Section: "catalog_changes", Message: fmt.Sprintf("failed to export catalog snapshot for songbook %s", book.ID), Err: err}
+		}
+		copy := *book
+		copy.CatalogVersionID = snapshot.VersionID
+		item, err := s.buildSongbookExport(ctx, &copy, snapshot.Changes, true)
+		if err == nil && item.CatalogURL != "" {
+			copy.SongCount = item.SongCount
+		}
+		return item, err
+	}
 	changes, err := s.exportBookCatalogChanges(ctx, book.ID)
 	if err != nil {
 		return SongbookExportItem{}, err
 	}
-	item.PendingChanges = changes
+	return s.buildSongbookExport(ctx, book, changes, false)
+}
 
+func (s *Service) buildSongbookExport(ctx context.Context, book *models.Songbook, changes []*models.CatalogChange, requireReadyVersion bool) (SongbookExportItem, error) {
+	item := SongbookExportItem{Songbook: book, PendingChanges: changes}
 	if err := s.applyCatalogVersionToExport(ctx, &item, book.CatalogVersionID); err != nil {
 		return SongbookExportItem{}, err
 	}
 	if item.CatalogURL == "" {
+		if requireReadyVersion && book.CatalogVersionID != "" {
+			return SongbookExportItem{}, &ExportError{Section: "catalog_versions", Message: fmt.Sprintf("catalog version %s is unavailable", book.CatalogVersionID)}
+		}
 		populateFallbackSongs(&item, changes)
 	}
 	return item, nil

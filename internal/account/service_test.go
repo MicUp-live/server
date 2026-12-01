@@ -847,3 +847,39 @@ func TestDeleteAccount_BeginSongbookDeletionNilReturnsExplicitErrorAndBlocksChil
 		t.Fatalf("expected user still present in auth store, got %v", getErr)
 	}
 }
+
+type exportSnapshotStore struct {
+	*fakeCatalogChangeStore
+	snapshot store.CatalogSnapshot
+}
+
+func (s *exportSnapshotStore) ReadCatalogSnapshot(context.Context, string) (store.CatalogSnapshot, error) {
+	return s.snapshot, nil
+}
+
+func (*exportSnapshotStore) PurgeRetiredCatalogChanges(context.Context, string) error { return nil }
+func (*exportSnapshotStore) HasCatalogWork(context.Context, string) (bool, error)     { return false, nil }
+
+func TestExportSongbookUsesVersionFromCatalogSnapshot(t *testing.T) {
+	staleBook := &models.Songbook{ID: "book", Name: "Compacted during export"}
+	svc := &Service{
+		Catalogs: &fakeCatalogStore{versions: map[string]*models.CatalogVersion{
+			"new-version": {ID: "new-version", Status: models.CatalogVersionReady, AssetPrefix: "catalogs/new-version", SongCount: 1},
+		}},
+		CatalogChanges: &exportSnapshotStore{
+			fakeCatalogChangeStore: &fakeCatalogChangeStore{listErr: errors.New("avoid a separate override read")},
+			snapshot:               store.CatalogSnapshot{VersionID: "new-version"},
+		},
+	}
+
+	item, err := svc.exportSongbookItem(context.Background(), staleBook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.CatalogURL != "/catalogs/new-version/search.json.gz" || item.Songbook.CatalogVersionID != "new-version" || item.Songbook.SongCount != 1 {
+		t.Fatalf("export did not use the committed catalog: %+v", item)
+	}
+	if staleBook.CatalogVersionID != "" {
+		t.Fatal("export mutated the previously listed songbook")
+	}
+}

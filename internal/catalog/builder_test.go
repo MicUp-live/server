@@ -423,16 +423,17 @@ func (s *fakeAssetStore) Put(_ context.Context, prefix string, assets []Asset) e
 }
 
 type fakeCatalogStore struct {
-	mu             sync.Mutex
-	versions       map[string]*models.CatalogVersion
-	published      map[string]string
-	failErr        error
-	reclaimErr     error
-	getErr         error
-	getErrAfter    int
-	getCalls       int
-	publishErr     error
-	publishErrFunc func(songbookID, catalogID string, opts ...store.PublicationOptions) error
+	compactionCommit func(string, store.PublicationOptions) error
+	mu               sync.Mutex
+	versions         map[string]*models.CatalogVersion
+	published        map[string]string
+	failErr          error
+	reclaimErr       error
+	getErr           error
+	getErrAfter      int
+	getCalls         int
+	publishErr       error
+	publishErrFunc   func(songbookID, catalogID string, opts ...store.PublicationOptions) error
 }
 
 func newFakeCatalogStore() *fakeCatalogStore {
@@ -541,6 +542,11 @@ func (s *fakeCatalogStore) PublishCatalogVersion(_ context.Context, songbookID, 
 	version, exists := s.versions[catalogID]
 	if !exists || version.Status != models.CatalogVersionReady {
 		return os.ErrNotExist
+	}
+	if len(opts) > 0 && len(opts[0].CompactedChanges) > 0 && s.compactionCommit != nil {
+		if err := s.compactionCommit(songbookID, opts[0]); err != nil {
+			return err
+		}
 	}
 	s.published[songbookID] = catalogID
 	return nil

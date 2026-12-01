@@ -9,9 +9,8 @@ import { normalizeString, isFavoriteArtist } from '../../../utils/favoritesStore
 import { groupSongVersions } from '../utils/groupSongVersions.js'
 import {
     getLetterBucket,
-    normalizePublicOverrides,
-    applyPublicOverrides,
-    loadOverlayOnlyCatalog,
+    songsInCatalogLetter,
+    buildOverlayCatalog,
 } from '../utils/overlayCatalog.js'
 
 /**
@@ -28,11 +27,11 @@ export function buildCatalogQueryString(eventCode, eventId) {
 /**
  * Loads an overlay-only catalog when static assets are not yet ready.
  */
-export async function resolveOverlayCatalog({ api, resolvedSongbookId, qs, resolution, isCancelled, setters }) {
+export function resolveOverlayCatalog({ resolution, isCancelled, setters }) {
     if (!resolution?.overlay_ready) {
         throw new Error('This catalog is still being prepared. Please try again shortly.')
     }
-    const overlay = await loadOverlayOnlyCatalog(api, resolvedSongbookId, qs)
+    const overlay = buildOverlayCatalog(resolution.overrides)
     if (isCancelled()) return
     setters.setPublicOverrides(overlay.loadedOverrides)
     setters.setCatalogName(resolution.name || 'Songbook')
@@ -45,36 +44,23 @@ export async function resolveOverlayCatalog({ api, resolvedSongbookId, qs, resol
 /**
  * Loads the static manifest, first letter shards, and optional public overrides.
  */
-export async function loadStaticInitialShard({ api, resolvedSongbookId, qs, resolution, isCancelled }) {
+export async function loadStaticInitialShard({ resolution, isCancelled }) {
     const manifest = await loadCatalogManifest(resolution.manifest_url)
     const baseDir = resolution.manifest_url.substring(0, resolution.manifest_url.lastIndexOf('/') + 1)
     manifest._baseDir = baseDir
-    const letter = firstAvailableLetter(manifest)
+    const letter = firstAvailableLetter(manifest) || 'A'
     const shards = (manifest.letters?.[letter]?.shards || []).map(s => baseDir + s)
     const pages = await Promise.all(shards.map(loadCatalogShard))
     if (isCancelled()) return null
 
-    let songs = pages.flat()
-    let loadedOverrides = null
-    let overridesLoaded = false
-    try {
-        const rawOverrides = await api.get(`/songbooks/${resolvedSongbookId}/public-overrides${qs}`)
-        if (isCancelled()) return null
-        loadedOverrides = normalizePublicOverrides(rawOverrides)
-        overridesLoaded = true
-        songs = applyPublicOverrides(songs, loadedOverrides)
-    } catch {
-        if (isCancelled()) return null
-    }
-
-    songs = songs.sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }))
+    const loadedOverrides = resolution.overrides
+    const songs = songsInCatalogLetter(pages.flat(), loadedOverrides, letter)
     return {
         manifest,
         baseDir,
-        letter: letter || 'A',
+        letter,
         songs,
         loadedOverrides,
-        overridesLoaded,
     }
 }
 
@@ -84,21 +70,20 @@ export async function loadStaticInitialShard({ api, resolvedSongbookId, qs, reso
 export function initCatalogSearchWorker({
     baseDir,
     manifest,
+    overrides,
     workerRef,
     isCancelled,
-    setWorkerArtists,
-    setWorkerReady,
+    onReady,
     setIndexing,
 }) {
     const worker = createCatalogWorker()
     if (!worker) return
     workerRef.current = worker
     setIndexing(true)
-    worker.init(baseDir + (manifest.search_path || 'search.json.gz'))
+    worker.init(baseDir + (manifest.search_path || 'search.json.gz'), overrides)
         .then((res) => {
             if (isCancelled()) return
-            setWorkerArtists(res.artists || [])
-            setWorkerReady(true)
+            onReady(res)
         })
         .catch((err) => {
             console.error('Failed to init catalog worker:', err)

@@ -1,3 +1,4 @@
+import { fetchCatalogSnapshot } from '../../../api/catalogSnapshot.js'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'preact/hooks'
 import { api } from '../../../api/client.js'
 import { loadCatalogShard } from '../../../api/catalogAssets.js'
@@ -27,7 +28,8 @@ export {
 } from '../utils/overlayCatalog.js'
 import {
     getLetterBucket,
-    applyPublicOverrides,
+    songsInCatalogLetter,
+    firstAvailableLetterFromCounts,
     searchSongs,
     mergePendingSearchResults,
 } from '../utils/overlayCatalog.js'
@@ -44,6 +46,7 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
     const [indexing, setIndexing] = useState(false)
     const [workerReady, setWorkerReady] = useState(false)
     const [workerArtists, setWorkerArtists] = useState([])
+    const [workerLetterCounts, setWorkerLetterCounts] = useState(null)
     const [staticManifest, setStaticManifest] = useState(null)
     const [activeLetter, setActiveLetter] = useState('A')
     const [activeArtistLetter, setActiveArtistLetter] = useState('A')
@@ -77,6 +80,8 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
         }
         setWorkerReady(false)
         setWorkerArtists([])
+        setWorkerLetterCounts(null)
+        setStaticManifest(null)
         setPublicOverrides(null)
         setExpandedArtistSongs({})
         setLoadingArtistSongs({})
@@ -93,12 +98,9 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
             const isCancelled = () => cancelled
             try {
                 const qs = buildCatalogQueryString(eventCode, eventId)
-                const resolution = await api.get(`/songbooks/${resolvedSongbookId}/public-manifest${qs}`)
-                if (!resolution?.static_ready) {
-                    await resolveOverlayCatalog({
-                        api,
-                        resolvedSongbookId,
-                        qs,
+                const resolution = await fetchCatalogSnapshot(api, `/songbooks/${resolvedSongbookId}/public-manifest`, qs)
+                if (!resolution.static_ready) {
+                    resolveOverlayCatalog({
                         resolution,
                         isCancelled,
                         setters: {
@@ -114,17 +116,12 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                 }
 
                 const result = await loadStaticInitialShard({
-                    api,
-                    resolvedSongbookId,
-                    qs,
                     resolution,
                     isCancelled,
                 })
                 if (cancelled || !result) return
 
-                if (result.overridesLoaded) {
-                    setPublicOverrides(result.loadedOverrides)
-                }
+                setPublicOverrides(result.loadedOverrides)
                 initialShardRef.current = {
                     manifest: result.manifest,
                     letter: result.letter,
@@ -139,10 +136,16 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                 initCatalogSearchWorker({
                     baseDir: result.baseDir,
                     manifest: result.manifest,
+                    overrides: result.loadedOverrides,
                     workerRef,
                     isCancelled,
-                    setWorkerArtists,
-                    setWorkerReady,
+                    onReady: ({ artists, total, letterCounts }) => {
+                        setWorkerArtists(artists || [])
+                        setWorkerLetterCounts(letterCounts)
+                        setTotalSongs(total)
+                        setActiveLetter(letter => letterCounts[letter] ? letter : firstAvailableLetterFromCounts(letterCounts))
+                        setWorkerReady(true)
+                    },
                     setIndexing,
                 })
             } catch (err) {
@@ -173,16 +176,11 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
         initialShardRef.current = null
         const baseDir = staticManifest._baseDir || ''
         const shards = (staticManifest.letters?.[activeLetter]?.shards || []).map(s => baseDir + s)
-        if (shards.length === 0) {
-            setAllSongs([])
-            return
-        }
         let cancelled = false
         setLoadingSongs(true)
         Promise.all(shards.map(loadCatalogShard)).then((pages) => {
             if (!cancelled) {
-                const songs = applyPublicOverrides(pages.flat(), publicOverrides)
-                setAllSongs(songs.sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' })))
+                setAllSongs(songsInCatalogLetter(pages.flat(), publicOverrides, activeLetter))
             }
         }).catch(() => {
             if (!cancelled) showToast('Failed to load catalog page', 'error')
@@ -208,16 +206,16 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                 })
                 .catch(console.error)
         } else {
-            const search = workerRef.current?.search(query.trim())
-                || Promise.resolve({ results: searchSongs(allSongs, query) })
+            const fallback = () => mergePendingSearchResults(searchSongs(allSongs, query), publicOverrides, query)
+            const search = workerRef.current?.search(query.trim()) || Promise.resolve({ results: fallback() })
             search
                 .then(res => {
                     if (!cancelled) {
-                        setSearchResults(mergePendingSearchResults(res.results || [], publicOverrides, query))
+                        setSearchResults(res.results || [])
                     }
                 })
                 .catch(() => {
-                    if (!cancelled) setSearchResults(mergePendingSearchResults(searchSongs(allSongs, query), publicOverrides, query))
+                    if (!cancelled) setSearchResults(fallback())
                 })
         }
         return () => { cancelled = true }
@@ -305,11 +303,11 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
         return buckets
     }, [allSongs])
 
-    const letterCounts = useMemo(() => staticManifest ? Object.fromEntries(
+    const letterCounts = useMemo(() => workerLetterCounts || (staticManifest ? Object.fromEntries(
         Object.entries(staticManifest.letters || {}).map(([letter, value]) => [letter, value.count])
     ) : Object.fromEntries(
         Array.from(songsByLetter, ([letter, songs]) => [letter, songs.length])
-    ), [songsByLetter, staticManifest])
+    )), [songsByLetter, staticManifest, workerLetterCounts])
 
     const artistLetterCounts = useMemo(() => {
         const counts = {}

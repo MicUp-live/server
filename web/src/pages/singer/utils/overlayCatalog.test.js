@@ -12,7 +12,7 @@ import {
     countArtistsByLetter,
     firstAvailableLetterFromCounts,
     groupSongsByArtist,
-    loadOverlayOnlyCatalog,
+    buildOverlayCatalog,
 } from './overlayCatalog.js'
 
 test('getLetterBucket buckets characters into A-Z or #', () => {
@@ -146,24 +146,13 @@ test('groupSongsByArtist groups by artist and handles letter filtering & search'
     assert.equal(groupsSearching.length, 3) // ABBA, Aerosmith, Queen
 })
 
-test('loadOverlayOnlyCatalog fetches overrides, excludes deleted, sorts, and counts', async () => {
-    let requestedPath = null
-    const mockApi = {
-        get: async (path) => {
-            requestedPath = path
-            return {
-                overrides: [
-                    { song_id: '1', song: { song_id: '1', artist: 'Queen', title: 'Radio Ga Ga' }, deleted: false },
-                    { song_id: '2', song: { song_id: '2', artist: 'ABBA', title: 'Dancing Queen' }, deleted: false },
-                    { song_id: '3', song: { song_id: '3', artist: 'Prince', title: '1999' }, deleted: true },
-                    { song_id: '4', song: { song_id: '4', artist: 'Beatles', title: 'All You Need Is Love' }, deleted: false },
-                ]
-            }
-        }
-    }
-
-    const result = await loadOverlayOnlyCatalog(mockApi, 'sb-456', '?code=JOIN123')
-    assert.equal(requestedPath, '/songbooks/sb-456/public-overrides?code=JOIN123')
+test('buildOverlayCatalog excludes deleted entries, sorts, and counts', () => {
+    const result = buildOverlayCatalog([
+        { song_id: '1', song: { song_id: '1', artist: 'Queen', title: 'Radio Ga Ga' }, deleted: false },
+        { song_id: '2', song: { song_id: '2', artist: 'ABBA', title: 'Dancing Queen' }, deleted: false },
+        { song_id: '3', song: { song_id: '3', artist: 'Prince', title: '1999' }, deleted: true },
+        { song_id: '4', song: { song_id: '4', artist: 'Beatles', title: 'All You Need Is Love' }, deleted: false },
+    ])
     assert.equal(result.totalSongs, 3)
     assert.equal(result.songs.length, 3)
     // Sorted by title: "All You Need Is Love", "Dancing Queen", "Radio Ga Ga"

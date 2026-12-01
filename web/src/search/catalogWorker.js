@@ -1,4 +1,5 @@
 import MiniSearch from 'minisearch';
+import { applyPublicOverrides, countSongsByLetter } from '../pages/singer/utils/overlayCatalog.js';
 
 let allTracks = [];
 let searchIndex = null;
@@ -160,9 +161,9 @@ function indexTracks(tracks) {
   }
 }
 
-async function handleInit(id, { searchUrl }) {
+async function handleInit(id, { searchUrl, overrides }) {
   const data = await fetchCatalogPayload(searchUrl);
-  allTracks = data.songs || [];
+  allTracks = applyPublicOverrides(data.songs, overrides);
 
   // Build track MiniSearch index
   searchIndex = new MiniSearch({
@@ -195,6 +196,7 @@ async function handleInit(id, { searchUrl }) {
     type: 'INIT_DONE',
     id,
     total: allTracks.length,
+    letterCounts: countSongsByLetter(allTracks),
     artists: artistGroups,
   });
 }

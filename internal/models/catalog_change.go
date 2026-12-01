@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// CatalogClearSongID is the reserved key of a pending clear operation.
+const CatalogClearSongID = "__clear__"
+
 // CatalogChange is a temporary songbook delta waiting for S3 compaction.
 type CatalogChange struct {
 	SongbookID string    `json:"songbook_id"`

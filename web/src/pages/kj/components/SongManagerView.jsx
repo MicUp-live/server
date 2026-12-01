@@ -59,13 +59,12 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
 
     const loadSongs = async (targetSongbook) => {
         const sequence = ++songLoadSequence.current
-        setSongs([])
-        setSelectedSongIds(new Set())
         setSongsLoading(true)
         try {
             const all = await fetchAllSongsForSongbook(targetSongbook)
             if (sequence === songLoadSequence.current) {
                 setSongs(all)
+                setSelectedSongIds(new Set())
                 if (!initialLoadDone.current) {
                     initialLoadDone.current = true
                     if (all.length === 0) setAddSongOpen(true)
@@ -80,6 +79,8 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
 
     useEffect(() => {
         initialLoadDone.current = false
+        setSongs([])
+        setSelectedSongIds(new Set())
         editSongSeq.current += 1
         setEditingSong(null)
         if (songbook) loadSongs(songbook)
@@ -163,6 +164,10 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
             showToast('Song updated')
         } catch (err) {
             setError(err.message || 'Failed to update song')
+            if (err.status === 404 || err.status === 409) {
+                setEditingSong(null)
+                await loadSongs(songbook)
+            }
         }
     }
 
@@ -175,6 +180,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
             showToast('Song deleted')
         } catch (err) {
             setError(err.message || 'Failed to delete song')
+            if (err.status === 404 || err.status === 409) await loadSongs(songbook)
         }
     }
 
@@ -202,15 +208,21 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
 
         setIsDeletingBatch(true)
         try {
-            await api.post(`/songbooks/${songbook.id}/songs/batch-delete`, {
+            const result = await api.post(`/songbooks/${songbook.id}/songs/batch-delete`, {
                 song_ids: Array.from(selectedSongIds),
             })
-            showToast(`Deleted ${countLabel(count, 'song')}`)
+            showToast(`Deleted ${countLabel(result.deleted, 'song')}`)
             setSelectedSongIds(new Set())
             await loadSongs(songbook)
             onSongsChanged?.()
         } catch (err) {
-            showToast(err.message || 'Failed to delete selected songs', 'error')
+            const deleted = err.data?.deleted || 0
+            const message = err.message || 'Failed to delete selected songs'
+            showToast(deleted ? `Deleted ${countLabel(deleted, 'song')}. ${message}` : message, 'error')
+            if (deleted || err.status === 409) {
+                await loadSongs(songbook)
+                onSongsChanged?.()
+            }
         } finally {
             setIsDeletingBatch(false)
         }

@@ -26,79 +26,71 @@ const (
 	maxImportRetries     = 3
 )
 
-// CompactSongbook folds pending DynamoDB deltas into the active S3 catalog,
-// or publishes an initial S3 catalog when no active version exists yet.
+// CompactSongbook folds pending overrides into the active immutable catalog.
 func (r Runner) CompactSongbook(ctx context.Context, songbookID string) (*models.CatalogVersion, error) {
-	if r.Books == nil || r.Changes == nil || r.Reader == nil {
-		return nil, fmt.Errorf("compact songbook: books, changes, and reader are required")
+	snapshots, ok := r.Changes.(store.CatalogSnapshotStore)
+	if !ok || r.Builder.Catalogs == nil || r.Reader == nil {
+		return nil, fmt.Errorf("compact songbook: atomic catalog snapshots, catalog versions, and reader are required")
 	}
 
+	var conflict error
 	for attempt := 0; attempt < maxCompactionRetries; attempt++ {
-		result, retry, err := r.compactAttempt(ctx, songbookID)
-		if retry {
+		result, err := r.compactAttempt(ctx, snapshots, songbookID)
+		if errors.Is(err, store.ErrPublicationSuperseded) {
+			return nil, err
+		}
+		if errors.Is(err, store.ErrCatalogChangesConflict) || errors.Is(err, store.ErrPublicationBaseConflict) || errors.Is(err, store.ErrStalePublication) {
+			conflict = err
 			continue
 		}
 		return result, err
 	}
-
-	return nil, fmt.Errorf("compact songbook %s: %w: %w", songbookID, store.ErrPublicationBaseConflict, store.ErrStalePublication)
+	return nil, fmt.Errorf("compact songbook %s: %w", songbookID, conflict)
 }
 
-func (r Runner) compactAttempt(ctx context.Context, songbookID string) (*models.CatalogVersion, bool, error) {
-	baseVersion, version, songs, err := r.loadActiveCatalog(ctx, songbookID)
+func (r Runner) compactAttempt(ctx context.Context, snapshots store.CatalogSnapshotStore, songbookID string) (*models.CatalogVersion, error) {
+	snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
 	if err != nil {
-		return nil, false, err
-	}
-	changes, err := r.Changes.ListCatalogChanges(ctx, songbookID)
-	if err != nil {
-		return nil, false, err
-	}
-	if len(changes) == 0 {
-		// All pending changes were already incorporated
-		return version, false, nil
+		return nil, err
 	}
 
-	merged := mergeCatalogChanges(songs, changes)
-	pubOpts := store.PublicationOptions{
-		ExpectedBaseVersion: &baseVersion,
-	}
-
-	result, err := r.Builder.BuildAndPublish(ctx, songbookID, merged, pubOpts)
-	if err != nil {
-		if errors.Is(err, store.ErrPublicationSuperseded) {
-			return nil, false, err
+	var version *models.CatalogVersion
+	if snapshot.VersionID != "" {
+		version, err = r.Builder.Catalogs.GetCatalogVersion(ctx, snapshot.VersionID)
+		if err != nil {
+			return nil, err
 		}
-		if errors.Is(err, store.ErrPublicationBaseConflict) || errors.Is(err, store.ErrStalePublication) {
-			// Concurrently modified: active catalog changed during build. Reload and retry.
-			return nil, true, nil
+	}
+	if len(snapshot.Changes) != 0 {
+		version, err = r.publishCompaction(ctx, songbookID, version, snapshot)
+		if err != nil {
+			return nil, err
 		}
-		return nil, false, err
 	}
-
-	// Only retire overrides after successful publication
-	if err := r.retireCatalogChanges(ctx, changes); err != nil {
-		return nil, false, err
+	// The cutoff is already committed. Cleanup is safe to retry after interruption.
+	if err := snapshots.PurgeRetiredCatalogChanges(ctx, songbookID); err != nil {
+		return nil, err
 	}
-	return result, false, nil
+	return version, nil
 }
 
-func (r Runner) loadActiveCatalog(ctx context.Context, songbookID string) (string, *models.CatalogVersion, []*models.Song, error) {
-	book, err := r.Books.GetSongbook(ctx, songbookID)
-	if err != nil {
-		return "", nil, nil, err
+func (r Runner) publishCompaction(ctx context.Context, songbookID string, version *models.CatalogVersion, snapshot store.CatalogSnapshot) (*models.CatalogVersion, error) {
+	var songs []*models.Song
+	if version != nil {
+		var err error
+		songs, err = r.Reader.ListSongs(ctx, version.AssetPrefix, songbookID)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if book.CatalogVersionID == "" {
-		return "", nil, nil, nil
+	revisions := make([]store.CatalogChangeRevision, 0, len(snapshot.Changes))
+	for _, change := range snapshot.Changes {
+		revisions = append(revisions, store.CatalogChangeRevision{SongID: change.SongID, UpdatedAt: change.UpdatedAt})
 	}
-	version, err := r.Builder.Catalogs.GetCatalogVersion(ctx, book.CatalogVersionID)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	songs, err := r.Reader.ListSongs(ctx, version.AssetPrefix, songbookID)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	return book.CatalogVersionID, version, songs, nil
+	return r.Builder.BuildAndPublish(ctx, songbookID, mergeCatalogChanges(songs, snapshot.Changes), store.PublicationOptions{
+		ExpectedBaseVersion: &snapshot.VersionID,
+		CompactedChanges:    revisions,
+	})
 }
 
 func mergeCatalogChanges(songs []*models.Song, changes []*models.CatalogChange) []*models.Song {
@@ -108,15 +100,6 @@ func mergeCatalogChanges(songs []*models.Song, changes []*models.CatalogChange) 
 		merged = append(merged, song)
 	}
 	return merged
-}
-
-func (r Runner) retireCatalogChanges(ctx context.Context, changes []*models.CatalogChange) error {
-	for _, change := range changes {
-		if err := r.Changes.DeleteCatalogChange(ctx, change.SongbookID, change.SongID, change.UpdatedAt); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // BuildManifestCatalog compiles and publishes a catalog from manifest songs,

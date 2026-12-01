@@ -48,11 +48,11 @@ export function createCatalogWorker() {
     }
 
     return {
-        init(searchUrl) {
+        init(searchUrl, overrides = []) {
             return new Promise((resolve, reject) => {
                 const id = nextId++
                 pendingRequests.set(id, { resolve, reject })
-                worker.postMessage({ type: 'INIT', id, searchUrl })
+                worker.postMessage({ type: 'INIT', id, searchUrl, overrides })
             })
         },
         search(query, limit = 200) {

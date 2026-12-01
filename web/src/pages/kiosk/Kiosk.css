@@ -58,7 +58,7 @@
 }
 
 .kiosk-header__sub.is-paused {
-    color: var(--color-chorus);
+    color: var(--color-warning);
 }
 
 .kiosk-header__sub.is-ended {

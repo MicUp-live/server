@@ -93,16 +93,6 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
         }
     }, [songbook?.id])
 
-    const isEditingOpen = Boolean(editingSong)
-    useEffect(() => {
-        if (!isEditingOpen) return
-        const onKeyDown = (e) => {
-            if (e.key === 'Escape') setEditingSong(null)
-        }
-        document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
-    }, [isEditingOpen])
-
     const exportCSV = async (targetSongbook, existingSongs = null) => {
         if (exportingId) return
         try {

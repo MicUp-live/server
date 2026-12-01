@@ -141,14 +141,20 @@ export function QRCodeDisplay({
             >
                 <div class="qr-sheet-body">
                     <div class="qr-frame qr-frame-enlarged">
-                        <img
-                            src={qrDataUrl}
-                            alt={`QR code to join at ${url}`}
-                            class="qr-image"
-                            width={320}
-                            height={320}
-                        />
-                        {showLogo && (
+                        {qrDataUrl ? (
+                            <img
+                                src={qrDataUrl}
+                                alt={`QR code to join at ${url}`}
+                                class="qr-image"
+                                width={320}
+                                height={320}
+                            />
+                        ) : error ? (
+                            <div class="qr-fallback">Unable to load QR</div>
+                        ) : (
+                            <div class="qr-loading">Generating QR...</div>
+                        )}
+                        {showLogo && qrDataUrl && (
                             <div class="qr-center-badge qr-center-badge--enlarged">
                                 <BrandIcon size={52} />
                             </div>

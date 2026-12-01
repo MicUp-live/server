@@ -109,9 +109,10 @@ export function EditProfileModal({ isOpen, onClose }) {
     }
 
     return (
+        <>
         <Sheet
             open={isOpen}
-            onClose={onClose}
+            onClose={() => { if (!isDeleteModalOpen) onClose() }}
             size="md"
             labelledBy="edit-profile-modal-title"
             title="Edit Screen Name & Profile"
@@ -302,11 +303,12 @@ export function EditProfileModal({ isOpen, onClose }) {
                     </div>
                 </div>
             </form>
-
-            <DeleteAccountModal
-                isOpen={isDeleteModalOpen}
-                onClose={() => setIsDeleteModalOpen(false)}
-            />
         </Sheet>
+
+        <DeleteAccountModal
+            isOpen={isDeleteModalOpen}
+            onClose={() => setIsDeleteModalOpen(false)}
+        />
+        </>
     )
 }

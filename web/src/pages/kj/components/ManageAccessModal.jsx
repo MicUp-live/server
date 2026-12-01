@@ -194,7 +194,7 @@ export function ManageAccessModal({ isOpen, songbook, onClose }) {
                     <div>
                         <Button
                             type="submit"
-                            variant="main"
+                            variant="primary"
                             size="sm"
                             disabled={submitting || !email.trim() || (!canEditCatalog && !canHostShows)}
                         >

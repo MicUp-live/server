@@ -63,7 +63,17 @@ export function CatalogFavoritesView({
                                 const isExpanded = expandedArtists.has(group.norm)
                                 return (
                                     <div key={group.norm} id={`fav-artist-card-${group.norm}`} class="singer-artist-card is-fav">
-                                        <div class="singer-artist-card__head" onClick={() => onToggleArtistExpand?.(group.norm)}>
+                                        <div
+                                            class="singer-artist-card__head"
+                                            onClick={() => onToggleArtistExpand?.(group.norm)}
+                                            onKeyDown={(e) => {
+                                                if (e.target.closest('button')) return
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault()
+                                                    onToggleArtistExpand?.(group.norm)
+                                                }
+                                            }}
+                                        >
                                             <div class="singer-artist-card__left">
                                                 <button
                                                     type="button"

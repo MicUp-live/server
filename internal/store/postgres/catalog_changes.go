@@ -190,28 +190,17 @@ func (s *Store) ReadCatalogSnapshot(ctx context.Context, songbookID string) (sto
 			return store.CatalogSnapshot{}, fmt.Errorf("scan catalog snapshot: %w", err)
 		}
 		if !found {
-			if cutoff != nil {
-				snapshot.Cutoff = cutoff.UTC()
-			}
-			if privCommitted {
-				privKey, err := decodePrivateLocationsMarker(privSong)
-				if err != nil {
-					return store.CatalogSnapshot{}, err
-				}
-				snapshot.PrivateLocations = store.PrivateLocationsRef{Committed: true, Key: privKey}
+			if err := initCatalogSnapshotHeader(&snapshot, cutoff, privCommitted, privSong); err != nil {
+				return store.CatalogSnapshot{}, err
 			}
 			found = true
 		}
 		if id == nil {
 			continue
 		}
-		change := &models.CatalogChange{SongbookID: songbookID, SongID: *id, Deleted: *deleted, Clear: *clear, UpdatedAt: updatedAt.UTC()}
-		if len(songJSON) > 0 {
-			var song models.Song
-			if err := unmarshalJSON(songJSON, &song); err != nil {
-				return store.CatalogSnapshot{}, fmt.Errorf("unmarshal catalog snapshot song: %w", err)
-			}
-			change.Song = &song
+		change, err := decodeCatalogSnapshotChange(songbookID, *id, songJSON, *deleted, *clear, updatedAt.UTC())
+		if err != nil {
+			return store.CatalogSnapshot{}, err
 		}
 		snapshot.Changes = append(snapshot.Changes, change)
 	}
@@ -222,6 +211,32 @@ func (s *Store) ReadCatalogSnapshot(ctx context.Context, songbookID string) (sto
 		return store.CatalogSnapshot{}, os.ErrNotExist
 	}
 	return snapshot, nil
+}
+
+func initCatalogSnapshotHeader(snapshot *store.CatalogSnapshot, cutoff *time.Time, privCommitted bool, privSong []byte) error {
+	if cutoff != nil {
+		snapshot.Cutoff = cutoff.UTC()
+	}
+	if privCommitted {
+		privKey, err := decodePrivateLocationsMarker(privSong)
+		if err != nil {
+			return err
+		}
+		snapshot.PrivateLocations = store.PrivateLocationsRef{Committed: true, Key: privKey}
+	}
+	return nil
+}
+
+func decodeCatalogSnapshotChange(songbookID, songID string, songJSON []byte, deleted, clear bool, updatedAt time.Time) (*models.CatalogChange, error) {
+	change := &models.CatalogChange{SongbookID: songbookID, SongID: songID, Deleted: deleted, Clear: clear, UpdatedAt: updatedAt}
+	if len(songJSON) > 0 {
+		var song models.Song
+		if err := unmarshalJSON(songJSON, &song); err != nil {
+			return nil, fmt.Errorf("unmarshal catalog snapshot song: %w", err)
+		}
+		change.Song = &song
+	}
+	return change, nil
 }
 
 func checkCatalogRevision(ctx context.Context, tx pgx.Tx, songbookID, songID string) error {

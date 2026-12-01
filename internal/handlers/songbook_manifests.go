@@ -10,6 +10,12 @@ import (
 	"micup.live/server/internal/store"
 )
 
+const (
+	contentTypeHeader      = "Content-Type"
+	contentTypeJSON        = "application/json"
+	errMsgSongbookNotFound = "songbook not found"
+)
+
 // GetPublicManifest resolves the immutable public catalog manifest when ready.
 func (h *SongbookHandler) GetPublicManifest(w http.ResponseWriter, r *http.Request) {
 	eventRef := r.URL.Query().Get("code")
@@ -46,13 +52,13 @@ func (h *SongbookHandler) GetPublicOverrides(w http.ResponseWriter, r *http.Requ
 	changes, err := h.getCatalogService().GetPublicOverrides(r.Context(), r.PathValue("id"), eventRef)
 	if err != nil {
 		if errors.Is(err, catalog.ErrSongbookNotFound) {
-			http.Error(w, "songbook not found", http.StatusNotFound)
+			http.Error(w, errMsgSongbookNotFound, http.StatusNotFound)
 			return
 		}
 		http.Error(w, "list catalog overrides", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, contentTypeJSON)
 	_ = json.NewEncoder(w).Encode(changes)
 }
 
@@ -60,7 +66,7 @@ func (h *SongbookHandler) GetPublicOverrides(w http.ResponseWriter, r *http.Requ
 func (h *SongbookHandler) GetManagedManifest(w http.ResponseWriter, r *http.Request) {
 	user := UserFromContext(r.Context())
 	if user == nil {
-		http.Error(w, "songbook not found", http.StatusNotFound)
+		http.Error(w, errMsgSongbookNotFound, http.StatusNotFound)
 		return
 	}
 	svc := h.getCatalogService()
@@ -95,7 +101,7 @@ func readCatalogSnapshotPage(w http.ResponseWriter, r *http.Request) (catalog.Sn
 func writeSongbookManifest(w http.ResponseWriter, manifest map[string]any, err error) {
 	if err != nil {
 		if errors.Is(err, catalog.ErrSongbookNotFound) {
-			http.Error(w, "songbook not found", http.StatusNotFound)
+			http.Error(w, errMsgSongbookNotFound, http.StatusNotFound)
 			return
 		}
 		if errors.Is(err, catalog.ErrServiceUnavailable) {
@@ -109,7 +115,7 @@ func writeSongbookManifest(w http.ResponseWriter, manifest map[string]any, err e
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, contentTypeJSON)
 	encoder := json.NewEncoder(w)
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(manifest)
@@ -126,6 +132,6 @@ func (h *SongbookHandler) GetCatalogOverrides(w http.ResponseWriter, r *http.Req
 		http.Error(w, "list catalog overrides", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(contentTypeHeader, contentTypeJSON)
 	_ = json.NewEncoder(w).Encode(changes)
 }

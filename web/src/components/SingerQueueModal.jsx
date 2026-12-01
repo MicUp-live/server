@@ -15,6 +15,23 @@ import { Icon } from './ui/Icon.jsx'
 import './singerQueue/singerQueue.css'
 import './SingerDialogs.css'
 
+function SingerAlertToggle({ alertsEnabled, onToggle }) {
+    const label = alertsEnabled ? 'Stage alerts on' : 'Stage alerts off'
+    const title = alertsEnabled ? 'Click to turn off stage alerts' : 'Click to enable stage alerts'
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            class={`ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon-only${alertsEnabled ? ' is-on' : ''}`}
+            title={title}
+            aria-label={label}
+            aria-pressed={alertsEnabled ? 'true' : 'false'}
+        >
+            <Icon name={alertsEnabled ? 'bell' : 'bellOff'} size={18} />
+        </button>
+    )
+}
+
 export function SingerQueueModal({
     songbookId,
     songbookName,
@@ -86,20 +103,7 @@ export function SingerQueueModal({
                 title={displayTitle}
                 labelledBy="singer-queue-title"
                 closeLabel="Close drawer"
-                headerActions={
-                    canAlert ? (
-                        <button
-                            type="button"
-                            onClick={toggleAlerts}
-                            class={`ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon-only${alertsEnabled ? ' is-on' : ''}`}
-                            title={alertsEnabled ? 'Click to turn off stage alerts' : 'Click to enable stage alerts'}
-                            aria-label={alertsEnabled ? 'Stage alerts on' : 'Stage alerts off'}
-                            aria-pressed={alertsEnabled ? 'true' : 'false'}
-                        >
-                            <Icon name={alertsEnabled ? 'bell' : 'bellOff'} size={18} />
-                        </button>
-                    ) : null
-                }
+                headerActions={canAlert ? <SingerAlertToggle alertsEnabled={alertsEnabled} onToggle={toggleAlerts} /> : null}
                 onClose={() => { if (!nestedOpen) onClose() }}
                 footer={
                     <div class="singer-drawer__footer-split">

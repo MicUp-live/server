@@ -79,6 +79,9 @@ export function DeleteAccountModal({ isOpen, onClose }) {
                     To confirm this action, please type <strong>DELETE</strong> in all capitals below:
                 </div>
 
+                <label htmlFor="confirm-delete-input" class="sr-only">
+                    Type DELETE to confirm
+                </label>
                 <input
                     id="confirm-delete-input"
                     type="text"

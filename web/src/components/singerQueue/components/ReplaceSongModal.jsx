@@ -105,7 +105,7 @@ export function ReplaceSongModal({
                     <input
                         id="replace-song-title-input"
                         type="text"
-                        class="input"
+                        class="singer-dialog-input singer-dialog-input--sm"
                         value={songTitle}
                         onInput={e => setSongTitle(e.target.value)}
                         maxLength={150}
@@ -122,7 +122,7 @@ export function ReplaceSongModal({
                     <input
                         id="replace-song-artist-input"
                         type="text"
-                        class="input"
+                        class="singer-dialog-input singer-dialog-input--sm"
                         value={songArtist}
                         onInput={e => setSongArtist(e.target.value)}
                         maxLength={150}
@@ -164,7 +164,7 @@ export function ReplaceSongModal({
                     <input
                         id="replace-song-notes-input"
                         type="text"
-                        class="input"
+                        class="singer-dialog-input singer-dialog-input--sm"
                         value={notes}
                         onInput={e => setNotes(e.target.value)}
                         maxLength={300}

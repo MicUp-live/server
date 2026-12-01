@@ -217,7 +217,7 @@ Maintained privately and not tracked in this repository (local `.private/PRO_ROA
 
 ## Vignette screen coverage
 
-Vignettes are walk-throughs of user stories; together they should cover every screen we maintain. Inventory: 21 routes (2 of them legacy aliases), 25 dialog/sheet/picker components, 64 screen states in the matrix below (55 shot, 2 walked, 5 partial, 1 manual, 1 alias). Deprecated screens: none (the only unused UI module is the decorative `EmotionSymbols.jsx`).
+Vignettes are walk-throughs of user stories; together they should cover every screen we maintain. The matrix covers 21 routes (including two legacy links) and 25 dialog, sheet, and picker components. The coverage command reports the current breakdown of screen states.
 
 ### Screen inventory and vignette matrix
 
@@ -246,15 +246,18 @@ screen covered elsewhere.
 | Sign in (with return path) | `/login` `Login` | `first-visit-and-account#signed-out-host-redirect` | Shot |
 | Create account | `/login` (register mode) | `first-visit-and-account#register-form` | Shot |
 | Forgot password: link sent | `/login` (forgot mode) | `first-visit-and-account#forgot-password-sent` | Shot |
-| Reset password: bad or expired token | `/reset-password` `ResetPassword` | `first-visit-and-account#reset-password-bad-link` | Partial: success needs a mailed token (manual) |
-| Verify email: prompt and bad link | `/verify-email` `VerifyEmail` | `first-visit-and-account#verify-email-prompt`, `first-visit-and-account#verify-email-bad-link` | Partial: success needs a mailed token (manual) |
+| Reset password: bad or expired token | `/reset-password` `ResetPassword` | `first-visit-and-account#reset-password-bad-link` | Shot |
+| Reset password: success | `/reset-password` `ResetPassword` | | Manual: used a local mailed link and signed in with the replacement password |
+| Verify email: prompt and bad link | `/verify-email` `VerifyEmail` | `first-visit-and-account#verify-email-prompt`, `first-visit-and-account#verify-email-bad-link` | Shot |
+| Verify email: success | `/verify-email` `VerifyEmail` | | Manual: used a local mailed link and reached the verified screen |
 | Host gate: signed out, host mode off | `KjAuthGate` | `first-visit-and-account#signed-out-host-redirect`, `first-visit-and-account#host-mode-gate` | Shot |
-| Songbook invitation: dead link | `/invitations/accept` `AcceptInvitation` | `songbook-catalog-management#dead-invitation-link` | Partial: valid preview and acceptance need a mailed token ([manual](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration)) |
+| Songbook invitation: dead link | `/invitations/accept` `AcceptInvitation` | `songbook-catalog-management#dead-invitation-link` | Shot |
+| Songbook invitation: preview and acceptance | `/invitations/accept` `AcceptInvitation` | | Manual: [collaboration vignette](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration) |
 | **Account** | | | |
 | Account menu | `HeaderMenu` | `first-visit-and-account#profile-menu` | Shot |
 | Edit profile and data export | `EditProfileModal` | `first-visit-and-account#edit-profile`, `account-privacy#account-data-exported` | Shot |
 | Delete account | `DeleteAccountModal` | `account-privacy#account-deletion-confirmation`, `account-privacy#account-deleted` | Shot |
-| Passkeys | `PasskeyModal` | `first-visit-and-account#passkeys` | Partial: registering a passkey needs a WebAuthn authenticator (manual) |
+| Passkeys: empty and registered | `PasskeyModal` | `first-visit-and-account#passkeys`, `first-visit-and-account#passkey-registered` | Shot |
 | Developer API keys | `DeveloperKeysModal` | `first-visit-and-account#developer-keys` | Shot |
 | **Singer** | | | |
 | Show songbook by join code | `/e/:code` | `queue-lifecycle#singers-joined`, `doors-open#browse-by-artist` | Shot |
@@ -283,7 +286,7 @@ screen covered elsewhere.
 | Assistant import: source, audit, replace warning | `AssistantImport` `ImportSourcePicker` | `songbook-import-management#import-preview-reviewed`, `songbook-import-management#additive-import-selected`, `songbook-import-management#replacement-import-cancelled`, `songbook-import-management#replacement-import-completed` | Shot |
 | Collaborators and invitations | `ManageAccessModal` | `songbook-catalog-management#songbook-collaborator-invited` | Partial: accepting and changing permissions is [manual](scripts/vignettes/COVERAGE.md#manual-vignette-songbook-collaboration) |
 | Delete a songbook | `SongbookCard` (browser confirm) | `songbook-catalog-management#songbook-deleted` | Walked |
-| Delete a songbook a collaborator hosted shows with | `DeleteSongbookModal` | | Manual: needs an accepted collaborator's show |
+| Delete a songbook a collaborator hosted shows with | `DeleteSongbookModal` | | Manual: saw the linked-show warning and cancelled while the collaborator show was live |
 | **Host: live show** | | | |
 | Start a show from a songbook (`?id=` handoff) | `/kj/queue` `LiveQueue` | `doors-open#show-setup`, `doors-open#room-ready` | Shot |
 | Live queue with no requests yet | `/kj/queue` | `doors-open#room-ready` | Shot |
@@ -296,9 +299,10 @@ screen covered elsewhere.
 | Edit a request | `EditRequestModal` | `doors-open#host-edits-request`, `doors-open#edited-request-everywhere` | Shot |
 | Shout-out announcement | `AnnouncementModal` | `queue-lifecycle#announcement-drafted`, `queue-lifecycle#announcement-live` | Shot |
 | Show settings: policies, pause, end | `ShowSettingsModal` `ShowPolicyToggles` | `show-policies#show-settings`, `show-policies#song-replacement-disabled`, `queue-lifecycle#show-paused`, `queue-lifecycle#show-ended` | Shot |
+| End show confirmation | `ShowSettingsModal` | `queue-lifecycle#end-show-confirmation` | Shot |
 | Restart an ended show | `RestartShowModal` | `host-reorder-and-reconnection#restart-show-dialog`, `host-reorder-and-reconnection#show-restarted-with-queue` | Shot |
 | Private singer weights | `SingerWeightsModal` | `fair-priority-rotation#weights-dialog`, `fair-priority-rotation#private-weight-placement` | Shot |
-| Legacy queue deep links | `/kj/queue/:id` `/kj/queue/event/:id` | | Alias: same `LiveQueue` handoff as `/kj/queue?id=`; nothing in the app links to them |
+| Legacy queue deep links | `/kj/queue/:id` `/kj/queue/event/:id` | `host-reorder-and-reconnection#legacy-queue-links` | Shot |
 | **Stage TV** | | | |
 | Stage by event id: empty, now singing, on deck | `/stage/:id` `Stage` | `doors-open#room-ready`, `doors-open#edited-request-everywhere` | Shot |
 | Stage by event route: queue, announcement, ended | `/stage/event/:id` | `queue-lifecycle#singers-joined`, `queue-lifecycle#called-to-stage`, `queue-lifecycle#announcement-live`, `queue-lifecycle#show-ended` | Shot |
@@ -315,12 +319,33 @@ Deprecated screens skipped: none. The only unused UI module is
 `EmotionSymbols.jsx` (decorative icons, not a screen). The two legacy
 `/kj/queue/…` routes are live aliases, listed above.
 
-### Open screen gaps
+### Screen gap status
 
-- [ ] **Verify email success** (`/verify-email?token=…`). Story: As a newcomer, I want my emailed link to confirm my address so that I can recover my account later. Needs a mailed token; manual by policy.
-- [ ] **Reset password success** (`/reset-password?token=…`). Story: As a singer who forgot my password, I want to set a new one from the emailed link so that I can sign back in. Needs a mailed token; manual by policy.
-- [ ] **Valid invitation preview and acceptance** (`/invitations/accept`, `ManageAccessModal` permission changes). Stories: As an invited co-host, I want to see who invited me and to which book so that I can accept with confidence. As an owner, I want to change or revoke a collaborator's permissions so that I control my catalog. See the manual collaboration vignette.
-- [ ] **Delete a songbook a collaborator hosted shows with** (`DeleteSongbookModal`). Story: As an owner, I want a warning that a collaborator's shows use this book so that I don't break their night by accident. Needs an accepted collaborator.
-- [ ] **Passkey registration** (`PasskeyModal`). Story: As a returning user, I want to add a passkey so that I can sign in without a password. Needs a virtual WebAuthn authenticator (Playwright CDP `WebAuthn.addVirtualAuthenticator` would make this automatable).
-- [ ] **Legacy `/kj/queue/:id` and `/kj/queue/event/:id`**: decide whether to keep them; nothing links to them.
-- [ ] **Catalog add race (C06).** a song added in Manage Songs can be missing from the list until the manager is reopened. Compiled catalogs re-key songs to content-hashed `trk_…` ids, and compaction publishes the new version before retiring the absorbed overrides, so the list's two reads (static version, then overrides) can miss the song or, read in the other order, show it twice. `doors-open` tolerates this and records an info finding `catalog.added_song_lagged`. A real fix needs a consistent snapshot (for example a watermark on the catalog version plus a re-check of the manifest).
+- [x] **Verify email success** (`/verify-email?token=…`). Used the local development email for a disposable account and reached the success screen.
+- [x] **Reset password success** (`/reset-password?token=…`). Used the local development email, reached the success screen, and signed in with the replacement password.
+- [x] **Valid invitation preview and acceptance** (`/invitations/accept`, `ManageAccessModal` permission changes). A disposable invitee previewed and accepted the invitation. The owner removed catalog editing while retaining hosting (`403` for writes), then removed the grant (`404` for writes). The already-live collaborator show stayed available. See the manual collaboration vignette.
+- [x] **Delete a songbook a collaborator hosted shows with** (`DeleteSongbookModal`). The owner saw the warning for one linked live show. Cancel closed the warning and the show stayed available.
+- [x] **Passkey registration** (`PasskeyModal`). `first-visit-and-account` creates a CTAP2 virtual authenticator at the default local WebAuthn origin. The registered name remains visible after reopening the manager (17 beats, zero findings, `23-34-02`).
+- [x] **Legacy `/kj/queue/:id` and `/kj/queue/event/:id`**. Both routes remain available for saved links. `host-reorder-and-reconnection` verifies both routes switch to the named ended show within the same browser document while another show is live (6 beats, zero findings, `23-35-20`).
+- [ ] **Catalog add race (C06).** The owner approved the no-schema change to atomically publish the version and retire the absorbed overrides. The Manage Songs add is fixed on the local stack. Keep C06 open for the private location asset and final review.
+  - **Commit boundary.** Capture the active version and pending override revisions together, then build immutable assets outside the transaction. Publication checks the version and exact revisions under the songbook write fence and commits the version pointer with a durable cutoff in `catalog_changes`. A concurrent edit, add, delete, or clear invalidates the snapshot and triggers a bounded reread and rebuild. Aurora DSQL permits up to 3,000 changed rows per transaction, so the cutoff hides the absorbed rows at commit and the worker deletes them afterward in batches of 500. The dispatcher retries interrupted cleanup. [Aurora DSQL limits](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/CHAP_quotas.html)
+  - **Read and write boundaries.** Manage Songs, CSV export, direct catalog lookups, and paginated server reads resolve a single snapshot. Singer and kiosk catalog resolution use the public sanitized snapshot. A stale edit or delete returns `409` so the manager can reload. A failed snapshot or asset fetch leaves the prior managed list available. During rollout, deploy readers and override writers that honor the cutoff before enabling the updated compaction workers, and drain older compaction workers before enabling publication.
+  - **Large overlays.** The two manifest routes accept `include_overrides=true` and return bounded pages with `snapshot_revision` and `next_override_offset`. Continuations that race a write or publication return `409`, and the browser restarts once. The singer and kiosk workers index the same overrides as the shard views, including edits, deletions, and clear. Account export also reads the active version and pending overrides together. Account and songbook deletion drain retired overrides before the parent delete.
+  - **Acceptance.** Force publication between the former two reads and verify an add appears exactly once. Cover re-keyed edits, deletes and clear operations, concurrent override changes, stale publication, rollback, and worker retry on PostgreSQL 16. Require the `doors-open` add to appear without reopening Manage Songs.
+  - **Open high finding for handoff.** Private track locations remain in a mutable S3 object keyed by songbook and public catalog hash. A competing location-only compaction can overwrite the newer sidecar before its own publication fence rejects it, and removing the last location leaves the old object readable. Start with `internal/catalog/builder.go`, `compiler.go`, and `reader.go`. Design an immutable private asset reference committed with publication and test stale builds, empty locations, retirement and cleanup. This requires owner review if the design changes the backend schema. The public track list and pending overrides are covered by the new snapshot, while the private asset still has this gap.
+
+### UI rework verification (2026-11-30)
+
+- [x] **Priority vignette reruns.** Zero findings in `kiosk-patron-session` (5 beats, `23-19-06`), `account-privacy` (3 beats, `23-22-28`), `round-robin-and-admission` (3 beats, `23-31-17`), and `songbook-import-management` (5 beats, `23-32-44`). Round Robin checks the exact policy status, error code and visible alert. The import checks the initial empty-job response, additive merge, cancellation, and confirmed replacement on the local workers.
+- [x] **Additional browser evidence.** `doors-open` requires every newly added track to appear exactly once without reopening Manage Songs (10 beats, zero findings, `2026-12-01T00-01-07` UTC). `queue-lifecycle` checks End Show focus, cancel, recovery from a failed update, and success (13 beats, zero findings, `23-52-38`).
+- [ ] **W7 Sheet and style sweep.** Announcement, Decline Request, Restart Show and linked-show deletion use `Sheet`. End Show confirms in a Sheet and keeps the settings draft on cancellation. Shared Sheet keeps keyboard focus within the open dialog. Continue with the remaining custom dialogs, inline style objects and emoji in functional controls.
+- [ ] **Before merge.** Delete the temporary handoff and remove the local backup branch after the owner approves cleanup.
+- **Local test incident.** `mise run test` passed, but the PostgreSQL store test setup calls `TRUNCATE` on `DATABASE_URL`. The default local database lost the disposable vignette accounts. Other rows in the affected tables may also have been cleared. Subsequent browser checks used fresh disposable accounts. Future database test runs need an isolated test database that contains no development data.
+
+### Resume point on `refactor/ui-design-system`
+
+- The local working tree holds the UI changes and the C06 implementation. C06 remains open for the mutable private location asset finding above. The branch, backup branch, and temporary handoff are available for review.
+- C06 entry points are `internal/store/postgres/catalog_changes.go`, `catalog_compaction.go`, and `catalog_versions.go`; `internal/catalog/runner.go`, `snapshot.go`, and `song_lookup.go`; `internal/handlers/songbook_manifests.go`; `internal/account`; and `web/src/api/catalogSnapshot.js`. The pending location fix should begin at `internal/catalog/builder.go` and `reader.go`.
+- Local Go verification used `go test -count=1 -timeout 90s ./...` against the disposable PostgreSQL 16 database `micup_c06_test_20261130_2350`. It includes `TestPostgresCatalogSnapshotPublishesAndRetiresTogether`, `TestPostgresCatalogCutoffHandlesLargeOverrideBacklog`, `TestPostgresCatalogWritesFenceClearAndTargetRevisions`, `TestWithTxSerializationRetry`, `TestContract_CatalogSnapshotRoutesProtectManagedOverrides`, and the account export snapshot regression. The test command must use a dedicated `DATABASE_URL` before connecting.
+- All 39 frontend test files passed. Design tokens, OpenAPI sync, and the complete fitness script passed. Final build passed with Vite's existing large-chunk advisory. The 68-row screen matrix and all 16 vignette runner tests passed.
+- The later local browser sequence has zero findings in `doors-open` (`2026-12-01T00-01-07` UTC), `songbook-import-management` (`00-02-38`), `account-privacy` (`00-03-56`), and `kiosk-patron-session` (`00-05-03`). Vignette reports and screenshots are in `scripts/vignettes/output/`. The local API, Vite, and worker sessions are available for reuse. Use only disposable accounts with the vignette runner.

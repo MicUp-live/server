@@ -52,9 +52,26 @@ type LetterManifest struct {
 // and must never be placed in public catalog prefixes.
 type Compilation struct {
 	CatalogID      string
+	LocationsHash  string
 	Manifest       Manifest
 	Assets         []Asset
 	LocationsAsset *Asset
+}
+
+// PrivateLocationsPrefix returns the immutable S3 prefix for one private locations snapshot.
+func PrivateLocationsPrefix(songbookID, catalogID, locationsHash string) string {
+	return "private/songbooks/" + songbookID + "/" + catalogID + "/" + locationsHash
+}
+
+// PrivateLocationsKey returns the immutable S3 object key for one private locations snapshot.
+func PrivateLocationsKey(songbookID, catalogID, locationsHash string) string {
+	return PrivateLocationsPrefix(songbookID, catalogID, locationsHash) + "/locations.json.gz"
+}
+
+// LegacyPrivateLocationsKey returns the pre-pointer S3 key used by songbooks
+// published before immutable private location pointers existed.
+func LegacyPrivateLocationsKey(songbookID, catalogID string) string {
+	return "private/songbooks/" + songbookID + "/" + catalogID + "/locations.json.gz"
 }
 
 type publicTrack struct {
@@ -135,15 +152,26 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 	}
 	assets = append(assets, Asset{Path: "manifest.json", Body: manifestBody, ContentType: "application/json"})
 
-	var locationsAsset *Asset
+	var (
+		locationsAsset *Asset
+		locationsHash  string
+	)
 	if len(locations) > 0 {
 		locBody, err := gzipJSON(locations)
 		if err != nil {
 			return nil, fmt.Errorf("compile catalog locations: %w", err)
 		}
+		sum := sha256.Sum256(locBody)
+		locationsHash = hex.EncodeToString(sum[:])
 		locationsAsset = &Asset{Path: "locations.json.gz", Body: locBody, ContentType: "application/json", ContentEncoding: "gzip"}
 	}
-	return &Compilation{CatalogID: catalogID, Manifest: manifest, Assets: assets, LocationsAsset: locationsAsset}, nil
+	return &Compilation{
+		CatalogID:      catalogID,
+		LocationsHash:  locationsHash,
+		Manifest:       manifest,
+		Assets:         assets,
+		LocationsAsset: locationsAsset,
+	}, nil
 }
 
 func canonicalTracks(songs []*models.Song) ([]publicTrack, map[string]string) {

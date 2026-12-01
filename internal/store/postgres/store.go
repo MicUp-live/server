@@ -47,18 +47,20 @@ type Store struct {
 
 // Compile-time interface verification (enabled as domain files are added).
 var (
-	_ store.AuthStore           = (*Store)(nil)
-	_ store.FavoritesStore      = (*Store)(nil)
-	_ store.PasskeyStore        = (*Store)(nil)
-	_ store.DeveloperKeyStore   = (*Store)(nil)
-	_ store.SongbookStore       = (*Store)(nil)
-	_ store.CatalogStore        = (*Store)(nil)
-	_ store.CatalogChangeStore  = (*Store)(nil)
-	_ store.ImportJobStore      = (*Store)(nil)
-	_ store.EventStore          = (*Store)(nil)
-	_ store.RequestStore        = (*Store)(nil)
-	_ store.SongbookAccessStore = (*Store)(nil)
-	_ store.RateLimitStore      = (*Store)(nil)
+	_ store.AuthStore             = (*Store)(nil)
+	_ store.FavoritesStore        = (*Store)(nil)
+	_ store.PasskeyStore          = (*Store)(nil)
+	_ store.DeveloperKeyStore     = (*Store)(nil)
+	_ store.SongbookStore         = (*Store)(nil)
+	_ store.CatalogStore          = (*Store)(nil)
+	_ store.CatalogChangeStore    = (*Store)(nil)
+	_ store.CatalogSnapshotStore  = (*Store)(nil)
+	_ store.PrivateLocationsStore = (*Store)(nil)
+	_ store.ImportJobStore        = (*Store)(nil)
+	_ store.EventStore            = (*Store)(nil)
+	_ store.RequestStore          = (*Store)(nil)
+	_ store.SongbookAccessStore   = (*Store)(nil)
+	_ store.RateLimitStore        = (*Store)(nil)
 )
 
 // New connects to PostgreSQL / Aurora DSQL and verifies connectivity.

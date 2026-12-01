@@ -13,17 +13,45 @@ import (
 	"micup.live/server/internal/store"
 )
 
-// This reserved row carries the publication cutoff in the same table as the
-// overrides. It is never a song or an override exposed to a caller.
+// Reserved marker rows stored in catalog_changes alongside pending overrides.
+// They are never exposed as songs or user overrides.
 const (
 	catalogCompactionCutoff = "__compacted__"
 	catalogWriteClock       = "__catalog_write_clock__"
+	catalogPrivateLocations = "__private_locations__"
 )
+
+type privateLocationsMarker struct {
+	Key string `json:"key,omitempty"`
+}
+
+func isReservedCatalogMarker(songID string) bool {
+	return songID == catalogCompactionCutoff || songID == catalogWriteClock || songID == catalogPrivateLocations
+}
+
+func decodePrivateLocationsMarker(raw []byte) (string, error) {
+	if len(raw) == 0 {
+		return "", nil
+	}
+	var marker privateLocationsMarker
+	if err := unmarshalJSON(raw, &marker); err != nil {
+		return "", fmt.Errorf("unmarshal private locations marker: %w", err)
+	}
+	return marker.Key, nil
+}
+
+func encodePrivateLocationsMarker(key string) ([]byte, error) {
+	raw, err := marshalJSON(privateLocationsMarker{Key: key})
+	if err != nil {
+		return nil, fmt.Errorf("marshal private locations marker: %w", err)
+	}
+	return raw, nil
+}
 
 // PutCatalogChange stores or replaces one pending songbook delta.
 func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChange) error {
 	if change == nil || strings.TrimSpace(change.SongbookID) == "" || strings.TrimSpace(change.SongID) == "" ||
-		change.SongID == catalogCompactionCutoff || change.SongID == catalogWriteClock {
+		isReservedCatalogMarker(change.SongID) {
 		return fmt.Errorf("put catalog change: songbook and song are required")
 	}
 	requestedAt := change.UpdatedAt.UTC().Truncate(time.Microsecond)
@@ -91,10 +119,10 @@ func (s *Store) ListCatalogChanges(ctx context.Context, songbookID string) ([]*m
 		SELECT ch.songbook_id, ch.song_id, ch.song, ch.deleted, ch.clear, ch.updated_at
 		FROM catalog_changes ch
 		LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = ch.songbook_id AND cutoff.song_id = $2
-		WHERE ch.songbook_id = $1 AND ch.song_id NOT IN ($2, $3)
+		WHERE ch.songbook_id = $1 AND ch.song_id NOT IN ($2, $3, $4)
 		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)
 		ORDER BY ch.updated_at ASC, ch.song_id ASC`,
-		songbookID, catalogCompactionCutoff, catalogWriteClock,
+		songbookID, catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog changes: %w", err)
@@ -126,17 +154,21 @@ func (s *Store) ListCatalogChanges(ctx context.Context, songbookID string) ([]*m
 	return changes, nil
 }
 
-// ReadCatalogSnapshot reads a published pointer and its unabsorbed overrides in
-// one statement, including the case where either set is empty.
+// ReadCatalogSnapshot reads a published pointer, private locations pointer, and
+// its unabsorbed overrides in one statement, including the case where either set is empty.
 func (s *Store) ReadCatalogSnapshot(ctx context.Context, songbookID string) (store.CatalogSnapshot, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at, ch.song_id, ch.song, ch.deleted, ch.clear, ch.updated_at
+		SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at,
+		       priv.song_id IS NOT NULL, priv.song,
+		       ch.song_id, ch.song, ch.deleted, ch.clear, ch.updated_at
 		FROM songbooks sb
 		LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = sb.id AND cutoff.song_id = $2
-		LEFT JOIN catalog_changes ch ON ch.songbook_id = sb.id AND ch.song_id NOT IN ($2, $3)
+		LEFT JOIN catalog_changes priv ON priv.songbook_id = sb.id AND priv.song_id = $4
+		LEFT JOIN catalog_changes ch ON ch.songbook_id = sb.id AND ch.song_id NOT IN ($2, $3, $4)
 		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)
 		WHERE sb.id = $1 AND sb.deleting = FALSE
-		ORDER BY ch.updated_at ASC, ch.song_id ASC`, songbookID, catalogCompactionCutoff, catalogWriteClock)
+		ORDER BY ch.updated_at ASC, ch.song_id ASC`,
+		songbookID, catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations)
 	if err != nil {
 		return store.CatalogSnapshot{}, fmt.Errorf("read catalog snapshot: %w", err)
 	}
@@ -145,19 +177,30 @@ func (s *Store) ReadCatalogSnapshot(ctx context.Context, songbookID string) (sto
 	snapshot := store.CatalogSnapshot{Changes: []*models.CatalogChange{}}
 	found := false
 	for rows.Next() {
-		found = true
 		var (
 			id             *string
+			privCommitted  bool
+			privSong       []byte
 			songJSON       []byte
 			deleted, clear *bool
 			cutoff         *time.Time
 			updatedAt      *time.Time
 		)
-		if err := rows.Scan(&snapshot.VersionID, &cutoff, &id, &songJSON, &deleted, &clear, &updatedAt); err != nil {
+		if err := rows.Scan(&snapshot.VersionID, &cutoff, &privCommitted, &privSong, &id, &songJSON, &deleted, &clear, &updatedAt); err != nil {
 			return store.CatalogSnapshot{}, fmt.Errorf("scan catalog snapshot: %w", err)
 		}
-		if cutoff != nil {
-			snapshot.Cutoff = cutoff.UTC()
+		if !found {
+			if cutoff != nil {
+				snapshot.Cutoff = cutoff.UTC()
+			}
+			if privCommitted {
+				privKey, err := decodePrivateLocationsMarker(privSong)
+				if err != nil {
+					return store.CatalogSnapshot{}, err
+				}
+				snapshot.PrivateLocations = store.PrivateLocationsRef{Committed: true, Key: privKey}
+			}
+			found = true
 		}
 		if id == nil {
 			continue
@@ -188,18 +231,30 @@ func checkCatalogRevision(ctx context.Context, tx pgx.Tx, songbookID, songID str
 	}
 	var version string
 	var cutoff, clear, target *time.Time
-	err := tx.QueryRow(ctx, `SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at, cleared.updated_at, target.updated_at
+	var privCommitted bool
+	var privSong []byte
+	err := tx.QueryRow(ctx, `SELECT COALESCE(sb.catalog_version_id, ''), cutoff.updated_at, cleared.updated_at, target.updated_at,
+		       priv.song_id IS NOT NULL, priv.song
 		FROM songbooks sb LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = sb.id AND cutoff.song_id = $2
 		LEFT JOIN catalog_changes cleared ON cleared.songbook_id = sb.id AND cleared.song_id = $3
 		  AND (cutoff.updated_at IS NULL OR cleared.updated_at > cutoff.updated_at)
 		LEFT JOIN catalog_changes target ON target.songbook_id = sb.id AND target.song_id = $4
 		  AND (cutoff.updated_at IS NULL OR target.updated_at > cutoff.updated_at)
-		WHERE sb.id = $1`, songbookID, catalogCompactionCutoff, models.CatalogClearSongID, songID).
-		Scan(&version, &cutoff, &clear, &target)
+		LEFT JOIN catalog_changes priv ON priv.songbook_id = sb.id AND priv.song_id = $5
+		WHERE sb.id = $1`, songbookID, catalogCompactionCutoff, models.CatalogClearSongID, songID, catalogPrivateLocations).
+		Scan(&version, &cutoff, &clear, &target, &privCommitted, &privSong)
 	if err != nil {
 		return fmt.Errorf("check catalog override base version: %w", err)
 	}
+	var privKey string
+	if privCommitted {
+		privKey, err = decodePrivateLocationsMarker(privSong)
+		if err != nil {
+			return err
+		}
+	}
 	if version != revision.VersionID || !derefTime(cutoff).Equal(revision.Cutoff) ||
+		privCommitted != revision.PrivateLocations.Committed || privKey != revision.PrivateLocations.Key ||
 		!derefTime(clear).Equal(revision.Overrides[models.CatalogClearSongID]) ||
 		!derefTime(target).Equal(revision.Overrides[songID]) {
 		return store.ErrCatalogChangesConflict
@@ -207,10 +262,60 @@ func checkCatalogRevision(ctx context.Context, tx pgx.Tx, songbookID, songID str
 	return nil
 }
 
+// GetPrivateLocations returns the committed private locations pointer for one songbook.
+func (s *Store) GetPrivateLocations(ctx context.Context, songbookID string) (store.PrivateLocationsRef, error) {
+	var songJSON []byte
+	err := s.pool.QueryRow(ctx,
+		`SELECT song FROM catalog_changes WHERE songbook_id = $1 AND song_id = $2`,
+		songbookID, catalogPrivateLocations,
+	).Scan(&songJSON)
+	if isNotFound(err) {
+		return store.PrivateLocationsRef{}, nil
+	}
+	if err != nil {
+		return store.PrivateLocationsRef{}, fmt.Errorf("get private locations: %w", err)
+	}
+	key, err := decodePrivateLocationsMarker(songJSON)
+	if err != nil {
+		return store.PrivateLocationsRef{}, err
+	}
+	return store.PrivateLocationsRef{Committed: true, Key: key}, nil
+}
+
+// ListActivePrivateLocations returns every songbook's committed private locations pointer.
+func (s *Store) ListActivePrivateLocations(ctx context.Context) (map[string]store.PrivateLocationsRef, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT songbook_id, song FROM catalog_changes WHERE song_id = $1`,
+		catalogPrivateLocations,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list active private locations: %w", err)
+	}
+	defer rows.Close()
+
+	refs := make(map[string]store.PrivateLocationsRef)
+	for rows.Next() {
+		var songbookID string
+		var songJSON []byte
+		if err := rows.Scan(&songbookID, &songJSON); err != nil {
+			return nil, fmt.Errorf("scan active private locations: %w", err)
+		}
+		key, err := decodePrivateLocationsMarker(songJSON)
+		if err != nil {
+			return nil, err
+		}
+		refs[songbookID] = store.PrivateLocationsRef{Committed: true, Key: key}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate active private locations: %w", err)
+	}
+	return refs, nil
+}
+
 // DeleteCatalogChange removes a pending delta after compaction or deletion cleanup.
 // If updatedAt is non-zero, it preserves newer changes written during compaction.
 func (s *Store) DeleteCatalogChange(ctx context.Context, songbookID, songID string, updatedAt time.Time) error {
-	if songID == catalogCompactionCutoff || songID == catalogWriteClock {
+	if isReservedCatalogMarker(songID) {
 		return fmt.Errorf("delete catalog change: reserved song id: %w", os.ErrInvalid)
 	}
 	deleteFn := func(execFn func(context.Context, string, ...any) error) error {

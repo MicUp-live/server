@@ -72,6 +72,19 @@ func (s *Service) listStaticCatalogSongs(ctx context.Context, songbookID string)
 	if err != nil {
 		return nil, err
 	}
+	if locs, ok := s.CatalogChanges.(store.PrivateLocationsStore); ok {
+		ref, locErr := locs.GetPrivateLocations(ctx, songbookID)
+		if locErr != nil {
+			return nil, locErr
+		}
+		ctx = store.WithPrivateLocations(ctx, ref)
+	} else if locs, ok := s.Catalogs.(store.PrivateLocationsStore); ok {
+		ref, locErr := locs.GetPrivateLocations(ctx, songbookID)
+		if locErr != nil {
+			return nil, locErr
+		}
+		ctx = store.WithPrivateLocations(ctx, ref)
+	}
 	return s.CatalogReader.ListSongs(ctx, version.AssetPrefix, songbookID)
 }
 

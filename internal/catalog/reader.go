@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/store"
 )
 
 type catalogObjectAPI interface {
@@ -130,15 +131,33 @@ func isS3ObjectNotFound(err error) bool {
 func (r *S3CatalogReader) readPrivateLocations(ctx context.Context, songbookID, catalogID string) (map[string]string, error) {
 	songbookID = strings.TrimSpace(songbookID)
 	catalogID = strings.TrimSpace(catalogID)
-	if songbookID == "" || catalogID == "" || r == nil || r.Client == nil || strings.TrimSpace(r.Bucket) == "" {
+	if songbookID == "" || r == nil || r.Client == nil || strings.TrimSpace(r.Bucket) == "" {
 		return nil, nil
+	}
+	key := ""
+	committed := false
+	if ref, ok := store.PrivateLocationsFromContext(ctx); ok && ref.Committed {
+		committed = true
+		if ref.Key == "" {
+			return nil, nil
+		}
+		expectedPrefix := "private/songbooks/" + songbookID + "/"
+		if !strings.HasPrefix(ref.Key, expectedPrefix) || strings.Contains(ref.Key, "..") || !strings.HasSuffix(ref.Key, "/locations.json.gz") {
+			return nil, fmt.Errorf("read catalog: invalid private locations key %q for songbook %s", ref.Key, songbookID)
+		}
+		key = ref.Key
+	} else {
+		if catalogID == "" {
+			return nil, nil
+		}
+		key = LegacyPrivateLocationsKey(songbookID, catalogID)
 	}
 	obj, err := r.Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(r.Bucket),
-		Key:    aws.String("private/songbooks/" + songbookID + "/" + catalogID + "/locations.json.gz"),
+		Key:    aws.String(key),
 	})
 	if err != nil {
-		if isS3ObjectNotFound(err) {
+		if !committed && isS3ObjectNotFound(err) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("read catalog: get private locations: %w", err)

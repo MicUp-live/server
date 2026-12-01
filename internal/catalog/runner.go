@@ -78,7 +78,7 @@ func (r Runner) publishCompaction(ctx context.Context, songbookID string, versio
 	var songs []*models.Song
 	if version != nil {
 		var err error
-		songs, err = r.Reader.ListSongs(ctx, version.AssetPrefix, songbookID)
+		songs, err = r.Reader.ListSongs(store.WithPrivateLocations(ctx, snapshot.PrivateLocations), version.AssetPrefix, songbookID)
 		if err != nil {
 			return nil, err
 		}
@@ -87,9 +87,11 @@ func (r Runner) publishCompaction(ctx context.Context, songbookID string, versio
 	for _, change := range snapshot.Changes {
 		revisions = append(revisions, store.CatalogChangeRevision{SongID: change.SongID, UpdatedAt: change.UpdatedAt})
 	}
+	expectedLocations := snapshot.PrivateLocations
 	return r.Builder.BuildAndPublish(ctx, songbookID, mergeCatalogChanges(songs, snapshot.Changes), store.PublicationOptions{
-		ExpectedBaseVersion: &snapshot.VersionID,
-		CompactedChanges:    revisions,
+		ExpectedBaseVersion:      &snapshot.VersionID,
+		ExpectedPrivateLocations: &expectedLocations,
+		CompactedChanges:         revisions,
 	})
 }
 
@@ -152,7 +154,7 @@ func (r Runner) buildMergeCatalog(ctx context.Context, songbookID string, manife
 
 func (r Runner) buildMergeAttempt(ctx context.Context, songbookID string, manifestSongs []*models.Song, opts []store.PublicationOptions) (*models.CatalogVersion, bool, error) {
 	baseOpts := buildPublicationOptions(opts, nil)
-	baseVersion, existing, err := r.loadSongsForMerge(ctx, songbookID, baseOpts.JobGeneration)
+	baseVersion, baseLocations, existing, err := r.loadSongsForMerge(ctx, songbookID, baseOpts.JobGeneration)
 	if err != nil {
 		return nil, false, err
 	}
@@ -163,6 +165,7 @@ func (r Runner) buildMergeAttempt(ctx context.Context, songbookID string, manife
 	}
 
 	pubOpts := buildPublicationOptions(opts, &baseVersion)
+	pubOpts.ExpectedPrivateLocations = &baseLocations
 	result, err := r.Builder.BuildAndPublish(ctx, songbookID, songs, pubOpts)
 	if err == nil {
 		return result, false, nil
@@ -179,29 +182,44 @@ func (r Runner) buildMergeAttempt(ctx context.Context, songbookID string, manife
 	return nil, false, err
 }
 
-func (r Runner) loadSongsForMerge(ctx context.Context, songbookID string, jobGen int64) (string, []*models.Song, error) {
+func (r Runner) loadSongsForMerge(ctx context.Context, songbookID string, jobGen int64) (string, store.PrivateLocationsRef, []*models.Song, error) {
 	if r.Books == nil || r.Reader == nil || r.Builder.Catalogs == nil {
-		return "", nil, nil
+		return "", store.PrivateLocationsRef{}, nil, nil
 	}
 	book, err := r.Books.GetSongbook(ctx, songbookID)
 	if err != nil {
-		return "", nil, fmt.Errorf("load songbook for catalog merge: %w", err)
+		return "", store.PrivateLocationsRef{}, nil, fmt.Errorf("load songbook for catalog merge: %w", err)
 	}
 	if err := checkJobSuperseded(songbookID, book, jobGen); err != nil {
-		return "", nil, err
+		return "", store.PrivateLocationsRef{}, nil, err
 	}
-	if book.CatalogVersionID == "" {
-		return "", nil, nil
+	baseVersion := book.CatalogVersionID
+	var baseLocations store.PrivateLocationsRef
+	if snapshots, ok := r.Changes.(store.CatalogSnapshotStore); ok {
+		snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
+		if err != nil {
+			return "", store.PrivateLocationsRef{}, nil, fmt.Errorf("load catalog snapshot for merge: %w", err)
+		}
+		baseVersion = snapshot.VersionID
+		baseLocations = snapshot.PrivateLocations
+	} else if locs, ok := r.Builder.Catalogs.(store.PrivateLocationsStore); ok {
+		baseLocations, err = locs.GetPrivateLocations(ctx, songbookID)
+		if err != nil {
+			return "", store.PrivateLocationsRef{}, nil, fmt.Errorf("load private locations for merge: %w", err)
+		}
 	}
-	version, err := r.Builder.Catalogs.GetCatalogVersion(ctx, book.CatalogVersionID)
+	if baseVersion == "" {
+		return "", baseLocations, nil, nil
+	}
+	version, err := r.Builder.Catalogs.GetCatalogVersion(ctx, baseVersion)
 	if err != nil {
-		return "", nil, fmt.Errorf("load catalog version for merge: %w", err)
+		return "", store.PrivateLocationsRef{}, nil, fmt.Errorf("load catalog version for merge: %w", err)
 	}
-	existingSongs, err := r.Reader.ListSongs(ctx, version.AssetPrefix, songbookID)
+	existingSongs, err := r.Reader.ListSongs(store.WithPrivateLocations(ctx, baseLocations), version.AssetPrefix, songbookID)
 	if err != nil {
-		return "", nil, fmt.Errorf("load existing songs for catalog merge: %w", err)
+		return "", store.PrivateLocationsRef{}, nil, fmt.Errorf("load existing songs for catalog merge: %w", err)
 	}
-	return book.CatalogVersionID, existingSongs, nil
+	return baseVersion, baseLocations, existingSongs, nil
 }
 
 func buildPublicationOptions(opts []store.PublicationOptions, baseVersion *string) store.PublicationOptions {

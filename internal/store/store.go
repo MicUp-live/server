@@ -129,13 +129,22 @@ var ErrImportJobStaleClaim = errors.New("stale import job dispatch claim")
 // ErrImportJobNotReady indicates that an import job is not marked dispatch-ready (e.g. unfinished upload).
 var ErrImportJobNotReady = errors.New("import job is not ready for dispatch")
 
+// PrivateLocationsRef records the committed private locations asset pointer for a songbook.
+// Committed is false for legacy songbooks published before private location pointers existed.
+type PrivateLocationsRef struct {
+	Committed bool
+	Key       string
+}
+
 // PublicationOptions controls publication fencing conditions on a songbook.
 type PublicationOptions struct {
-	ExpectedBaseVersion *string                 // If non-nil, songbook.catalog_version_id must match (*ExpectedBaseVersion == "" requires no current version)
-	JobGeneration       int64                   // If > 0, songbook.catalog_generation must be <= JobGeneration
-	JobID               string                  // If non-empty, atomically commits import job completion in the same transaction
-	ProcessedSongs      int                     // Song count to commit on the import job upon publication
-	CompactedChanges    []CatalogChangeRevision // Exact pending revisions absorbed by compaction; nil for other publications
+	ExpectedBaseVersion      *string                 // If non-nil, songbook.catalog_version_id must match (*ExpectedBaseVersion == "" requires no current version)
+	ExpectedPrivateLocations *PrivateLocationsRef    // If non-nil, committed private locations pointer must match
+	PrivateLocationsKey      *string                 // If non-nil, atomically commits the active private locations key ("" clears locations)
+	JobGeneration            int64                   // If > 0, songbook.catalog_generation must be <= JobGeneration
+	JobID                    string                  // If non-empty, atomically commits import job completion in the same transaction
+	ProcessedSongs           int                     // Song count to commit on the import job upon publication
+	CompactedChanges         []CatalogChangeRevision // Exact pending revisions absorbed by compaction; nil for other publications
 }
 
 // CatalogChangeRevision identifies one override write within a songbook.
@@ -147,11 +156,12 @@ type CatalogChangeRevision struct {
 // ErrCatalogChangesConflict indicates that an override changed during compaction.
 var ErrCatalogChangesConflict = errors.New("catalog changes changed during compaction")
 
-// CatalogSnapshot binds the active version and its pending overrides to one read.
+// CatalogSnapshot binds the active version, private locations pointer, and pending overrides to one read.
 type CatalogSnapshot struct {
-	VersionID string
-	Cutoff    time.Time
-	Changes   []*models.CatalogChange
+	VersionID        string
+	Cutoff           time.Time
+	PrivateLocations PrivateLocationsRef
+	Changes          []*models.CatalogChange
 }
 
 // CatalogSnapshotStore also tracks physical cleanup of logically retired overrides.
@@ -159,6 +169,12 @@ type CatalogSnapshotStore interface {
 	ReadCatalogSnapshot(ctx context.Context, songbookID string) (CatalogSnapshot, error)
 	PurgeRetiredCatalogChanges(ctx context.Context, songbookID string) error
 	HasCatalogWork(ctx context.Context, songbookID string) (bool, error)
+}
+
+// PrivateLocationsStore resolves committed private locations asset keys for songbooks.
+type PrivateLocationsStore interface {
+	GetPrivateLocations(ctx context.Context, songbookID string) (PrivateLocationsRef, error)
+	ListActivePrivateLocations(ctx context.Context) (map[string]PrivateLocationsRef, error)
 }
 
 // SongbookStore persists songbook metadata, ownership, and deletion barriers.

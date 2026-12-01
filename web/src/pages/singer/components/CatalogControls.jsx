@@ -1,5 +1,7 @@
 import { countLabel } from '../../../utils/plural.js'
 import { LetterBar } from '../../../components/LetterBar.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../SingerCatalog.css'
 
 const SEARCH_PLACEHOLDERS = {
     artists: 'Filter artists or anthems...',
@@ -66,38 +68,14 @@ function getCountSummary(props) {
 }
 
 function FavoriteArtistChip({ artist, isSelected, onSelect }) {
-    const selectedStyle = isSelected
-        ? {
-            background: 'var(--color-favorite-tint-strong)',
-            border: 'var(--border-width) solid var(--color-favorite)',
-            color: 'var(--color-favorite)',
-            fontWeight: 'bold',
-        }
-        : {
-            background: 'var(--color-surface-alt)',
-            border: 'var(--border-width) solid var(--color-border)',
-            color: 'var(--color-text-muted)',
-            fontWeight: 'normal',
-        }
-
     return (
         <button
             type="button"
             onClick={() => onSelect(isSelected ? null : artist.display_name)}
-            style={{
-                ...selectedStyle,
-                borderRadius: 'var(--radius-btn)',
-                padding: '2px 10px',
-                fontSize: 'var(--text-xs)',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-            }}
+            class={`singer-fav-chip${isSelected ? ' is-selected' : ''}`}
         >
             <span>★ {artist.display_name}</span>
-            <span style={{ opacity: 0.75 }}>({artist.songCount})</span>
+            <span class="singer-fav-chip__count">({artist.songCount})</span>
         </button>
     )
 }
@@ -108,45 +86,16 @@ function FavoriteArtistChips({ catalogFavoriteArtists, activeArtistFilter, onSel
     }
 
     const isAllSelected = !activeArtistFilter
-    const allChipStyle = isAllSelected
-        ? {
-            background: 'var(--color-accent)',
-            color: 'var(--color-on-accent)',
-            fontWeight: 'bold',
-        }
-        : {
-            background: 'var(--color-surface-alt)',
-            color: 'var(--color-text-muted)',
-            fontWeight: 'normal',
-        }
 
     return (
-        <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-            overflowX: 'auto',
-            paddingBottom: 'var(--space-2)',
-            marginBottom: 'var(--space-2)',
-            flexShrink: 0,
-            WebkitOverflowScrolling: 'touch',
-            scrollbarWidth: 'none',
-        }}>
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', whiteSpace: 'nowrap', fontWeight: 'bold' }}>
+        <div class="singer-fav-chips">
+            <span class="singer-fav-chips__label">
                 Favorites:
             </span>
             <button
                 type="button"
                 onClick={() => onSelectArtistFilter(null)}
-                style={{
-                    ...allChipStyle,
-                    border: 'var(--border-width) solid var(--color-border)',
-                    borderRadius: 'var(--radius-btn)',
-                    padding: '2px 10px',
-                    fontSize: 'var(--text-xs)',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                }}
+                class={`singer-fav-chip${isAllSelected ? ' is-selected' : ''}`}
             >
                 All
             </button>
@@ -238,8 +187,7 @@ export function CatalogControls({
     })
 
     return (
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
-            {/* Quick Favorite Artist Filter Chips */}
+        <div class="singer-controls">
             {viewMode !== 'favorites' && (
                 <FavoriteArtistChips
                     catalogFavoriteArtists={catalogFavoriteArtists}
@@ -248,58 +196,31 @@ export function CatalogControls({
                 />
             )}
 
-            {/* Search Bar */}
-            <div style={{ position: 'relative', marginBottom: 'var(--space-3)', flexShrink: 0 }}>
-                <label for="catalog-search" class="sr-only">Search songs</label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <span style={{ position: 'absolute', left: 'var(--space-3)', color: 'var(--color-text-dim)', pointerEvents: 'none', fontSize: 'var(--text-sm)' }}>
-                        🔍
-                    </span>
+            <div class="singer-search-wrap">
+                <label htmlFor="catalog-search" class="sr-only">Search songs</label>
+                <div class="singer-search-box">
+                    <Icon name="search" size={16} class="singer-search-icon" />
                     <input
                         id="catalog-search"
                         type="text"
+                        class={`singer-search-input${query ? ' has-clear' : ''}`}
                         placeholder={getSearchPlaceholder(viewMode)}
                         value={query}
                         onInput={(e) => onQueryChange(e.target.value)}
-                        style={{
-                            width: '100%',
-                            fontSize: 'var(--text-base)',
-                            paddingLeft: '2.5rem',
-                            paddingRight: query ? '2.75rem' : 'var(--space-4)',
-                            minHeight: 'var(--touch-target-min, 48px)',
-                            background: 'var(--color-surface-alt)',
-                            borderRadius: 'var(--radius-lg)',
-                            border: '1px solid var(--color-border)',
-                        }}
                     />
                     {query && (
                         <button
                             type="button"
+                            class="singer-search-clear"
                             onClick={onClearQuery}
                             aria-label="Clear search"
-                            style={{
-                                position: 'absolute',
-                                right: 'var(--space-2)',
-                                background: 'none',
-                                border: 'none',
-                                color: 'var(--color-text-muted)',
-                                fontSize: 'var(--text-base)',
-                                cursor: 'pointer',
-                                width: '40px',
-                                height: '40px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: 'var(--radius-md)',
-                            }}
                         >
-                            ✕
+                            <Icon name="x" size={16} />
                         </button>
                     )}
                 </div>
             </div>
 
-            {/* Alphabet Letter Bars */}
             <CatalogLetterBar
                 viewMode={viewMode}
                 isSearching={isSearching}
@@ -311,31 +232,30 @@ export function CatalogControls({
                 onSelectArtistLetter={onSelectArtistLetter}
             />
 
-            {/* List Header Counts */}
-            <div style={{ flexShrink: 0, marginBottom: 'var(--space-2)', fontSize: 'var(--text-sm)', color: 'var(--color-text-dim)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div class="singer-count-row">
                 <div>
                     {countSummary}
                     {activeArtistFilter && (
-                        <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-favorite)' }}>
+                        <span class="singer-count-filter">
                             (filtered by ★ {activeArtistFilter})
                         </span>
                     )}
                 </div>
 
                 {viewMode === 'artists' && artistGroupsCount > 0 && (
-                    <div style={{ display: 'flex', gap: 'var(--space-2)', fontSize: 'var(--text-xs)' }}>
+                    <div class="singer-artist-expand-tools">
                         <button
                             type="button"
+                            class="singer-text-btn"
                             onClick={onExpandAllArtists}
-                            style={{ background: 'none', border: 'none', color: 'var(--color-go)', cursor: 'pointer', padding: 0 }}
                         >
                             Expand All
                         </button>
                         <span>•</span>
                         <button
                             type="button"
+                            class="singer-text-btn singer-text-btn--dim"
                             onClick={onCollapseAllArtists}
-                            style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', cursor: 'pointer', padding: 0 }}
                         >
                             Collapse All
                         </button>

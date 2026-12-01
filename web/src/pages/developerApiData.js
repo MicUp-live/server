@@ -88,7 +88,7 @@ BASE_URL = "https://micup.live/api/v1"
 headers = {"Authorization": f"Bearer {API_KEY}"}
 queue_version = 0
 
-print("🚀 Polling MicUp host queue for incoming singer requests...")
+print("Polling MicUp host queue for incoming singer requests...")
 while True:
     try:
         res = requests.get(
@@ -101,7 +101,7 @@ while True:
             queue_version = data["queue_version"]
             for req in data.get("requests", []):
                 if req["status"] == "pending":
-                    print(f"👉 New Request: {req['singer_name']} sings {req['song_title']}")
+                    print(f"New Request: {req['singer_name']} sings {req['song_title']}")
         elif res.status_code == 204:
             # 0 bandwidth! Queue unchanged.
             pass

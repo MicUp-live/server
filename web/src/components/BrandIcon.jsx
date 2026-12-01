@@ -16,7 +16,6 @@ export function BrandIcon({ size = 28, class: className = '', showTile = true })
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             class={`brand-icon ${className}`}
-            style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }}
             aria-hidden="true"
         >
             <defs>

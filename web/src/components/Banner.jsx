@@ -1,29 +1,21 @@
-/**
- * Banner — reusable error/success/warning/info message component.
- *
- * Usage:
- *   <ErrorBanner message={error} />
- *   <SuccessBanner message={success} />
- *   <Banner type="warning" message="Something happened" />
- */
-
+import { Icon } from './ui/Icon.jsx'
 import './Banner.css'
 
-const BANNER_ICONS = {
-    error: '⚠',
-    success: '✓',
-    warning: '⚠',
-    info: 'ⓘ',
+const BANNER_ICON_NAMES = {
+    error: 'alert',
+    success: 'check',
+    warning: 'alert',
+    info: 'info',
 }
 
 export function Banner({ type = 'info', message, children }) {
     if (!message && !children) return null
-    const icon = BANNER_ICONS[type] || BANNER_ICONS.info
+    const iconName = BANNER_ICON_NAMES[type] || BANNER_ICON_NAMES.info
 
     if (type === 'error') {
         return (
             <div class={`banner banner-${type}`} role="alert">
-                <span class="banner-icon" aria-hidden="true">{icon}</span>
+                <Icon name={iconName} size={16} class="banner-icon" />
                 <span class="banner-body">{message || children}</span>
             </div>
         )
@@ -31,7 +23,7 @@ export function Banner({ type = 'info', message, children }) {
 
     return (
         <output class={`banner banner-${type}`}>
-            <span class="banner-icon" aria-hidden="true">{icon}</span>
+            <Icon name={iconName} size={16} class="banner-icon" />
             <span class="banner-body">{message || children}</span>
         </output>
     )

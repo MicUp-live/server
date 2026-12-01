@@ -582,3 +582,51 @@
 .docs-table tbody tr:last-child td {
     border-bottom: none;
 }
+
+.docs-inline-link {
+    color: var(--color-accent);
+}
+
+.docs-discord-card {
+    margin-top: var(--space-6);
+    padding: var(--space-6);
+    background: var(--color-brand-discord-tint);
+    border: var(--border-width) solid var(--color-brand-discord-border);
+    border-radius: var(--radius-card);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    box-shadow: var(--shadow-sticker);
+}
+
+.docs-discord-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.docs-discord-icon {
+    color: var(--color-text-bright);
+    flex-shrink: 0;
+}
+
+.docs-discord-title {
+    font-weight: var(--font-bold);
+    font-size: var(--text-lg);
+    color: var(--color-text);
+}
+
+.docs-discord-sub {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-top: 2px;
+}
+
+.docs-discord-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--color-brand-discord);
+    border-color: var(--color-ink-dark);
+    color: var(--color-on-accent);
+}

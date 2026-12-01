@@ -23,13 +23,13 @@ const UPLOAD_HEADER_LAYOUTS = [
 
 export function UploadHeadersGuide() {
     return (
-        <div style={{ marginTop: 'var(--space-5)', marginBottom: 'var(--space-5)' }}>
+        <div class="upload-guide">
             <h3>Suggested Header Layouts for File Uploads</h3>
             <p>
                 MicUp detects delimiters and common column headers automatically, and lets you adjust column mappings in the Upload Assistant.
                 For <code>.csv</code> / <code>.tsv</code> files, include <code>Source</code> (or <code>Publisher</code> / <code>Provider</code>) and <code>Disc</code> so multi-version songs display clearly in the singer request picker:
             </p>
-            <div style={{ overflowX: 'auto', marginTop: 'var(--space-3)' }}>
+            <div class="upload-guide__scroll">
                 <table class="docs-table">
                     <thead>
                         <tr>

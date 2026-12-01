@@ -703,3 +703,16 @@ input::placeholder {
         }
     }
 }
+
+.app-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100dvh;
+}
+
+.brand-icon {
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+}

@@ -898,3 +898,22 @@
         padding: var(--space-1) var(--space-3);
     }
 }
+
+.assistant-hidden-input {
+    display: none;
+}
+
+.assistant-track-location {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--color-text-dim);
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.assistant-inline-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}

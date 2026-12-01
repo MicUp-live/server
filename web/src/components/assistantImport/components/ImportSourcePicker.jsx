@@ -1,3 +1,6 @@
+import { Icon } from '../../ui/Icon.jsx'
+import { Button } from '../../ui/Button.jsx'
+
 export function ImportSourcePicker({
     importMode = 'folder',
     onSelectMode,
@@ -25,7 +28,7 @@ export function ImportSourcePicker({
                     class={`assistant-mode-tab ${importMode === 'folder' ? 'assistant-mode-tab--active' : ''}`}
                     onClick={() => onSelectMode('folder')}
                 >
-                    <span aria-hidden="true">📁</span>
+                    <Icon name="folder" size={16} />
                     <span>Folder Scan</span>
                 </button>
                 <button
@@ -34,7 +37,7 @@ export function ImportSourcePicker({
                     class={`assistant-mode-tab ${importMode === 'spreadsheet' ? 'assistant-mode-tab--active' : ''}`}
                     onClick={() => onSelectMode('spreadsheet')}
                 >
-                    <span aria-hidden="true">📊</span>
+                    <Icon name="fileText" size={16} />
                     <span>File Upload</span>
                 </button>
             </div>
@@ -50,7 +53,7 @@ export function ImportSourcePicker({
                         onClick={() => folderInputRef.current?.click()}
                         onKeyDown={(e) => handleDropzoneKeyDown(e, folderInputRef)}
                     >
-                        <span class="assistant-dropzone-icon" aria-hidden="true">📂</span>
+                        <Icon name="folder" size={32} class="assistant-dropzone-icon" />
                         <p class="assistant-dropzone-title">Select karaoke folder</p>
                         <p class="assistant-dropzone-hint">
                             Drop a folder here or <span class="assistant-dropzone-link">browse your device</span>
@@ -63,11 +66,11 @@ export function ImportSourcePicker({
                         directory
                         multiple
                         onChange={onFolderSelect}
-                        style={{ display: 'none' }}
+                        class="assistant-hidden-input"
                     />
 
                     <div class="assistant-trust-strip">
-                        <span aria-hidden="true">🛡️</span>
+                        <Icon name="shield" size={16} />
                         <span>
                             <strong>100% private &amp; local:</strong> reads file names only. Audio files never leave your device.
                         </span>
@@ -99,7 +102,7 @@ export function ImportSourcePicker({
                         onClick={() => spreadsheetInputRef.current?.click()}
                         onKeyDown={(e) => handleDropzoneKeyDown(e, spreadsheetInputRef)}
                     >
-                        <span class="assistant-dropzone-icon" aria-hidden="true">📊</span>
+                        <Icon name="upload" size={32} class="assistant-dropzone-icon" />
                         <p class="assistant-dropzone-title">Choose catalog file</p>
                         <p class="assistant-dropzone-hint">
                             Drop a file here or <span class="assistant-dropzone-link">browse (.csv, .tsv, .txt, .xml)</span>
@@ -115,7 +118,7 @@ export function ImportSourcePicker({
                         onChange={(e) => {
                             if (e.target.files?.[0]) onSpreadsheetFile(e.target.files[0])
                         }}
-                        style={{ display: 'none' }}
+                        class="assistant-hidden-input"
                     />
 
                     <details class="assistant-disclosure">
@@ -133,9 +136,9 @@ export function ImportSourcePicker({
             )}
 
             <div class="assistant-source-footer">
-                <button type="button" class="btn btn-secondary" onClick={onCancel}>
+                <Button type="button" variant="secondary" onClick={onCancel}>
                     Back to Songbooks
-                </button>
+                </Button>
             </div>
         </div>
     )

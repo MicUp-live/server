@@ -1,4 +1,5 @@
 import { Spinner } from '../../Spinner.jsx'
+import { Icon } from '../../ui/Icon.jsx'
 import { RESULTS_PAGE_SIZE } from '../hooks/useAssistantImport.js'
 
 export function ImportAuditView({
@@ -60,18 +61,18 @@ export function ImportAuditView({
                     <div class="assistant-profile-header">
                         <div class="assistant-profile-meta">
                             <span class="assistant-profile-eyebrow">Format Profile</span>
-                            <h4 class="assistant-profile-title">
-                                <span aria-hidden="true">🎯 </span>
-                                {softwareProfile?.name || 'Standard CSV'}{' '}
-                                <span class="assistant-profile-filename">({spreadsheetFile})</span>
+                            <h4 class="assistant-profile-title assistant-inline-label">
+                                <Icon name="sliders" size={16} />
+                                <span>{softwareProfile?.name || 'Standard CSV'}{' '}
+                                <span class="assistant-profile-filename">({spreadsheetFile})</span></span>
                             </h4>
                         </div>
                         <button
                             type="button"
-                            class="btn btn-secondary btn-sm"
+                            class="btn btn-secondary btn-sm assistant-inline-label"
                             onClick={onToggleMappingEditor}
                         >
-                            {showMappingEditor ? 'Hide Column Mapping' : '⚙️ Customize Columns'}
+                            {showMappingEditor ? 'Hide Column Mapping' : <><Icon name="settings" size={14} /><span>Customize Columns</span></>}
                         </button>
                     </div>
 
@@ -182,7 +183,7 @@ export function ImportAuditView({
             {invertedDetected && (
                 <div class="assistant-warning-banner" role="alert">
                     <div class="assistant-warning-copy">
-                        <span class="assistant-warning-icon" aria-hidden="true">⚠️</span>
+                        <Icon name="alert" size={18} class="assistant-warning-icon" />
                         <div>
                             <strong class="assistant-warning-title">Possible Inverted Columns Detected</strong>
                             <span class="assistant-warning-desc">
@@ -192,10 +193,11 @@ export function ImportAuditView({
                     </div>
                     <button
                         type="button"
-                        class="btn btn-secondary btn-sm assistant-swap-btn"
+                        class="btn btn-secondary btn-sm assistant-swap-btn assistant-inline-label"
                         onClick={onSwapColumns}
                     >
-                        🔄 Swap Artist &amp; Title
+                        <Icon name="refresh" size={14} />
+                        <span>Swap Artist &amp; Title</span>
                     </button>
                 </div>
             )}
@@ -211,10 +213,11 @@ export function ImportAuditView({
                         {auditSummary.suggestions > 0 && (
                             <button
                                 type="button"
-                                class="btn btn-secondary btn-sm assistant-apply-all-btn"
+                                class="btn btn-secondary btn-sm assistant-apply-all-btn assistant-inline-label"
                                 onClick={onApplyAllSuggestions}
                             >
-                                ✨ Apply All Suggestions ({auditSummary.suggestions})
+                                <Icon name="sparkles" size={14} />
+                                <span>Apply All Suggestions ({auditSummary.suggestions})</span>
                             </button>
                         )}
                     </div>
@@ -223,19 +226,28 @@ export function ImportAuditView({
                             <span class="assistant-audit-stat-value assistant-stat--verified">
                                 {auditSummary.verified.toLocaleString()}
                             </span>
-                            <span class="assistant-audit-stat-label">🟢 Verified</span>
+                            <span class="assistant-audit-stat-label assistant-inline-label">
+                                <Icon name="check" size={13} />
+                                <span>Verified</span>
+                            </span>
                         </div>
                         <div class="assistant-audit-stat">
                             <span class="assistant-audit-stat-value assistant-stat--suggestion">
                                 {auditSummary.suggestions.toLocaleString()}
                             </span>
-                            <span class="assistant-audit-stat-label">🟡 Suggestions</span>
+                            <span class="assistant-audit-stat-label assistant-inline-label">
+                                <Icon name="info" size={13} />
+                                <span>Suggestions</span>
+                            </span>
                         </div>
                         <div class="assistant-audit-stat">
                             <span class="assistant-audit-stat-value assistant-stat--custom">
                                 {auditSummary.custom.toLocaleString()}
                             </span>
-                            <span class="assistant-audit-stat-label">⚪ Custom</span>
+                            <span class="assistant-audit-stat-label assistant-inline-label">
+                                <Icon name="note" size={13} />
+                                <span>Custom</span>
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -315,7 +327,7 @@ export function ImportAuditView({
                                             </div>
                                         )}
                                         {r.location && (
-                                            <div title={r.location} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--color-text-dim)', marginTop: '2px', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                            <div title={r.location} class="assistant-track-location">
                                                 {r.location}
                                             </div>
                                         )}
@@ -336,23 +348,26 @@ export function ImportAuditView({
                                         {audit?.status === 'verified' && audit.provider && (
                                             <span
                                                 title={`Authoritative backing track verified from ${audit.provider} (${audit.disc_code || r.disc || ''})`}
-                                                class="assistant-status-verified"
+                                                class="assistant-status-verified assistant-inline-label"
                                             >
-                                                🟢 Verified • 💿 {audit.provider}
+                                                <Icon name="check" size={13} />
+                                                <span>Verified • {audit.provider}</span>
                                             </span>
                                         )}
                                         {audit?.status === 'verified' && !audit.provider && (
                                             <span
                                                 title="Universal canonical song matched for singer favorites & pitch memory (Host Default audio)"
-                                                class="assistant-status-verified"
+                                                class="assistant-status-verified assistant-inline-label"
                                             >
-                                                🟢 Verified Song
+                                                <Icon name="check" size={13} />
+                                                <span>Verified Song</span>
                                             </span>
                                         )}
                                         {audit?.status === 'suggestion' && (
                                             <div class="assistant-status-suggestion">
-                                                <span title={audit.change_reason || 'Suggestion available'} class="assistant-status-suggestion-label">
-                                                    🟡 Suggestion
+                                                <span title={audit.change_reason || 'Suggestion available'} class="assistant-status-suggestion-label assistant-inline-label">
+                                                    <Icon name="info" size={13} />
+                                                    <span>Suggestion</span>
                                                 </span>
                                                 <button
                                                     type="button"
@@ -365,8 +380,9 @@ export function ImportAuditView({
                                             </div>
                                         )}
                                         {(!audit || audit?.status === 'custom') && (
-                                            <span title="Custom host track - preserved untouched" class="assistant-status-custom">
-                                                ⚪ Custom Track
+                                            <span title="Custom host track - preserved untouched" class="assistant-status-custom assistant-inline-label">
+                                                <Icon name="note" size={13} />
+                                                <span>Custom Track</span>
                                             </span>
                                         )}
                                     </td>

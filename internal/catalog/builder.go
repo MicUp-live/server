@@ -3,6 +3,8 @@ package catalog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -207,18 +209,37 @@ func (b Builder) handlePollTick(ctx context.Context, songbookID string, compiled
 	return nil, false, nil
 }
 
-func (b Builder) putPrivateLocations(ctx context.Context, songbookID string, compiled *Compilation) error {
+func (b Builder) putPrivateLocations(ctx context.Context, songbookID string, compiled *Compilation) (string, error) {
 	if compiled == nil || compiled.LocationsAsset == nil || songbookID == "" || compiled.CatalogID == "" {
-		return nil
+		return "", nil
 	}
-	return b.Assets.Put(ctx, "private/songbooks/"+songbookID+"/"+compiled.CatalogID, []Asset{*compiled.LocationsAsset})
+	locHash := compiled.LocationsHash
+	if locHash == "" {
+		sum := sha256.Sum256(compiled.LocationsAsset.Body)
+		locHash = hex.EncodeToString(sum[:])
+	}
+	prefix := PrivateLocationsPrefix(songbookID, compiled.CatalogID, locHash)
+	if err := b.Assets.Put(ctx, prefix, []Asset{*compiled.LocationsAsset}); err != nil {
+		return "", err
+	}
+	return PrivateLocationsKey(songbookID, compiled.CatalogID, locHash), nil
+}
+
+func withPrivateLocationsKey(opts []store.PublicationOptions, key string) store.PublicationOptions {
+	var out store.PublicationOptions
+	if len(opts) > 0 {
+		out = opts[0]
+	}
+	out.PrivateLocationsKey = &key
+	return out
 }
 
 func (b Builder) publishReadyVersion(ctx context.Context, songbookID string, version *models.CatalogVersion, compiled *Compilation, opts ...store.PublicationOptions) (*models.CatalogVersion, error) {
-	if err := b.putPrivateLocations(ctx, songbookID, compiled); err != nil {
+	locKey, err := b.putPrivateLocations(ctx, songbookID, compiled)
+	if err != nil {
 		return nil, err
 	}
-	if err := b.Catalogs.PublishCatalogVersion(ctx, songbookID, version.ID, opts...); err != nil {
+	if err := b.Catalogs.PublishCatalogVersion(ctx, songbookID, version.ID, withPrivateLocationsKey(opts, locKey)); err != nil {
 		return nil, err
 	}
 	return version, nil
@@ -234,7 +255,8 @@ func (b Builder) uploadAndPublish(ctx context.Context, songbookID string, compil
 		_, _ = b.Catalogs.FailCatalogVersion(ctx, compiled.CatalogID, err.Error(), leaseToken)
 		return nil, err
 	}
-	if err := b.putPrivateLocations(ctx, songbookID, compiled); err != nil {
+	locKey, err := b.putPrivateLocations(ctx, songbookID, compiled)
+	if err != nil {
 		_, _ = b.Catalogs.FailCatalogVersion(ctx, compiled.CatalogID, err.Error(), leaseToken)
 		return nil, err
 	}
@@ -242,7 +264,7 @@ func (b Builder) uploadAndPublish(ctx context.Context, songbookID string, compil
 	if err != nil {
 		return nil, err
 	}
-	if err := b.Catalogs.PublishCatalogVersion(ctx, songbookID, ready.ID, opts...); err != nil {
+	if err := b.Catalogs.PublishCatalogVersion(ctx, songbookID, ready.ID, withPrivateLocationsKey(opts, locKey)); err != nil {
 		return ready, err
 	}
 	return ready, nil

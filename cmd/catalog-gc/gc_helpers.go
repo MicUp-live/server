@@ -184,7 +184,15 @@ func (t gcTarget) pruneOrphanPrivateObjects(ctx context.Context, books []*models
 	if len(books) == 0 && len(versions) > 0 {
 		return 0, nil
 	}
-	activePrivateLocations := buildActivePrivateLocations(books)
+	var committed map[string]store.PrivateLocationsRef
+	if locStore, ok := t.store.(store.PrivateLocationsStore); ok {
+		var err error
+		committed, err = locStore.ListActivePrivateLocations(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("list active private locations: %w", err)
+		}
+	}
+	activePrivateLocations := buildActivePrivateLocations(books, committed)
 	privObjs, err := listObjects(ctx, t.s3c, t.bucket, "private/songbooks/")
 	if err != nil {
 		return 0, fmt.Errorf("list private songbook objects: %w", err)
@@ -206,10 +214,19 @@ func (t gcTarget) pruneOrphanPrivateObjects(ctx context.Context, books []*models
 	return orphanPrivateCount, nil
 }
 
-func buildActivePrivateLocations(books []*models.Songbook) map[string]bool {
+func buildActivePrivateLocations(books []*models.Songbook, committed map[string]store.PrivateLocationsRef) map[string]bool {
 	active := map[string]bool{}
 	for _, book := range books {
-		if book != nil && book.ID != "" && book.CatalogVersionID != "" {
+		if book == nil || book.ID == "" {
+			continue
+		}
+		if ref, ok := committed[book.ID]; ok && ref.Committed {
+			if ref.Key != "" {
+				active[ref.Key] = true
+			}
+			continue
+		}
+		if book.CatalogVersionID != "" {
 			active["private/songbooks/"+book.ID+"/"+book.CatalogVersionID+"/locations.json.gz"] = true
 		}
 	}

@@ -4,6 +4,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -406,10 +407,11 @@ func TestBuilderDeadlineBranchPropagatesStorageError(t *testing.T) {
 }
 
 type fakeAssetStore struct {
-	mu     sync.Mutex
-	prefix string
-	assets []Asset
-	err    error
+	mu      sync.Mutex
+	prefix  string
+	assets  []Asset
+	objects map[string][]byte
+	err     error
 }
 
 func (s *fakeAssetStore) Put(_ context.Context, prefix string, assets []Asset) error {
@@ -419,6 +421,14 @@ func (s *fakeAssetStore) Put(_ context.Context, prefix string, assets []Asset) e
 		return s.err
 	}
 	s.prefix, s.assets = prefix, append([]Asset(nil), assets...)
+	if s.objects == nil {
+		s.objects = make(map[string][]byte)
+	}
+	cleanPrefix := strings.Trim(prefix, "/")
+	for _, asset := range assets {
+		key := cleanPrefix + "/" + strings.TrimLeft(asset.Path, "/")
+		s.objects[key] = append([]byte(nil), asset.Body...)
+	}
 	return nil
 }
 
@@ -427,6 +437,7 @@ type fakeCatalogStore struct {
 	mu               sync.Mutex
 	versions         map[string]*models.CatalogVersion
 	published        map[string]string
+	privateLocations map[string]store.PrivateLocationsRef
 	failErr          error
 	reclaimErr       error
 	getErr           error
@@ -437,7 +448,11 @@ type fakeCatalogStore struct {
 }
 
 func newFakeCatalogStore() *fakeCatalogStore {
-	return &fakeCatalogStore{versions: make(map[string]*models.CatalogVersion), published: make(map[string]string)}
+	return &fakeCatalogStore{
+		versions:         make(map[string]*models.CatalogVersion),
+		published:        make(map[string]string),
+		privateLocations: make(map[string]store.PrivateLocationsRef),
+	}
 }
 
 func (s *fakeCatalogStore) CreateCatalogVersion(_ context.Context, version *models.CatalogVersion) error {
@@ -543,13 +558,38 @@ func (s *fakeCatalogStore) PublishCatalogVersion(_ context.Context, songbookID, 
 	if !exists || version.Status != models.CatalogVersionReady {
 		return os.ErrNotExist
 	}
+	if len(opts) > 0 && opts[0].ExpectedPrivateLocations != nil {
+		cur := s.privateLocations[songbookID]
+		if cur != *opts[0].ExpectedPrivateLocations {
+			return fmt.Errorf("%w (private locations changed): %w", store.ErrPublicationBaseConflict, store.ErrStalePublication)
+		}
+	}
 	if len(opts) > 0 && len(opts[0].CompactedChanges) > 0 && s.compactionCommit != nil {
 		if err := s.compactionCommit(songbookID, opts[0]); err != nil {
 			return err
 		}
 	}
 	s.published[songbookID] = catalogID
+	if len(opts) > 0 && opts[0].PrivateLocationsKey != nil {
+		s.privateLocations[songbookID] = store.PrivateLocationsRef{Committed: true, Key: *opts[0].PrivateLocationsKey}
+	}
 	return nil
+}
+
+func (s *fakeCatalogStore) GetPrivateLocations(_ context.Context, songbookID string) (store.PrivateLocationsRef, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.privateLocations[songbookID], nil
+}
+
+func (s *fakeCatalogStore) ListActivePrivateLocations(_ context.Context) (map[string]store.PrivateLocationsRef, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]store.PrivateLocationsRef, len(s.privateLocations))
+	for k, v := range s.privateLocations {
+		out[k] = v
+	}
+	return out, nil
 }
 
 func (s *fakeCatalogStore) DeleteCatalogVersion(_ context.Context, id string, _ ...string) error {
@@ -615,4 +655,137 @@ func (s *fakeCatalogStore) PurgeOrphanCatalogPrefix(_ context.Context, prefix st
 		return purgeAssets(prefix)
 	}
 	return nil
+}
+
+func TestBuilderStaleBuildCannotOverwriteNewerPrivateLocations(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	initialLoc, _ := catalogs.GetPrivateLocations(ctx, "songbook-1")
+	newerSongs := []*models.Song{{
+		Artist:      "Queen",
+		Title:       "Heroes",
+		Location:    `C:\newer\heroes.cdg`,
+		IsAvailable: true,
+	}}
+	newerVer, err := builder.BuildAndPublish(ctx, "songbook-1", newerSongs)
+	if err != nil {
+		t.Fatalf("publish newer build: %v", err)
+	}
+
+	// Simulate a stale build with identical public tracks (same CatalogID)
+	// but stale private locations fenced by ExpectedPrivateLocations.
+	staleSongs := []*models.Song{{
+		Artist:      "Queen",
+		Title:       "Heroes",
+		Location:    `C:\stale\heroes.cdg`,
+		IsAvailable: true,
+	}}
+	_, err = builder.BuildAndPublish(ctx, "songbook-1", staleSongs, store.PublicationOptions{
+		ExpectedPrivateLocations: &initialLoc,
+	})
+	if !errors.Is(err, store.ErrStalePublication) {
+		t.Fatalf("expected stale publication error, got %v", err)
+	}
+
+	reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+	locRef, _ := catalogs.GetPrivateLocations(ctx, "songbook-1")
+	got, err := reader.ListSongs(store.WithPrivateLocations(ctx, locRef), newerVer.AssetPrefix, "songbook-1")
+	if err != nil {
+		t.Fatalf("read published catalog: %v", err)
+	}
+	if len(got) != 1 || got[0].Location != `C:\newer\heroes.cdg` {
+		t.Fatalf("stale build overwrote published private locations: got %+v", got)
+	}
+}
+
+func TestBuilderSharedCatalogVersionIsolatesPrivateLocationsPerSongbook(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	v1, err := builder.BuildAndPublish(ctx, "songbook-a", []*models.Song{{
+		Artist: "Queen", Title: "Heroes", Location: `D:\host-a\heroes.cdg`, IsAvailable: true,
+	}})
+	if err != nil {
+		t.Fatalf("publish songbook-a: %v", err)
+	}
+	v2, err := builder.BuildAndPublish(ctx, "songbook-b", []*models.Song{{
+		Artist: "Queen", Title: "Heroes", Location: `E:\host-b\heroes.cdg`, IsAvailable: true,
+	}})
+	if err != nil {
+		t.Fatalf("publish songbook-b: %v", err)
+	}
+	if v1.ID != v2.ID {
+		t.Fatalf("expected shared public catalog version, got %s vs %s", v1.ID, v2.ID)
+	}
+
+	reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+	locA, _ := catalogs.GetPrivateLocations(ctx, "songbook-a")
+	locB, _ := catalogs.GetPrivateLocations(ctx, "songbook-b")
+	songsA, err := reader.ListSongs(store.WithPrivateLocations(ctx, locA), v1.AssetPrefix, "songbook-a")
+	if err != nil || len(songsA) != 1 || songsA[0].Location != `D:\host-a\heroes.cdg` {
+		t.Fatalf("songbook-a locations polluted: err=%v songs=%+v", err, songsA)
+	}
+	songsB, err := reader.ListSongs(store.WithPrivateLocations(ctx, locB), v2.AssetPrefix, "songbook-b")
+	if err != nil || len(songsB) != 1 || songsB[0].Location != `E:\host-b\heroes.cdg` {
+		t.Fatalf("songbook-b locations polluted: err=%v songs=%+v", err, songsB)
+	}
+}
+
+func TestBuilderRemovingLastLocationClearsPrivateLocationsOnRead(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	withLoc := []*models.Song{{
+		Artist:      "Queen",
+		Title:       "Heroes",
+		Location:    `C:\old\heroes.cdg`,
+		IsAvailable: true,
+	}}
+	ver1, err := builder.BuildAndPublish(ctx, "songbook-1", withLoc)
+	if err != nil {
+		t.Fatalf("publish with location: %v", err)
+	}
+
+	withoutLoc := []*models.Song{{
+		Artist:      "Queen",
+		Title:       "Heroes",
+		Location:    "",
+		IsAvailable: true,
+	}}
+	ver2, err := builder.BuildAndPublish(ctx, "songbook-1", withoutLoc)
+	if err != nil {
+		t.Fatalf("publish without location: %v", err)
+	}
+	if ver2.ID != ver1.ID {
+		t.Fatalf("expected same public CatalogID, got %s vs %s", ver1.ID, ver2.ID)
+	}
+
+	reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+	locRef, _ := catalogs.GetPrivateLocations(ctx, "songbook-1")
+	if !locRef.Committed || locRef.Key != "" {
+		t.Fatalf("expected committed empty private locations pointer, got %+v", locRef)
+	}
+	got, err := reader.ListSongs(store.WithPrivateLocations(ctx, locRef), ver2.AssetPrefix, "songbook-1")
+	if err != nil {
+		t.Fatalf("read published catalog: %v", err)
+	}
+	if len(got) != 1 || got[0].Location != "" {
+		t.Fatalf("removed location leaked from stale object: got %+v", got)
+	}
 }

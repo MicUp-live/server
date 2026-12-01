@@ -43,11 +43,50 @@ func writeCatalogMarker(ctx context.Context, tx pgx.Tx, songbookID, marker strin
 	return nil
 }
 
+func writePrivateLocationsMarker(ctx context.Context, tx pgx.Tx, songbookID, key string, at time.Time) error {
+	raw, err := encodePrivateLocationsMarker(key)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO catalog_changes (songbook_id, song_id, song, deleted, clear, updated_at)
+		VALUES ($1, $2, $3, $4, FALSE, $5)
+		ON CONFLICT (songbook_id, song_id) DO UPDATE
+		SET song = EXCLUDED.song,
+		    deleted = EXCLUDED.deleted,
+		    clear = FALSE,
+		    updated_at = EXCLUDED.updated_at`,
+		songbookID, catalogPrivateLocations, raw, key == "", at)
+	if err != nil {
+		return fmt.Errorf("write private locations marker: %w", err)
+	}
+	return nil
+}
+
+func readPrivateLocationsMarkerTx(ctx context.Context, tx pgx.Tx, songbookID string) (store.PrivateLocationsRef, error) {
+	var songJSON []byte
+	err := tx.QueryRow(ctx,
+		`SELECT song FROM catalog_changes WHERE songbook_id = $1 AND song_id = $2`,
+		songbookID, catalogPrivateLocations,
+	).Scan(&songJSON)
+	if isNotFound(err) {
+		return store.PrivateLocationsRef{}, nil
+	}
+	if err != nil {
+		return store.PrivateLocationsRef{}, fmt.Errorf("read private locations marker: %w", err)
+	}
+	key, err := decodePrivateLocationsMarker(songJSON)
+	if err != nil {
+		return store.PrivateLocationsRef{}, err
+	}
+	return store.PrivateLocationsRef{Committed: true, Key: key}, nil
+}
+
 func verifyCatalogChangeRevisions(ctx context.Context, tx pgx.Tx, songbookID string, expected map[string]time.Time) error {
 	rows, err := tx.Query(ctx, `SELECT ch.song_id, ch.updated_at FROM catalog_changes ch
 		LEFT JOIN catalog_changes cutoff ON cutoff.songbook_id = ch.songbook_id AND cutoff.song_id = $2
-		WHERE ch.songbook_id = $1 AND ch.song_id NOT IN ($2, $3)
-		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)`, songbookID, catalogCompactionCutoff, catalogWriteClock)
+		WHERE ch.songbook_id = $1 AND ch.song_id NOT IN ($2, $3, $4)
+		  AND (cutoff.updated_at IS NULL OR ch.updated_at > cutoff.updated_at)`,
+		songbookID, catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations)
 	if err != nil {
 		return fmt.Errorf("read compaction revisions: %w", err)
 	}
@@ -79,8 +118,8 @@ func verifyCatalogChangeRevisions(ctx context.Context, tx pgx.Tx, songbookID str
 func (s *Store) HasCatalogWork(ctx context.Context, songbookID string) (bool, error) {
 	var hasWork bool
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
-		SELECT 1 FROM catalog_changes WHERE songbook_id = $1 AND song_id NOT IN ($2, $3)
-	)`, songbookID, catalogCompactionCutoff, catalogWriteClock).Scan(&hasWork)
+		SELECT 1 FROM catalog_changes WHERE songbook_id = $1 AND song_id NOT IN ($2, $3, $4)
+	)`, songbookID, catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations).Scan(&hasWork)
 	return hasWork, err
 }
 
@@ -102,10 +141,11 @@ func (s *Store) PurgeRetiredCatalogChanges(ctx context.Context, songbookID strin
 		var deleted int64
 		err := s.withTx(ctx, func(tx pgx.Tx) error {
 			result, err := tx.Exec(ctx, `DELETE FROM catalog_changes
-				WHERE songbook_id = $1 AND song_id NOT IN ($2, $3) AND updated_at <= $4
+				WHERE songbook_id = $1 AND song_id NOT IN ($2, $3, $4) AND updated_at <= $5
 				  AND song_id IN (SELECT song_id FROM catalog_changes
-					WHERE songbook_id = $1 AND song_id NOT IN ($2, $3) AND updated_at <= $4
-					ORDER BY song_id LIMIT $5)`, songbookID, catalogCompactionCutoff, catalogWriteClock, cutoff, batchSize)
+					WHERE songbook_id = $1 AND song_id NOT IN ($2, $3, $4) AND updated_at <= $5
+					ORDER BY song_id LIMIT $6)`,
+				songbookID, catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations, cutoff, batchSize)
 			if err != nil {
 				return fmt.Errorf("delete retired catalog changes: %w", err)
 			}

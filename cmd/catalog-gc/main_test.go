@@ -135,11 +135,27 @@ func (m *mockS3Client) DeleteObjects(_ context.Context, input *s3.DeleteObjectsI
 }
 
 type mockGCStore struct {
-	books           []*models.Songbook
-	versions        []*models.CatalogVersion
-	jobs            []*models.ImportJob
-	deletedVersions []string
-	deletedJobs     []string
+	books                  []*models.Songbook
+	versions               []*models.CatalogVersion
+	jobs                   []*models.ImportJob
+	activePrivateLocations map[string]store.PrivateLocationsRef
+	activePrivateErr       error
+	deletedVersions        []string
+	deletedJobs            []string
+}
+
+func (m *mockGCStore) GetPrivateLocations(_ context.Context, songbookID string) (store.PrivateLocationsRef, error) {
+	if m.activePrivateErr != nil {
+		return store.PrivateLocationsRef{}, m.activePrivateErr
+	}
+	return m.activePrivateLocations[songbookID], nil
+}
+
+func (m *mockGCStore) ListActivePrivateLocations(_ context.Context) (map[string]store.PrivateLocationsRef, error) {
+	if m.activePrivateErr != nil {
+		return nil, m.activePrivateErr
+	}
+	return m.activePrivateLocations, nil
 }
 
 func (m *mockGCStore) ListSongbooks(_ context.Context) ([]*models.Songbook, error) {
@@ -722,5 +738,60 @@ func TestRunGC_SweepsOrphanPrivateLocations(t *testing.T) {
 	}
 	if _, ok := s3c.objects["private/songbooks/sb-deleted/ver-x/locations.json.gz"]; ok {
 		t.Fatal("expected deleted songbook private locations to be swept")
+	}
+}
+
+func TestRunGC_SweepsRetiredImmutableAndClearedPrivateLocations(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC()
+	s3c := newMockS3Client()
+
+	activeImmKey := "private/songbooks/sb-imm/ver-1/hash-new/locations.json.gz"
+	retiredImmKey := "private/songbooks/sb-imm/ver-1/hash-old/locations.json.gz"
+	retiredLegacyKey := "private/songbooks/sb-imm/ver-1/locations.json.gz"
+	clearedOldKey := "private/songbooks/sb-cleared/ver-2/hash-gone/locations.json.gz"
+	clearedLegacyKey := "private/songbooks/sb-cleared/ver-2/locations.json.gz"
+	uncommittedLegacyKey := "private/songbooks/sb-legacy/ver-3/locations.json.gz"
+
+	for _, k := range []string{activeImmKey, retiredImmKey, retiredLegacyKey, clearedOldKey, clearedLegacyKey, uncommittedLegacyKey} {
+		s3c.objects[k] = now.Add(-48 * time.Hour)
+	}
+
+	st := &mockGCStore{
+		books: []*models.Songbook{
+			{ID: "sb-imm", CatalogVersionID: "ver-1"},
+			{ID: "sb-cleared", CatalogVersionID: "ver-2"},
+			{ID: "sb-legacy", CatalogVersionID: "ver-3"},
+		},
+		activePrivateLocations: map[string]store.PrivateLocationsRef{
+			"sb-imm":     {Committed: true, Key: activeImmKey},
+			"sb-cleared": {Committed: true, Key: ""},
+		},
+	}
+
+	if err := executeGC(ctx, st, s3c, "test-bucket", false, 24*time.Hour); err != nil {
+		t.Fatalf("executeGC: %v", err)
+	}
+	if _, ok := s3c.objects[activeImmKey]; !ok {
+		t.Fatal("expected active immutable private locations key to be preserved")
+	}
+	if _, ok := s3c.objects[uncommittedLegacyKey]; !ok {
+		t.Fatal("expected uncommitted legacy private locations key to be preserved")
+	}
+	for _, swept := range []string{retiredImmKey, retiredLegacyKey, clearedOldKey, clearedLegacyKey} {
+		if _, ok := s3c.objects[swept]; ok {
+			t.Fatalf("expected retired/cleared private locations key %s to be swept", swept)
+		}
+	}
+
+	// Store error must fail closed without deleting objects.
+	s3cErr := newMockS3Client()
+	s3cErr.objects[activeImmKey] = now.Add(-48 * time.Hour)
+	st.activePrivateErr = errors.New("db unavailable")
+	if err := executeGC(ctx, st, s3cErr, "test-bucket", false, 24*time.Hour); err == nil {
+		t.Fatal("expected executeGC to fail when ListActivePrivateLocations errors")
+	}
+	if _, ok := s3cErr.objects[activeImmKey]; !ok {
+		t.Fatal("objects must not be deleted when ListActivePrivateLocations fails")
 	}
 }

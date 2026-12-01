@@ -372,8 +372,23 @@ func (s *Store) publishCatalogVersionTx(ctx context.Context, tx pgx.Tx, songbook
 	if err != nil {
 		return fmt.Errorf("publish catalog version: %w", err)
 	}
+	if opt.ExpectedPrivateLocations != nil {
+		currentLoc, err := readPrivateLocationsMarkerTx(ctx, tx, songbookID)
+		if err != nil {
+			return err
+		}
+		if currentLoc != *opt.ExpectedPrivateLocations {
+			return fmt.Errorf("%w (private locations changed): %w",
+				store.ErrPublicationBaseConflict, store.ErrStalePublication)
+		}
+	}
 	if len(opt.CompactedChanges) != 0 {
 		if err := retireCompactedChanges(ctx, tx, songbookID, opt.CompactedChanges); err != nil {
+			return err
+		}
+	}
+	if opt.PrivateLocationsKey != nil {
+		if err := writePrivateLocationsMarker(ctx, tx, songbookID, *opt.PrivateLocationsKey, now); err != nil {
 			return err
 		}
 	}

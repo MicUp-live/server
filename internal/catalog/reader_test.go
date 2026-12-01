@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/store"
 )
 
 type fakeCatalogObjectAPI struct {
@@ -153,5 +154,71 @@ func TestPrivateSongLocationsIsolatedFromPublicCatalogAndHydratedForHost(t *test
 	)
 	if len(merged) != 1 || merged[0].Location != "C:\\Karaoke\\Queen.zip" {
 		t.Fatalf("expected MergeSongs to preserve existing location, got %+v", merged)
+	}
+}
+
+func TestS3CatalogReader_CommittedPrivateLocationsModes(t *testing.T) {
+	ctx := context.Background()
+	withLoc, err := Compile([]*models.Song{{
+		Artist: "Queen", Title: "Fall To Pieces", Location: `C:\Karaoke\fall.cdg`, IsAvailable: true,
+	}}, Options{SchemaVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withLocRepeat, err := Compile([]*models.Song{{
+		Artist: "Queen", Title: "Fall To Pieces", Location: `C:\Karaoke\fall.cdg`, IsAvailable: true,
+	}}, Options{SchemaVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutLoc, err := Compile([]*models.Song{{
+		Artist: "Queen", Title: "Fall To Pieces", IsAvailable: true,
+	}}, Options{SchemaVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withLoc.LocationsHash == "" || withLoc.LocationsHash != withLocRepeat.LocationsHash {
+		t.Fatalf("LocationsHash must be non-empty and deterministic: %q vs %q", withLoc.LocationsHash, withLocRepeat.LocationsHash)
+	}
+	if withoutLoc.LocationsHash != "" || withoutLoc.LocationsAsset != nil {
+		t.Fatalf("empty locations must omit hash and asset: %+v", withoutLoc)
+	}
+
+	assets := assetsByPath(withLoc.Assets)
+	immKey := PrivateLocationsKey("sb-1", withLoc.CatalogID, withLoc.LocationsHash)
+	legacyKey := LegacyPrivateLocationsKey("sb-1", withLoc.CatalogID)
+	reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{
+			objects: map[string][]byte{
+				"catalogs/epochs/" + withLoc.CatalogID + "/ep-1/search.json.gz": assets["search.json.gz"].Body,
+				immKey:    withLoc.LocationsAsset.Body,
+				legacyKey: withLoc.LocationsAsset.Body,
+			},
+		},
+	}
+	prefix := "catalogs/epochs/" + withLoc.CatalogID + "/ep-1"
+
+	// Committed empty pointer suppresses legacy object.
+	clearedSongs, err := reader.ListSongs(store.WithPrivateLocations(ctx, store.PrivateLocationsRef{Committed: true}), prefix, "sb-1")
+	if err != nil || len(clearedSongs) != 1 || clearedSongs[0].Location != "" {
+		t.Fatalf("committed empty ref should ignore legacy object: err=%v songs=%+v", err, clearedSongs)
+	}
+
+	// Committed immutable key hydrates from that exact key.
+	immSongs, err := reader.ListSongs(store.WithPrivateLocations(ctx, store.PrivateLocationsRef{Committed: true, Key: immKey}), prefix, "sb-1")
+	if err != nil || len(immSongs) != 1 || immSongs[0].Location != `C:\Karaoke\fall.cdg` {
+		t.Fatalf("committed immutable ref failed: err=%v songs=%+v", err, immSongs)
+	}
+
+	// Cross-songbook key is rejected.
+	if _, err := reader.ListSongs(store.WithPrivateLocations(ctx, store.PrivateLocationsRef{Committed: true, Key: immKey}), prefix, "sb-other"); err == nil {
+		t.Fatal("expected cross-songbook private location key to be rejected")
+	}
+
+	// Missing committed object fails closed instead of silently returning empty locations.
+	missingKey := PrivateLocationsKey("sb-1", withLoc.CatalogID, "deadbeef")
+	if _, err := reader.ListSongs(store.WithPrivateLocations(ctx, store.PrivateLocationsRef{Committed: true, Key: missingKey}), prefix, "sb-1"); err == nil {
+		t.Fatal("expected missing committed private locations object to return an error")
 	}
 }

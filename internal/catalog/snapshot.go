@@ -111,7 +111,8 @@ func snapshotSong(song *models.Song) *models.Song {
 
 func snapshotRevision(songbookID string, snapshot store.CatalogSnapshot) string {
 	hash := sha256.New()
-	fmt.Fprintf(hash, "%q %q %d\n", songbookID, snapshot.VersionID, snapshot.Cutoff.UnixMicro())
+	fmt.Fprintf(hash, "%q %q %d %t %q\n", songbookID, snapshot.VersionID, snapshot.Cutoff.UnixMicro(),
+		snapshot.PrivateLocations.Committed, snapshot.PrivateLocations.Key)
 	for _, change := range snapshot.Changes {
 		fmt.Fprintf(hash, "%q %d\n", change.SongID, change.UpdatedAt.UnixMicro())
 	}
@@ -169,5 +170,5 @@ func (s *Service) readSnapshotSongs(ctx context.Context, songbookID string, snap
 	if err != nil {
 		return nil, err
 	}
-	return s.CatalogReader.ListSongs(ctx, version.AssetPrefix, songbookID)
+	return s.CatalogReader.ListSongs(store.WithPrivateLocations(ctx, snapshot.PrivateLocations), version.AssetPrefix, songbookID)
 }

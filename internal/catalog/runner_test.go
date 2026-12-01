@@ -262,14 +262,18 @@ type fakeCatalogChangeStore struct {
 
 type fakeCompactionStore struct {
 	*fakeCatalogChangeStore
-	books store.SongbookStore
+	books    store.SongbookStore
+	catalogs *fakeCatalogStore
 }
 
 // The worker fixture retires matched overrides as part of publication.
 func prepareFakeCompaction(runner Runner) Runner {
 	changes := runner.Changes.(*fakeCatalogChangeStore)
-	runner.Changes = &fakeCompactionStore{fakeCatalogChangeStore: changes, books: runner.Books}
-	runner.Builder.Catalogs.(*fakeCatalogStore).compactionCommit = changes.compactionCommit
+	catalogs, _ := runner.Builder.Catalogs.(*fakeCatalogStore)
+	runner.Changes = &fakeCompactionStore{fakeCatalogChangeStore: changes, books: runner.Books, catalogs: catalogs}
+	if catalogs != nil {
+		catalogs.compactionCommit = changes.compactionCommit
+	}
 	return runner
 }
 
@@ -278,7 +282,11 @@ func (f *fakeCompactionStore) ReadCatalogSnapshot(ctx context.Context, id string
 	if err != nil {
 		return store.CatalogSnapshot{}, err
 	}
-	return store.CatalogSnapshot{VersionID: book.CatalogVersionID, Changes: f.changes[id]}, nil
+	var priv store.PrivateLocationsRef
+	if f.catalogs != nil {
+		priv, _ = f.catalogs.GetPrivateLocations(ctx, id)
+	}
+	return store.CatalogSnapshot{VersionID: book.CatalogVersionID, PrivateLocations: priv, Changes: f.changes[id]}, nil
 }
 
 func (f *fakeCompactionStore) PurgeRetiredCatalogChanges(context.Context, string) error {
@@ -605,12 +613,16 @@ func TestCompactSongbook_InitialPublishConflictRetriesWithNewBase(t *testing.T) 
 		UpdatedAt:  time.Now().UTC(),
 	})
 
+	initialPriv := catalogs.privateLocations["sb-init-race"]
+	delete(catalogs.privateLocations, "sb-init-race")
+
 	attempts := 0
 	catalogs.publishErrFunc = func(songbookID, catalogID string, opts ...store.PublicationOptions) error {
 		attempts++
 		if attempts == 1 {
 			// Concurrent import published concurrentVersion while we started from empty base
 			books.books["sb-init-race"].CatalogVersionID = concurrentVersion.ID
+			catalogs.privateLocations["sb-init-race"] = initialPriv
 			return store.ErrPublicationBaseConflict
 		}
 		return nil
@@ -627,5 +639,170 @@ func TestCompactSongbook_InitialPublishConflictRetriesWithNewBase(t *testing.T) 
 	}
 	if result == nil || result.SongCount != 2 {
 		t.Fatalf("expected merged 2-song catalog after retry, got %+v", result)
+	}
+}
+
+func TestCompactSongbook_ConcurrentLocationCompactionFencesAndRetriesWithoutClobbering(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	baseSongs := []*models.Song{{
+		ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v1\heroes.cdg`, IsAvailable: true,
+	}}
+	v1, err := builder.BuildAndPublish(ctx, "sb-loc-race", baseSongs)
+	if err != nil {
+		t.Fatalf("setup v1: %v", err)
+	}
+	v1Loc := catalogs.privateLocations["sb-loc-race"]
+
+	// Simulate a competing location-only compaction publishing v2 (same public CatalogID,
+	// newer private locations) before this compaction publishes.
+	v2Compiled, err := Compile([]*models.Song{{
+		ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v2\heroes.cdg`, IsAvailable: true,
+	}}, builder.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2Key := PrivateLocationsKey("sb-loc-race", v2Compiled.CatalogID, v2Compiled.LocationsHash)
+
+	books := &fakeSongbookStore{
+		books: map[string]*models.Songbook{
+			"sb-loc-race": {ID: "sb-loc-race", CatalogVersionID: v1.ID},
+		},
+	}
+	changes := newFakeCatalogChangeStore()
+	changes.changes["sb-loc-race"] = []*models.CatalogChange{{
+		SongbookID: "sb-loc-race",
+		SongID:     "trk_queen",
+		Song: &models.Song{
+			ID: "trk_queen", SongbookID: "sb-loc-race", Artist: "Queen", Title: "Heroes", Location: `C:\v3\heroes.cdg`, IsAvailable: true,
+		},
+		UpdatedAt: time.Now().UTC(),
+	}}
+
+	s3Reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+
+	attempts := 0
+	catalogs.publishErrFunc = func(songbookID, catalogID string, opts ...store.PublicationOptions) error {
+		attempts++
+		if attempts == 1 {
+			// Concurrent compaction wins with v2 private locations; let
+			// fakeCatalogStore's real ExpectedPrivateLocations fence reject attempt 1.
+			if err := assets.Put(ctx, PrivateLocationsPrefix("sb-loc-race", v2Compiled.CatalogID, v2Compiled.LocationsHash), []Asset{*v2Compiled.LocationsAsset}); err != nil {
+				return err
+			}
+			catalogs.privateLocations["sb-loc-race"] = store.PrivateLocationsRef{Committed: true, Key: v2Key}
+		}
+		return nil
+	}
+
+	runner := Runner{Books: books, Changes: changes, Reader: s3Reader, Builder: builder}
+	runner = prepareFakeCompaction(runner)
+	if _, err := runner.CompactSongbook(ctx, "sb-loc-race"); err != nil {
+		t.Fatalf("CompactSongbook retry failed: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("expected 2 publish attempts, got %d", attempts)
+	}
+	// Verify v1, v2, and final v3 private location objects are distinct immutable keys.
+	finalLoc := catalogs.privateLocations["sb-loc-race"]
+	if !finalLoc.Committed || finalLoc.Key == "" || finalLoc.Key == v1Loc.Key || finalLoc.Key == v2Key {
+		t.Fatalf("expected distinct final immutable key, got %+v (v1=%+v, v2=%q)", finalLoc, v1Loc, v2Key)
+	}
+	// v2's object was never overwritten by the winning or stale build.
+	v2Read, err := s3Reader.ListSongs(store.WithPrivateLocations(ctx, store.PrivateLocationsRef{Committed: true, Key: v2Key}), v1.AssetPrefix, "sb-loc-race")
+	if err != nil || len(v2Read) != 1 || v2Read[0].Location != `C:\v2\heroes.cdg` {
+		t.Fatalf("v2 private locations object was mutated: err=%v songs=%+v", err, v2Read)
+	}
+	finalRead, err := s3Reader.ListSongs(store.WithPrivateLocations(ctx, finalLoc), v1.AssetPrefix, "sb-loc-race")
+	if err != nil || len(finalRead) != 1 || finalRead[0].Location != `C:\v3\heroes.cdg` {
+		t.Fatalf("final private locations mismatch: err=%v songs=%+v", err, finalRead)
+	}
+}
+
+func TestBuildManifestCatalog_MergeFencesConcurrentLocationUpdateAndReplaceClears(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	v1, err := builder.BuildAndPublish(ctx, "sb-imp", []*models.Song{
+		{Artist: "Queen", Title: "Heroes", Location: `C:\v1\heroes.cdg`, IsAvailable: true},
+	})
+	if err != nil {
+		t.Fatalf("setup v1: %v", err)
+	}
+	v2Compiled, err := Compile([]*models.Song{
+		{Artist: "Queen", Title: "Heroes", Location: `C:\v2\heroes.cdg`, IsAvailable: true},
+	}, builder.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2Key := PrivateLocationsKey("sb-imp", v2Compiled.CatalogID, v2Compiled.LocationsHash)
+
+	books := &fakeSongbookStore{
+		books: map[string]*models.Songbook{
+			"sb-imp": {ID: "sb-imp", CatalogVersionID: v1.ID},
+		},
+	}
+	s3Reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+
+	attempts := 0
+	catalogs.publishErrFunc = func(songbookID, catalogID string, opts ...store.PublicationOptions) error {
+		attempts++
+		if attempts == 1 {
+			if err := assets.Put(ctx, PrivateLocationsPrefix("sb-imp", v2Compiled.CatalogID, v2Compiled.LocationsHash), []Asset{*v2Compiled.LocationsAsset}); err != nil {
+				return err
+			}
+			catalogs.privateLocations["sb-imp"] = store.PrivateLocationsRef{Committed: true, Key: v2Key}
+		}
+		return nil
+	}
+
+	runner := Runner{Books: books, Reader: s3Reader, Builder: builder}
+	mergedVer, err := runner.BuildManifestCatalog(ctx, "sb-imp", []*models.Song{
+		{Artist: "Adele", Title: "Hello", Location: `C:\v2\hello.cdg`, IsAvailable: true},
+	}, false)
+	if err != nil {
+		t.Fatalf("merge import failed: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("expected 2 merge publish attempts after private location conflict, got %d", attempts)
+	}
+	mergedLoc, _ := catalogs.GetPrivateLocations(ctx, "sb-imp")
+	mergedSongs, err := s3Reader.ListSongs(store.WithPrivateLocations(ctx, mergedLoc), mergedVer.AssetPrefix, "sb-imp")
+	if err != nil || len(mergedSongs) != 2 {
+		t.Fatalf("unexpected merged songs: err=%v songs=%+v", err, mergedSongs)
+	}
+	byTitle := map[string]string{}
+	for _, s := range mergedSongs {
+		byTitle[s.Title] = s.Location
+	}
+	if byTitle["Heroes"] != `C:\v2\heroes.cdg` || byTitle["Hello"] != `C:\v2\hello.cdg` {
+		t.Fatalf("merge did not preserve newer base location and incoming location: %+v", byTitle)
+	}
+
+	// Replace import without locations clears the committed private locations pointer.
+	replacedVer, err := runner.BuildManifestCatalog(ctx, "sb-imp", []*models.Song{
+		{Artist: "Adele", Title: "Hello", Location: "", IsAvailable: true},
+	}, true)
+	if err != nil {
+		t.Fatalf("replace import failed: %v", err)
+	}
+	clearedLoc, _ := catalogs.GetPrivateLocations(ctx, "sb-imp")
+	if !clearedLoc.Committed || clearedLoc.Key != "" {
+		t.Fatalf("expected committed empty private locations after replace, got %+v", clearedLoc)
+	}
+	replacedSongs, err := s3Reader.ListSongs(store.WithPrivateLocations(ctx, clearedLoc), replacedVer.AssetPrefix, "sb-imp")
+	if err != nil || len(replacedSongs) != 1 || replacedSongs[0].Location != "" {
+		t.Fatalf("expected cleared locations after replace: err=%v songs=%+v", err, replacedSongs)
 	}
 }

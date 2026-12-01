@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { clampPreferredKey } from '../utils/favoritesStore'
 import { PITCH_KEY_OPTIONS } from './favoritesHelpers'
+import { Icon } from '../components/ui/Icon.jsx'
 
 /**
  * Attaches an Escape-key cancel listener to a form element via DOM subscription
@@ -140,7 +141,7 @@ export function FavoriteSongForm({
                 />
                 {titleInvalid && (
                     <div id={titleErrorId} class="favorites-field-error">
-                        <span aria-hidden="true">⚠</span> Please enter a song title.
+                        <Icon name="alert" size={14} /> Please enter a song title.
                     </div>
                 )}
             </div>
@@ -170,7 +171,7 @@ export function FavoriteSongForm({
                 />
                 {artistInvalid && (
                     <div id={artistErrorId} class="favorites-field-error">
-                        <span aria-hidden="true">⚠</span> Please enter an artist name.
+                        <Icon name="alert" size={14} /> Please enter an artist name.
                     </div>
                 )}
             </div>
@@ -304,7 +305,7 @@ export function FavoriteArtistForm({
                 />
                 {nameInvalid && (
                     <div id={nameErrorId} class="favorites-field-error">
-                        <span aria-hidden="true">⚠</span> Please enter an artist name.
+                        <Icon name="alert" size={14} /> Please enter an artist name.
                     </div>
                 )}
             </div>

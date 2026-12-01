@@ -1,45 +1,34 @@
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../Kiosk.css'
+
 export function KioskSuccessSplash({ successSinger, countdown, onReset }) {
     return (
-        <div style={{
-            height: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            background: 'var(--color-bg)',
-            padding: 'var(--space-6)',
-            textAlign: 'center',
-            boxSizing: 'border-box',
-        }}>
-            <span style={{ fontSize: '5rem', display: 'block', marginBottom: 'var(--space-4)' }}>🎉</span>
-            <h1 style={{ fontSize: 'var(--text-3xl)', fontFamily: 'var(--font-display)', margin: '0 0 var(--space-2) 0', color: 'var(--color-text)' }}>
+        <div class="kiosk-state-screen">
+            <div class="kiosk-splash-icon" aria-hidden="true">
+                <Icon name="check" size={36} />
+            </div>
+            <h1 class="kiosk-splash-title">
                 You're In Line, {successSinger}!
             </h1>
-            <p style={{ fontSize: 'var(--text-xl)', color: 'var(--color-text-muted)', maxWidth: '500px', margin: '0 0 var(--space-8) 0' }}>
+            <p class="kiosk-splash-desc">
                 Your song request has been sent to the host. Listen for your name!
             </p>
 
-            <div style={{ marginBottom: 'var(--space-8)' }}>
-                <span style={{
-                    background: 'var(--color-surface-alt)',
-                    border: 'var(--border-width) solid var(--color-border)',
-                    padding: 'var(--space-3) var(--space-6)',
-                    borderRadius: 'var(--radius-full)',
-                    fontSize: 'var(--text-sm)',
-                    color: 'var(--color-text-dim)',
-                }}>
+            <div class="kiosk-splash-timer">
+                <span class="kiosk-splash-pill">
                     Screen resets in <strong>{countdown}s</strong>
                 </span>
             </div>
 
-            <button
+            <Button
                 type="button"
-                class="btn btn-primary btn-lg"
-                style={{ padding: 'var(--space-4) var(--space-10)', fontSize: 'var(--text-lg)' }}
+                variant="main"
+                size="lg"
                 onClick={onReset}
             >
-                ✨ All Done! Next Singer →
-            </button>
+                All Done! Next Singer →
+            </Button>
         </div>
     )
 }

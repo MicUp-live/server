@@ -12,6 +12,8 @@ import { CatalogSongsView } from './components/CatalogSongsView.jsx'
 import { CatalogArtistsView } from './components/CatalogArtistsView.jsx'
 import { CatalogFavoritesView } from './components/CatalogFavoritesView.jsx'
 import { JoinShowModal } from './components/JoinShowModal.jsx'
+import { Button } from '../../components/ui/Button.jsx'
+import './SingerCatalog.css'
 import {
     getFavoriteSongs,
     toggleFavoriteSong,
@@ -266,29 +268,20 @@ export function PublicBook({ id, code, eventId, eventMode }) {
     const displayError = infoError || catalogError
     if (displayError) {
         return (
-            <div style={{ textAlign: 'center', padding: 'var(--space-12)', color: 'var(--color-text-muted)' }}>
-                <p style={{ fontSize: 'var(--text-lg)', marginBottom: 'var(--space-4)' }}>{displayError}</p>
-                <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => { setInfoError(''); setResolvedSongbookId(id || ''); setRetryCount(c => c + 1) }} class="btn btn-primary btn-sm">
+            <div class="public-book-error">
+                <p class="public-book-error__msg">{displayError}</p>
+                <div class="public-book-error__actions">
+                    <Button type="button" onClick={() => { setInfoError(''); setResolvedSongbookId(id || ''); setRetryCount(c => c + 1) }} variant="primary" size="sm">
                         Try Again
-                    </button>
-                    <a href="/" class="btn btn-secondary btn-sm">Return Home</a>
+                    </Button>
+                    <Button href="/" variant="secondary" size="sm">Return Home</Button>
                 </div>
             </div>
         )
     }
 
     return (
-        <div class="public-book-shell" style={{
-            padding: 'var(--space-3) var(--space-4) 0',
-            maxWidth: '640px',
-            margin: '0 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            position: 'relative',
-            overflow: 'hidden',
-            boxSizing: 'border-box',
-        }}>
+        <div class="public-book-shell">
             <SingerHeader
                 event={event}
                 songbook={{ name: catalogName }}

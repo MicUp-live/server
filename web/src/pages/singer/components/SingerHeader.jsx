@@ -1,6 +1,8 @@
 import { countLabel } from '../../../utils/plural.js'
 import { ShowStatusBanner } from '../../../components/ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../SingerCatalog.css'
 
 function getQueueButtonLabel(statusInfo, myActiveStatus, queueCount) {
     if (statusInfo.isEnded) return 'Show Recap'
@@ -8,38 +10,21 @@ function getQueueButtonLabel(statusInfo, myActiveStatus, queueCount) {
     return statusInfo.isPaused ? `Queue (${queueCount}) • Paused` : `Live Queue (${queueCount})`
 }
 
-function getQueueButtonColors(isEnded, isCalledUp, isPaused) {
-    if (isEnded) {
-        return { color: 'var(--color-text-muted)', borderColor: 'var(--color-border)' }
-    }
-    if (isCalledUp) {
-        return { color: 'var(--color-accent)', borderColor: 'var(--color-accent)' }
-    }
-    if (isPaused) {
-        return { color: 'var(--color-warning)', borderColor: 'var(--color-warning-border)' }
-    }
-    return { color: 'var(--color-live)', borderColor: 'var(--color-live-border)' }
+function getQueueButtonVariantClass(isEnded, isCalledUp, isPaused) {
+    if (isEnded) return 'singer-show-btn--ended'
+    if (isCalledUp) return 'singer-show-btn--called'
+    if (isPaused) return 'singer-show-btn--paused'
+    return 'singer-show-btn--live'
 }
 
 function ShoutOutBanner({ announcement, isEnded }) {
     if (!announcement || isEnded) return null
 
     return (
-        <div style={{
-            background: 'var(--color-accent-tint)',
-            border: 'var(--border-width) solid var(--color-accent)',
-            borderRadius: 'var(--radius-card)',
-            padding: 'var(--space-3) var(--space-4)',
-            marginBottom: 'var(--space-3)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-            fontSize: 'var(--text-sm)',
-            boxShadow: 'var(--shadow-sticker-sm)',
-        }}>
-            <span style={{ fontSize: '1.3rem' }} aria-hidden="true">📢</span>
+        <div class="singer-shoutout">
+            <Icon name="megaphone" size={18} class="singer-shoutout__icon" />
             <div>
-                <strong style={{ color: 'var(--color-accent)' }}>Host Shout-Out: </strong>
+                <strong class="singer-shoutout__label">Host Shout-Out: </strong>
                 <span>{announcement}</span>
             </div>
         </div>
@@ -49,28 +34,8 @@ function ShoutOutBanner({ announcement, isEnded }) {
 function ShowStatusBadge({ statusInfo }) {
     if (!statusInfo.isPaused && !statusInfo.isEnded) return null
 
-    const badgeStyle = statusInfo.isPaused
-        ? {
-            background: 'var(--color-warning-tint)',
-            color: 'var(--color-warning)',
-            border: 'var(--border-width) solid var(--color-warning-border)',
-        }
-        : {
-            background: 'var(--color-error-tint)',
-            color: 'var(--color-error)',
-            border: 'var(--border-width) solid var(--color-error-border)',
-        }
-
     return (
-        <span style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'var(--font-bold)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            padding: '2px 8px',
-            borderRadius: 'var(--radius-full)',
-            ...badgeStyle,
-        }}>
+        <span class={`singer-status-badge${statusInfo.isPaused ? ' is-paused' : ''}`}>
             {statusInfo.badgeLabel}
         </span>
     )
@@ -82,37 +47,23 @@ function ShowActionButton({ event, statusInfo, isCalledUp, queueButtonLabel, onO
             <button
                 type="button"
                 onClick={onOpenJoinPrompt}
-                class="btn btn-secondary btn-sm"
-                style={{
-                    color: 'var(--color-chorus)',
-                    borderColor: 'var(--color-chorus)',
-                    fontWeight: 'var(--font-bold)',
-                    padding: '2px 8px',
-                    whiteSpace: 'nowrap',
-                }}
+                class="btn btn-secondary btn-sm singer-show-btn singer-show-btn--join"
             >
                 Enter Show Code
             </button>
         )
     }
 
-    const buttonColors = getQueueButtonColors(statusInfo.isEnded, isCalledUp, statusInfo.isPaused)
+    const variantClass = getQueueButtonVariantClass(statusInfo.isEnded, isCalledUp, statusInfo.isPaused)
     const showLed = !statusInfo.isEnded && !statusInfo.isPaused && !isCalledUp
+
     return (
         <button
             type="button"
             onClick={onOpenQueue}
-            class="btn btn-secondary btn-sm"
+            class={`btn btn-secondary btn-sm singer-show-btn ${variantClass}`}
             data-testid="singer-queue-button"
             data-called={isCalledUp ? 'true' : undefined}
-            style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 'var(--space-2)',
-                ...buttonColors,
-                fontWeight: 'var(--font-bold)',
-                padding: '2px 8px',
-            }}
         >
             {showLed && <span class="live-led" aria-hidden="true" />}
             {queueButtonLabel}
@@ -123,49 +74,21 @@ function ShowActionButton({ event, statusInfo, isCalledUp, queueButtonLabel, onO
 function ViewModeTab({
     label,
     count,
-    countOpacity = 0.85,
     isActive,
-    activeBackground = 'var(--color-go-tint)',
-    activeColor = 'var(--color-go)',
-    activeBorder = 'var(--color-go)',
+    isFavorites = false,
     onClick,
 }) {
-    const activeStyles = isActive
-        ? {
-            fontWeight: 'var(--font-bold)',
-            color: activeColor,
-            background: activeBackground,
-            boxShadow: `inset 0 0 0 2px ${activeBorder}`,
-        }
-        : {
-            fontWeight: 'var(--font-semibold)',
-            color: 'var(--color-text-muted)',
-            background: 'transparent',
-            boxShadow: 'none',
-        }
+    const cls = [
+        'singer-view-tab',
+        isFavorites ? 'singer-view-tab--fav' : '',
+        isActive ? 'is-active' : '',
+    ].filter(Boolean).join(' ')
 
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            style={{
-                flex: 1,
-                padding: 'var(--space-2) var(--space-1)',
-                fontSize: 'var(--text-xs)',
-                border: 'none',
-                borderRadius: 'var(--radius-btn)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '4px',
-                ...activeStyles,
-            }}
-        >
+        <button type="button" onClick={onClick} class={cls}>
             <span>{label}</span>
             {count !== null && count !== undefined && (
-                <span style={{ opacity: countOpacity, fontSize: '0.85em' }}>({count})</span>
+                <span class="singer-view-tab__count">({count})</span>
             )}
         </button>
     )
@@ -176,16 +99,7 @@ function ViewModeSwitcher({ viewMode, setViewMode, totalSongs, uniqueArtistsCoun
     const favoritesCount = totalFavoritesCount > 0 ? totalFavoritesCount : null
 
     return (
-        <div style={{
-            display: 'flex',
-            background: 'var(--color-surface-alt)',
-            border: 'var(--border-width) solid var(--color-border)',
-            borderRadius: 'var(--radius-card)',
-            padding: '3px',
-            marginBottom: 'var(--space-3)',
-            gap: '4px',
-            flexShrink: 0,
-        }}>
+        <div class="singer-view-tabs">
             <ViewModeTab
                 label="Songs"
                 count={totalSongs}
@@ -201,11 +115,8 @@ function ViewModeSwitcher({ viewMode, setViewMode, totalSongs, uniqueArtistsCoun
             <ViewModeTab
                 label="★ Favorites"
                 count={favoritesCount}
-                countOpacity={0.9}
+                isFavorites
                 isActive={viewMode === 'favorites'}
-                activeBackground="var(--color-favorite-tint)"
-                activeColor="var(--color-favorite)"
-                activeBorder="var(--color-favorite)"
                 onClick={() => setViewMode('favorites')}
             />
         </div>
@@ -233,17 +144,16 @@ export function SingerHeader({
     const songsLocationLabel = event && !statusInfo.isEnded ? 'in the book' : 'in catalog'
 
     return (
-        <div class="public-book-pinned" style={{ flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
-            {/* Live Shout-Out Announcement */}
+        <div class="public-book-pinned">
             <ShoutOutBanner announcement={event?.announcement} isEnded={statusInfo.isEnded} />
 
-            <div style={{ marginBottom: 'var(--space-3)', flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <div class="singer-header-top">
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                        <h2 style={{ margin: 0, fontSize: 'var(--text-2xl)' }}>{title}</h2>
+                    <div class="singer-header-title-row">
+                        <h2 class="singer-header-title">{title}</h2>
                         <ShowStatusBadge statusInfo={statusInfo} />
                     </div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)', marginTop: 'var(--space-1)', display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                    <div class="singer-header-meta">
                         <span>{countLabel(totalSongs, 'song')} {songsLocationLabel}</span>
                         {event?.venue_name && <span>• @ {event.venue_name}</span>}
                         <ShowActionButton
@@ -263,7 +173,6 @@ export function SingerHeader({
                 onJoinAnotherShow={onOpenJoinPrompt}
             />
 
-            {/* View Mode Switcher: Songs | By Artist | Favorites */}
             <ViewModeSwitcher
                 viewMode={viewMode}
                 setViewMode={setViewMode}

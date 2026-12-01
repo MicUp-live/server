@@ -339,13 +339,13 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
         if (alertsEnabled) {
             setStageAlertsEnabled(false)
             setAlertsEnabled(false)
-            showToast('🔕 Stage alerts turned off for this device.', 'info')
+            showToast('Stage alerts turned off for this device.', 'info')
         } else {
             const res = await requestNotificationPermission()
             if (res === 'granted') {
                 setStageAlertsEnabled(true)
                 setAlertsEnabled(true)
-                showToast('🔔 Stage alerts enabled! We will buzz your device when called to the stage.')
+                showToast('Stage alerts enabled! We will buzz your device when called to the stage.')
             } else {
                 showToast('Notification permission was not granted by your browser', 'info')
             }

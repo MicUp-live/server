@@ -57,3 +57,208 @@
         transform: translateY(0);
     }
 }
+
+.show-status-banner {
+    background: var(--color-error-tint);
+    border: 1px solid var(--color-error-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    font-size: var(--text-sm);
+}
+
+.show-status-banner.is-compact {
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
+    font-size: var(--text-xs);
+}
+
+.show-status-banner.is-paused {
+    background: var(--color-warning-tint);
+    border-color: var(--color-warning-border);
+}
+
+.show-status-banner__copy {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    flex: 1;
+    min-width: 0;
+}
+
+.show-status-banner__icon {
+    color: var(--color-error);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.show-status-banner.is-paused .show-status-banner__icon,
+.show-status-banner.is-paused .show-status-banner__title {
+    color: var(--color-warning);
+}
+
+.show-status-banner__body {
+    min-width: 0;
+}
+
+.show-status-banner__title {
+    color: var(--color-error);
+}
+
+.show-status-banner__msg {
+    color: var(--color-text);
+}
+
+.show-status-banner.is-kiosk {
+    margin: var(--space-2) var(--space-6) 0;
+}
+
+.page-empty-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--space-12) var(--space-4);
+    min-height: 60vh;
+}
+
+.page-empty-shell__brand {
+    margin-bottom: var(--space-6);
+    opacity: 0.85;
+}
+
+.page-empty-shell__title {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-extrabold);
+    letter-spacing: -0.02em;
+    margin-bottom: var(--space-3);
+    color: var(--color-text-bright);
+}
+
+.page-empty-shell__desc {
+    font-size: var(--text-base);
+    color: var(--color-text-muted);
+    max-width: 420px;
+    margin-bottom: var(--space-8);
+    line-height: 1.6;
+}
+
+.page-empty-shell__actions {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.kj-gate-shell {
+    padding-top: var(--space-12);
+}
+
+.kj-gate-card {
+    text-align: center;
+}
+
+.kj-gate-icon {
+    display: flex;
+    justify-content: center;
+    color: var(--color-accent);
+    margin-bottom: var(--space-2);
+}
+
+.kj-gate-title {
+    margin-bottom: var(--space-4);
+}
+
+.kj-gate-desc {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-6);
+}
+
+.invite-shell {
+    padding-top: var(--space-10);
+    padding-bottom: var(--space-12);
+}
+
+.invite-card {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: var(--space-6);
+}
+
+.invite-eyebrow {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+    font-weight: var(--font-bold);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-micro);
+    margin-bottom: var(--space-1);
+}
+
+.invite-title {
+    margin-top: 0;
+    margin-bottom: var(--space-3);
+}
+
+.invite-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.invite-stack--sm {
+    gap: var(--space-3);
+}
+
+.invite-preview {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+}
+
+.invite-preview__name {
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    margin-bottom: var(--space-1);
+}
+
+.invite-preview__meta {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-3);
+}
+
+.invite-preview__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.invite-preview__exp {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    margin-top: var(--space-3);
+}
+
+.invite-lead {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.upload-guide {
+    margin-top: var(--space-5);
+    margin-bottom: var(--space-5);
+}
+
+.upload-guide__scroll {
+    overflow-x: auto;
+    margin-top: var(--space-3);
+}

@@ -2,6 +2,8 @@ import { countLabel } from '../../../utils/plural.js'
 import { LetterBar } from '../../../components/LetterBar.jsx'
 import { Spinner } from '../../../components/Spinner.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../Kiosk.css'
 
 function getCountSummary({
     viewMode,
@@ -20,37 +22,32 @@ function getCountSummary({
     return uniqueArtistsCount !== null ? countLabel(uniqueArtistsCount, 'artist') : 'Loading artists...'
 }
 
-function ViewModeTab({ active, label, onClick }) {
+function ViewModeTab({ active, icon, label, onClick }) {
     return (
         <button
             type="button"
             onClick={onClick}
-            style={{
-                padding: 'var(--space-2) var(--space-4)',
-                fontSize: 'var(--text-sm)',
-                fontWeight: active ? 'var(--font-bold)' : 'var(--font-semibold)',
-                color: active ? 'var(--color-go)' : 'var(--color-text-muted)',
-                background: 'none',
-                border: 'none',
-                borderBottom: active ? '2px solid var(--color-go)' : '2px solid transparent',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-            }}
+            class={`kiosk-tab${active ? ' is-active' : ''}`}
         >
-            {label}
+            <Icon name={icon} size={15} />
+            <span>{label}</span>
         </button>
     )
 }
 
 function RequestButton({ statusInfo, compact = false }) {
     if (statusInfo.isEnded) return null
-    const compactStyle = compact ? { fontSize: 'var(--text-xs)', padding: '4px 10px' } : undefined
+    const cls = [
+        'btn btn-sm',
+        statusInfo.isPaused ? 'btn-secondary is-paused' : 'btn-go-outline',
+        'kiosk-req-btn',
+        compact ? 'is-compact' : '',
+    ].filter(Boolean).join(' ')
     return (
         <button
             type="button"
             aria-disabled={statusInfo.isPaused ? 'true' : undefined}
-            class={`btn btn-sm ${statusInfo.isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
-            style={{ pointerEvents: 'none', opacity: statusInfo.isPaused ? 0.75 : 1, ...compactStyle }}
+            class={cls}
         >
             {statusInfo.requestButtonLabel}
         </button>
@@ -59,10 +56,10 @@ function RequestButton({ statusInfo, compact = false }) {
 
 function EmptyCatalogState({ isSearching, query, onClearQuery, searchEmptyText, browseEmptyText }) {
     return (
-        <div style={{ textAlign: 'center', padding: 'var(--space-12)', color: 'var(--color-text-dim)' }}>
+        <div class="kiosk-empty">
             {isSearching ? (
                 <>
-                    <p style={{ fontSize: 'var(--text-lg)' }}>{searchEmptyText(query)}</p>
+                    <p class="kiosk-empty__lead">{searchEmptyText(query)}</p>
                     <button type="button" class="btn btn-secondary" onClick={onClearQuery}>Clear Search</button>
                 </>
             ) : (
@@ -83,34 +80,24 @@ function KioskSongList({
     onClearQuery,
 }) {
     return (
-        <div ref={songListRef} style={{ flex: 1, overflowY: 'auto', padding: '0 var(--space-6) var(--space-4)' }}>
+        <div ref={songListRef} class="kiosk-list">
             {loadingSongs ? (
-                <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
+                <div class="kiosk-list__loading">
                     <Spinner label="Loading..." />
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                <div class="kiosk-list__stack">
                     {displaySongs.map((song, i) => (
                         <div
                             key={song.song_id || song.id || `${song.artist}-${song.title}-${i}`}
                             onClick={statusInfo.isEnded ? undefined : () => onSelectSong(song)}
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                padding: 'var(--space-3) var(--space-4)',
-                                background: 'var(--color-surface)',
-                                borderRadius: 'var(--radius-md)',
-                                border: '1px solid var(--color-border)',
-                                cursor: statusInfo.isEnded ? 'default' : 'pointer',
-                                transition: 'all var(--transition-fast)',
-                            }}
+                            class={`kiosk-song-row${statusInfo.isEnded ? ' is-ended' : ''}`}
                         >
                             <div>
-                                <div style={{ fontWeight: 'var(--font-semibold)', fontSize: 'var(--text-base)', color: 'var(--color-text)' }}>
+                                <div class="kiosk-song-row__title">
                                     {song.title || song.label}
                                 </div>
-                                <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                                <div class="kiosk-song-row__artist">
                                     {song.artist}
                                 </div>
                             </div>
@@ -142,56 +129,39 @@ function KioskArtistGroupCard({
     onSelectSong,
 }) {
     return (
-        <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', overflow: 'hidden' }}>
-            <div
-                onClick={() => onToggleArtistExpand(group.norm)}
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: 'var(--space-3) var(--space-4)',
-                    cursor: 'pointer',
-                }}
-            >
+        <div class="kiosk-artist-card">
+            <div class="kiosk-artist-card__head" onClick={() => onToggleArtistExpand(group.norm)}>
                 <div>
-                    <div style={{ fontWeight: 'var(--font-semibold)', fontSize: 'var(--text-base)', color: 'var(--color-text)' }}>
+                    <div class="kiosk-artist-card__name">
                         {group.artist}
                     </div>
-                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)' }}>
+                    <div class="kiosk-artist-card__count">
                         {group.count} {group.count === 1 ? 'song' : 'songs'}
                     </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <div class="kiosk-artist-card__right">
                     {isLoadingSongs && <Spinner size="sm" />}
-                    <span style={{ color: 'var(--color-text-dim)', fontSize: '1.2rem' }}>
-                        {isExpanded ? '▲' : '▼'}
+                    <span class={`kiosk-artist-card__chevron${isExpanded ? ' is-expanded' : ''}`}>
+                        <Icon name="chevronDown" size={16} />
                     </span>
                 </div>
             </div>
             {isExpanded && (
-                <div style={{ borderTop: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column' }}>
+                <div class="kiosk-artist-card__songs">
                     {groupSongs.map((song, si) => (
                         <div
                             key={song.song_id || song.id || `${song.artist}-${song.title}-${si}`}
                             onClick={statusInfo.isEnded ? undefined : () => onSelectSong(song)}
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                padding: 'var(--space-2) var(--space-4)',
-                                borderBottom: si < groupSongs.length - 1 ? '1px solid var(--color-border)' : 'none',
-                                cursor: statusInfo.isEnded ? 'default' : 'pointer',
-                                background: 'var(--color-bg)',
-                            }}
+                            class={`kiosk-artist-song${statusInfo.isEnded ? ' is-ended' : ''}`}
                         >
-                            <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text)' }}>
+                            <span class="kiosk-artist-song__title">
                                 {song.title || song.label}
                             </span>
                             <RequestButton statusInfo={statusInfo} compact />
                         </div>
                     ))}
                     {groupSongs.length === 0 && !isLoadingSongs && (
-                        <div style={{ padding: 'var(--space-3) var(--space-4)', color: 'var(--color-text-dim)', fontSize: 'var(--text-sm)' }}>
+                        <div class="kiosk-artist-song__empty">
                             Loading songs...
                         </div>
                     )}
@@ -215,8 +185,8 @@ function KioskArtistList({
     onClearQuery,
 }) {
     return (
-        <div ref={artistListRef} style={{ flex: 1, overflowY: 'auto', padding: '0 var(--space-6) var(--space-4)' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        <div ref={artistListRef} class="kiosk-list">
+            <div class="kiosk-list__stack">
                 {artistGroups.map((group) => {
                     const isExpanded = expandedArtists.has(group.norm)
                     const groupSongs = isExpanded
@@ -288,31 +258,24 @@ export function KioskCatalogView({
     })
 
     return (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-            {/* View Mode Tabs: Songs | By Artist */}
-            <div style={{
-                display: 'flex',
-                background: 'var(--color-surface-alt)',
-                borderBottom: '1px solid var(--color-border)',
-                padding: '8px var(--space-6) 0',
-                gap: '4px',
-                flexShrink: 0,
-            }}>
+        <div class="kiosk-catalog">
+            <div class="kiosk-tabs">
                 <ViewModeTab
                     active={viewMode === 'songs'}
-                    label={`🎵 Songs (${catalogTotal})`}
+                    icon="music"
+                    label={`Songs (${catalogTotal})`}
                     onClick={() => onSelectViewMode('songs')}
                 />
                 <ViewModeTab
                     active={viewMode === 'artists'}
-                    label={`🎤 By Artist${artistTabCount}`}
+                    icon="mic"
+                    label={`By Artist${artistTabCount}`}
                     onClick={() => onSelectViewMode('artists')}
                 />
-                <div style={{ flex: 1 }} />
+                <div class="kiosk-tabs__spacer" />
                 {indexing && <Spinner size="sm" />}
             </div>
 
-            {/* Letter Bar */}
             {!isSearching && viewMode === 'songs' && (
                 <LetterBar
                     activeLetter={activeLetter}
@@ -330,12 +293,10 @@ export function KioskCatalogView({
                 />
             )}
 
-            {/* Count row */}
-            <div style={{ padding: '4px var(--space-6)', fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', flexShrink: 0 }}>
+            <div class="kiosk-count-row">
                 {countSummary}
             </div>
 
-            {/* Song list */}
             {viewMode === 'songs' && (
                 <KioskSongList
                     songListRef={songListRef}
@@ -349,7 +310,6 @@ export function KioskCatalogView({
                 />
             )}
 
-            {/* Artist list */}
             {viewMode === 'artists' && (
                 <KioskArtistList
                     artistListRef={artistListRef}

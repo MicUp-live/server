@@ -1,78 +1,56 @@
 import { BrandIcon } from '../../../components/BrandIcon.jsx'
 import { ShowStatusBanner } from '../../../components/ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
+import { Button } from '../../../components/ui/Button.jsx'
+import { Icon } from '../../../components/ui/Icon.jsx'
+import '../Kiosk.css'
 
 export function KioskHeader({ event, onOpenExitModal }) {
     const statusInfo = getShowStatusInfo(event)
 
     return (
-        <header style={{ flexShrink: 0 }}>
-            <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: 'var(--space-4) var(--space-6)',
-                background: 'var(--color-surface)',
-                borderBottom: '1px solid var(--color-border)',
-            }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+        <header class="kiosk-header">
+            <div class="kiosk-header__bar">
+                <div class="kiosk-header__brand">
                     <BrandIcon size={32} />
                     <div>
-                        <h2 style={{ margin: 0, fontSize: 'var(--text-lg)', fontFamily: 'var(--font-display)' }}>
+                        <h2 class="kiosk-header__title">
                             {event?.venue_name ? `${event.venue_name} — ${event.name}` : 'Karaoke Kiosk'}
                         </h2>
-                        <span style={{ fontSize: 'var(--text-xs)', color: statusInfo.isPaused ? 'var(--color-chorus)' : statusInfo.isEnded ? 'var(--color-danger)' : 'var(--color-text-dim)' }}>
+                        <span class={`kiosk-header__sub${statusInfo.isPaused ? ' is-paused' : statusInfo.isEnded ? ' is-ended' : ''}`}>
                             {(statusInfo.isPaused || statusInfo.isEnded) ? statusInfo.badgeLabel : 'Touch to search and request songs'}
                         </span>
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                    <div style={{
-                        background: 'var(--color-accent-tint)',
-                        border: '1px solid var(--color-accent-border)',
-                        padding: 'var(--space-1) var(--space-3)',
-                        borderRadius: 'var(--radius-full)',
-                        fontSize: 'var(--text-xs)',
-                        fontWeight: 'var(--font-bold)',
-                        color: 'var(--color-accent)',
-                    }}>
+                <div class="kiosk-header__right">
+                    <div class="kiosk-header__code">
                         CODE: {event?.join_code}
                     </div>
-                    <button
+                    <Button
                         type="button"
-                        class="btn btn-secondary btn-sm"
-                        style={{ opacity: 0.6 }}
+                        variant="secondary"
+                        size="sm"
+                        class="kiosk-header__exit"
                         onClick={onOpenExitModal}
                         title="Host Exit Kiosk"
                     >
-                        🔒 Exit
-                    </button>
+                        <Icon name="lock" size={14} />
+                        Exit
+                    </Button>
                 </div>
             </div>
 
-            {/* Announcement Ticker if present */}
             {event?.announcement && !statusInfo.isEnded && (
-                <div style={{
-                    background: 'var(--color-surface)',
-                    color: 'var(--color-text)',
-                    borderBottom: 'var(--border-width) solid var(--color-border)',
-                    borderLeft: 'var(--stripe-onstage) solid var(--color-accent)',
-                    padding: 'var(--space-2) var(--space-6)',
-                    fontWeight: 'var(--font-semibold)',
-                    fontSize: 'var(--text-sm)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 'var(--space-2)',
-                }}>
-                    <span>📢</span>
+                <div class="kiosk-ticker">
+                    <Icon name="megaphone" size={16} class="kiosk-ticker__icon" />
                     <span>{event.announcement}</span>
                 </div>
             )}
 
             <ShowStatusBanner
                 status={event?.status}
-                style={{ margin: 'var(--space-2) var(--space-6) 0' }}
+                class="is-kiosk"
             />
         </header>
     )

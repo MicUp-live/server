@@ -6,7 +6,9 @@ import { Spinner } from '../components/Spinner.jsx'
 import { ErrorBanner } from '../components/Banner.jsx'
 import { showToast } from '../components/Toast.jsx'
 import { Badge } from '../components/ui/Badge.jsx'
+import { Button } from '../components/ui/Button.jsx'
 import { savePendingInvitationReturn, clearPendingInvitationReturn } from '../utils/songbookPermissions.js'
+import '../components/Banner.css'
 
 async function loadInvitationPreview(rawToken, isCancelled, { setPreview, setError, setLoading }) {
     setLoading(true)
@@ -30,19 +32,19 @@ function InvitationPreviewCard({ preview }) {
         : `Expires ${new Date(preview.expires_at).toLocaleString()}`
 
     return (
-        <div style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)' }}>
-            <div style={{ fontSize: 'var(--text-lg)', fontWeight: 700, marginBottom: '4px' }}>
+        <div class="invite-preview">
+            <div class="invite-preview__name">
                 {preview.songbook_name}
             </div>
-            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
+            <div class="invite-preview__meta">
                 Invited by <strong>{preview.inviter_name}</strong> for <strong>{preview.recipient_email}</strong>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <div class="invite-preview__badges">
                 {preview.can_edit_catalog && <Badge>Edit catalog</Badge>}
                 {preview.can_host_shows && <Badge>Host shows</Badge>}
             </div>
             {preview.expires_at && (
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', marginTop: 'var(--space-3)' }}>
+                <div class="invite-preview__exp">
                     {expiresLabel}
                 </div>
             )}
@@ -70,27 +72,27 @@ function InvitationActions({
 
     if (!loggedIn) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+            <div class="invite-stack invite-stack--sm">
+                <p class="invite-lead">
                     Sign in or create a MicUp host account using <strong>{preview.recipient_email}</strong> to accept this invitation.
                 </p>
-                <a class="btn btn-primary" href={`/login?returnTo=${encodedReturn}`} style={{ textAlign: 'center' }}>
+                <Button variant="main" block href={`/login?returnTo=${encodedReturn}`}>
                     Sign In to Accept
-                </a>
-                <a class="btn btn-secondary" href={`/login?mode=register&isHost=1&returnTo=${encodedReturn}`} style={{ textAlign: 'center' }}>
+                </Button>
+                <Button variant="secondary" block href={`/login?mode=register&isHost=1&returnTo=${encodedReturn}`}>
                     Create Host Account
-                </a>
+                </Button>
             </div>
         )
     }
 
     if (!preview.email_matches) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <div class="invite-stack invite-stack--sm">
                 <ErrorBanner message={`You are signed in as ${currentUserEmail}, but this invitation was sent to ${preview.recipient_email}.`} />
-                <button type="button" class="btn btn-secondary" onClick={onSwitchAccount}>
+                <Button type="button" variant="secondary" block onClick={onSwitchAccount}>
                     Sign Out &amp; Switch Account
-                </button>
+                </Button>
             </div>
         )
     }
@@ -101,19 +103,19 @@ function InvitationActions({
 
     if (!preview.email_verified) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <div class="invite-stack invite-stack--sm">
                 <ErrorBanner message="Please verify your email address before accepting this invitation. Once verified, you can return right back here." />
-                <button type="button" class="btn btn-primary" onClick={onResendVerification} disabled={resendingVerify}>
+                <Button type="button" variant="main" block onClick={onResendVerification} disabled={resendingVerify}>
                     {resendingVerify ? 'Sending...' : 'Resend Verification Email'}
-                </button>
+                </Button>
             </div>
         )
     }
 
     return (
-        <button type="button" class="btn btn-primary" onClick={onAccept} disabled={accepting}>
+        <Button type="button" variant="main" block onClick={onAccept} disabled={accepting}>
             {accepting ? 'Accepting...' : 'Accept Invitation'}
-        </button>
+        </Button>
     )
 }
 
@@ -123,7 +125,7 @@ function InvitationBody({ loading, error, preview, actionProps }) {
     if (!preview) return null
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        <div class="invite-stack">
             <InvitationPreviewCard preview={preview} />
             <InvitationActions preview={preview} {...actionProps} />
         </div>
@@ -194,12 +196,12 @@ export function AcceptInvitation() {
     const encodedReturn = encodeURIComponent(returnPath)
 
     return (
-        <div class="container-narrow" style={{ paddingTop: 'var(--space-10)', paddingBottom: 'var(--space-12)' }}>
-            <div class="card" style={{ maxWidth: '520px', margin: '0 auto', padding: 'var(--space-6)' }}>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-accent)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>
+        <div class="container-narrow invite-shell">
+            <div class="card invite-card">
+                <div class="invite-eyebrow">
                     Songbook Collaboration
                 </div>
-                <h2 style={{ marginTop: 0, marginBottom: 'var(--space-3)' }}>Songbook Invitation</h2>
+                <h2 class="invite-title">Songbook Invitation</h2>
 
                 <InvitationBody
                     loading={loading}

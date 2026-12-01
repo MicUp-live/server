@@ -12,6 +12,9 @@ import { KioskCatalogView } from './kiosk/components/KioskCatalogView.jsx'
 import { KioskRequestModal } from './kiosk/components/KioskRequestModal.jsx'
 import { KioskExitModal } from './kiosk/components/KioskExitModal.jsx'
 import { KioskSuccessSplash } from './kiosk/components/KioskSuccessSplash.jsx'
+import { Button } from '../components/ui/Button.jsx'
+import { Icon } from '../components/ui/Icon.jsx'
+import './kiosk/Kiosk.css'
 
 import {
     getLetterBucket,
@@ -294,7 +297,7 @@ export function Kiosk({ id, code }) {
 
     if (loading) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)' }}>
+            <div class="kiosk-state-screen">
                 <Spinner size="lg" label="Initializing Kiosk..." />
             </div>
         )
@@ -302,10 +305,10 @@ export function Kiosk({ id, code }) {
 
     if (error) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', padding: 'var(--space-6)', textAlign: 'center' }}>
+            <div class="kiosk-state-screen">
                 <h2>Kiosk Offline</h2>
-                <p style={{ color: 'var(--color-text-muted)' }}>{error}</p>
-                <button class="btn btn-secondary" onClick={() => window.location.reload()}>Retry</button>
+                <p class="kiosk-state-screen__msg">{error}</p>
+                <Button variant="secondary" onClick={() => window.location.reload()}>Retry</Button>
             </div>
         )
     }
@@ -321,14 +324,7 @@ export function Kiosk({ id, code }) {
     }
 
     return (
-        <div style={{
-            height: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
-            background: 'var(--color-bg)',
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-        }}>
+        <div class="kiosk-shell">
             <KioskHeader
                 event={event}
                 onOpenExitModal={() => {
@@ -337,43 +333,24 @@ export function Kiosk({ id, code }) {
                 }}
             />
 
-            {/* Search Bar */}
-            <div style={{ padding: 'var(--space-4) var(--space-6)', background: 'var(--color-surface-alt)', borderBottom: '1px solid var(--color-border)', flexShrink: 0 }}>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <span style={{ position: 'absolute', left: 'var(--space-4)', fontSize: '1.2rem', color: 'var(--color-text-dim)' }}>🔍</span>
+            <div class="kiosk-search-bar">
+                <div class="kiosk-search-box">
+                    <Icon name="search" size={18} class="kiosk-search-icon" />
                     <input
                         type="text"
+                        class="kiosk-search-input"
                         placeholder="Search by Song Title or Artist..."
                         value={query}
                         onInput={(e) => setQuery(e.currentTarget.value)}
-                        style={{
-                            width: '100%',
-                            padding: 'var(--space-4) var(--space-4) var(--space-4) 3rem',
-                            fontSize: 'var(--text-lg)',
-                            borderRadius: 'var(--radius-lg)',
-                            background: 'var(--color-surface)',
-                            border: '2px solid var(--color-border)',
-                            color: 'var(--color-text)',
-                            outline: 'none',
-                        }}
                     />
                     {query && (
                         <button
                             type="button"
+                            class="kiosk-search-clear"
                             onClick={() => setQuery('')}
-                            style={{
-                                position: 'absolute',
-                                right: 'var(--space-4)',
-                                background: 'var(--color-surface-hover)',
-                                border: 'none',
-                                color: 'var(--color-text)',
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '50%',
-                                cursor: 'pointer',
-                            }}
+                            aria-label="Clear search"
                         >
-                            ✕
+                            <Icon name="x" size={16} />
                         </button>
                     )}
                 </div>

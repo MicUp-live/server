@@ -4,6 +4,7 @@ import {
     formatPreferredKey,
 } from '../utils/favoritesStore'
 import { FavoriteSongForm, FavoriteArtistForm } from './FavoritesForms'
+import { Icon } from '../components/ui/Icon.jsx'
 
 export function FavoritesAddSection({ addMode, onAddSong, onAddArtist, onCancel }) {
     if (!addMode) return null
@@ -80,7 +81,6 @@ export function FavoritesToolbar({
             <fieldset
                 class="favorites-tabs"
                 aria-label="Filter favorites by type"
-                style={{ border: 'none', padding: 0, margin: 0, minInlineSize: 0 }}
             >
                 <button
                     type="button"
@@ -257,7 +257,7 @@ function FavoriteSongCard({
                         aria-label={`Edit ${displayTitle} by ${displayArtist}`}
                         onClick={() => onStartEdit(key)}
                     >
-                        ✏️ Edit
+                        <Icon name="edit" size={14} /> Edit
                     </button>
                     <button
                         type="button"
@@ -363,7 +363,7 @@ function FavoriteArtistCard({
                         aria-label={`Edit favorite artist ${displayName}`}
                         onClick={() => onStartEdit(artistId)}
                     >
-                        ✏️ Edit
+                        <Icon name="edit" size={14} /> Edit
                     </button>
                     <button
                         type="button"

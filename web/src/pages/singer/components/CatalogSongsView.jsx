@@ -4,6 +4,7 @@ import { highlightMatch } from '../../../search/catalogIndex.js'
 import { isFavoriteSong, getFavoriteSong } from '../../../utils/favoritesStore.js'
 import { showToast } from '../../../components/Toast.jsx'
 import { getShowStatusInfo } from '../../../utils/showStatus.js'
+import '../SingerCatalog.css'
 
 function HighlightedText({ segments }) {
     let offset = 0
@@ -11,15 +12,7 @@ function HighlightedText({ segments }) {
         const key = `${offset}:${segment.text}`
         offset += segment.text.length
         return segment.highlight ? (
-            <mark
-                key={key}
-                style={{
-                    backgroundColor: 'var(--color-go-tint-strong)',
-                    color: 'var(--color-text)',
-                    borderRadius: '2px',
-                    padding: '0 2px',
-                }}
-            >
+            <mark key={key} class="singer-highlight">
                 {segment.text}
             </mark>
         ) : (
@@ -35,16 +28,7 @@ function FavoriteButton({ isFav, titleText, onClick }) {
             onClick={onClick}
             title={isFav ? 'Favorited track (tap to remove)' : 'Save track to favorites'}
             aria-label={isFav ? `Favorited: ${titleText}` : `Favorite ${titleText}`}
-            style={{
-                background: 'none',
-                border: 'none',
-                fontSize: '1.25rem',
-                cursor: 'pointer',
-                padding: '0 2px 0 0',
-                color: isFav ? 'var(--color-favorite)' : 'var(--color-text-dim)',
-                lineHeight: 1,
-                flexShrink: 0,
-            }}
+            class={`singer-star-btn${isFav ? ' is-fav' : ''}`}
         >
             {isFav ? '★' : '☆'}
         </button>
@@ -64,60 +48,19 @@ function SongMetaBadges({ song, prefKey, allowKeyChange }) {
     const keyLabel = prefKey > 0 ? `+${prefKey}♯` : `${prefKey}♭`
 
     return (
-        <div
-            class="song-catalog-meta"
-            style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 'var(--space-2)',
-                marginTop: 'var(--space-1)',
-                flexWrap: 'wrap',
-            }}
-        >
+        <div class="song-catalog-meta">
             {showVersions && (
-                <span
-                    style={{
-                        background: 'var(--color-surface-alt)',
-                        color: 'var(--color-text-muted)',
-                        border: '1px solid var(--color-border)',
-                        padding: '0 var(--space-2)',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: '0.75em',
-                        fontWeight: 'var(--font-semibold)',
-                    }}
-                >
+                <span class="singer-chip-version">
                     {versionCount} versions
                 </span>
             )}
             {showGenre && (
-                <span
-                    style={{
-                        background: 'transparent',
-                        color: 'var(--color-text-muted)',
-                        border: '1px solid var(--color-border)',
-                        padding: '0 var(--space-2)',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: '0.75em',
-                        fontWeight: 'var(--font-semibold)',
-                        letterSpacing: '0.04em',
-                        textTransform: 'uppercase',
-                    }}
-                >
+                <span class="singer-chip-genre">
                     {song.genre}
                 </span>
             )}
             {showPrefKey && (
-                <span
-                    style={{
-                        background: 'var(--color-info-tint)',
-                        color: 'var(--color-info)',
-                        border: '1px solid var(--color-info-border)',
-                        padding: '0 6px',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: '0.75em',
-                        fontWeight: 'var(--font-semibold)',
-                    }}
-                >
+                <span class="singer-chip-key">
                     Key: {keyLabel}
                 </span>
             )}
@@ -146,18 +89,7 @@ function RequestSongButton({ event, statusInfo, song, onSelectSong }) {
             aria-disabled={isPaused ? 'true' : undefined}
             title={isPaused ? requestBlockedMessage : undefined}
             onClick={handleClick}
-            class={`btn btn-sm ${isPaused ? 'btn-secondary' : 'btn-go-outline'}`}
-            style={{
-                padding: 'var(--space-1) var(--space-3)',
-                fontSize: 'var(--text-xs)',
-                fontWeight: 'var(--font-bold)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 'var(--space-1)',
-                borderRadius: 'var(--radius-md)',
-                whiteSpace: 'nowrap',
-                opacity: isPaused ? 0.75 : 1,
-            }}
+            class={`btn btn-sm ${isPaused ? 'btn-secondary is-paused' : 'btn-go-outline'} singer-request-btn`}
         >
             {requestButtonLabel}
         </button>
@@ -193,53 +125,27 @@ function CatalogSongRow({
             key={virtualItem.key}
             ref={measureElement}
             data-index={virtualItem.index}
+            class="singer-row-item"
             style={{
                 position: 'absolute',
                 top: 0,
                 left: 0,
                 width: '100%',
                 transform: `translateY(${virtualItem.start}px)`,
-                paddingBottom: 'var(--space-2)',
             }}
         >
-            <div
-                style={{
-                    background: 'var(--color-surface)',
-                    border: `var(--border-width) solid ${isFav ? 'var(--color-favorite-border)' : 'var(--color-border)'}`,
-                    borderRadius: 'var(--radius-card)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: 'var(--space-3) var(--space-4)',
-                    boxSizing: 'border-box',
-                    gap: 'var(--space-2)',
-                }}
-            >
+            <div class={`singer-song-row${isFav ? ' is-fav' : ''}`}>
                 <FavoriteButton
                     isFav={isFav}
                     titleText={titleText}
                     onClick={(e) => onToggleFavorite(e, song)}
                 />
 
-                <div class="song-catalog-copy" style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                        class="song-catalog-title"
-                        style={{
-                            fontWeight: 'var(--font-semibold)',
-                            fontSize: 'var(--text-base)',
-                            color: 'var(--color-text)',
-                        }}
-                    >
+                <div class="song-catalog-copy">
+                    <div class="song-catalog-title">
                         <HighlightedText segments={titleHighlights} />
                     </div>
-                    <div
-                        class="song-catalog-artist"
-                        style={{
-                            color: 'var(--color-text-muted)',
-                            fontSize: 'var(--text-sm)',
-                            marginTop: '2px',
-                        }}
-                    >
+                    <div class="song-catalog-artist">
                         {artistText && (
                             <span>
                                 <HighlightedText segments={artistHighlights} />
@@ -252,7 +158,7 @@ function CatalogSongRow({
                         allowKeyChange={event?.allow_key_change}
                     />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexShrink: 0 }}>
+                <div class="singer-row-actions">
                     <RequestSongButton
                         event={event}
                         statusInfo={statusInfo}
@@ -313,16 +219,7 @@ export function CatalogSongsView({
     }
 
     return (
-        <div
-            ref={parentRef}
-            style={{
-                flex: 1,
-                overflowY: 'auto',
-                WebkitOverflowScrolling: 'touch',
-                minHeight: 0,
-                paddingBottom: 'var(--space-6)',
-            }}
-        >
+        <div ref={parentRef} class="singer-scroll-list">
             <div
                 style={{
                     height: `${rowVirtualizer.getTotalSize()}px`,

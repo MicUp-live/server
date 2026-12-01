@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'preact/hooks'
 import QRCode from 'qrcode'
 import { BrandIcon } from './BrandIcon'
+import { Sheet } from './ui/Sheet.jsx'
+import { Icon } from './ui/Icon.jsx'
 import './QRCodeDisplay.css'
 
 export function QRCodeDisplay({
@@ -52,18 +54,6 @@ export function QRCodeDisplay({
         }
     }, [url])
 
-    // Close on Escape key
-    useEffect(() => {
-        if (!isEnlarged) return
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                setEnlarged(false)
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isEnlarged])
-
     if (!url) return null
 
     const centerLogoSize = Math.max(24, Math.round(size * 0.22))
@@ -71,7 +61,6 @@ export function QRCodeDisplay({
 
     const cardContent = (
         <>
-            {/* QR Code Canvas/Image Wrapper */}
             <div
                 class="qr-frame"
                 style={{ width: `${size}px`, height: `${size}px` }}
@@ -90,7 +79,6 @@ export function QRCodeDisplay({
                     <div class="qr-loading">Generating QR...</div>
                 )}
 
-                {/* Center Brand Icon Badge */}
                 {showLogo && qrDataUrl && (
                     <div
                         class="qr-center-badge"
@@ -104,11 +92,9 @@ export function QRCodeDisplay({
                 )}
             </div>
 
-            {/* Subtext info */}
             {title && <div class="qr-title">{title}</div>}
             {subtitle && <div class="qr-subtitle">{subtitle}</div>}
 
-            {/* Prominent Join Code Badge */}
             {showCode && joinCode && (
                 <div class="qr-code-pill">
                     <span class="qr-code-label">CODE</span>
@@ -119,7 +105,10 @@ export function QRCodeDisplay({
             <div class="qr-url-text">{displayUrl}</div>
 
             {allowEnlarge && (
-                <div class="qr-hint">⛶ Click to Enlarge</div>
+                <div class="qr-hint">
+                    <Icon name="maximize" size={13} />
+                    <span>Click to Enlarge</span>
+                </div>
             )}
         </>
     )
@@ -132,7 +121,6 @@ export function QRCodeDisplay({
                     class="qr-card qr-card-interactive"
                     onClick={() => setEnlarged(true)}
                     title="Click to enlarge QR code"
-                    style={{ font: 'inherit', color: 'inherit' }}
                 >
                     {cardContent}
                 </button>
@@ -142,76 +130,41 @@ export function QRCodeDisplay({
                 </div>
             )}
 
-            {/* Fullscreen Enlarge Modal for Bar / TV View */}
-            {isEnlarged && (
-                <dialog
-                    open
-                    class="qr-modal-backdrop"
-                    aria-modal="true"
-                    aria-labelledby="qr-modal-title"
-                    onCancel={(e) => {
-                        e.preventDefault()
-                        setEnlarged(false)
-                    }}
-                    style={{
-                        border: 'none',
-                        margin: 0,
-                        maxWidth: 'none',
-                        maxHeight: 'none',
-                        width: '100%',
-                        height: '100%',
-                    }}
-                >
-                    <div class="qr-modal-content">
-                        <button
-                            type="button"
-                            class="qr-modal-close"
-                            onClick={() => setEnlarged(false)}
-                            aria-label="Close enlarged QR code"
-                        >
-                            ✕
-                        </button>
-
-                        <div class="qr-modal-header">
-                            <BrandIcon size={36} glowing />
-                            <h2 id="qr-modal-title" class="qr-modal-title">Join The Show</h2>
-                            <p class="qr-modal-desc">
-                                Point your camera at the screen to open the digital songbook
-                            </p>
-                        </div>
-
-                        <div
-                            class="qr-frame qr-frame-enlarged"
-                            style={{ width: '320px', height: '320px' }}
-                        >
-                            <img
-                                src={qrDataUrl}
-                                alt={`QR code to join at ${url}`}
-                                class="qr-image"
-                                width={320}
-                                height={320}
-                            />
-                            {showLogo && (
-                                <div
-                                    class="qr-center-badge"
-                                    style={{ width: '70px', height: '70px' }}
-                                >
-                                    <BrandIcon size={52} />
-                                </div>
-                            )}
-                        </div>
-
-                        {joinCode && (
-                            <div class="qr-modal-code-banner">
-                                <span class="qr-modal-code-label">Show Code:</span>
-                                <span class="qr-modal-code-value">{joinCode}</span>
+            <Sheet
+                open={isEnlarged}
+                size="sm"
+                title="Join The Show"
+                subtitle="Point your camera at the screen to open the digital songbook"
+                labelledBy="qr-modal-title"
+                closeLabel="Close enlarged QR code"
+                onClose={() => setEnlarged(false)}
+            >
+                <div class="qr-sheet-body">
+                    <div class="qr-frame qr-frame-enlarged">
+                        <img
+                            src={qrDataUrl}
+                            alt={`QR code to join at ${url}`}
+                            class="qr-image"
+                            width={320}
+                            height={320}
+                        />
+                        {showLogo && (
+                            <div class="qr-center-badge qr-center-badge--enlarged">
+                                <BrandIcon size={52} />
                             </div>
                         )}
-
-                        <div class="qr-modal-url">{url}</div>
                     </div>
-                </dialog>
-            )}
+
+                    {joinCode && (
+                        <div class="qr-modal-code-banner">
+                            <span class="qr-modal-code-label">Show Code:</span>
+                            <span class="qr-modal-code-value">{joinCode}</span>
+                        </div>
+                    )}
+
+                    <div class="qr-modal-url">{url}</div>
+                </div>
+            </Sheet>
         </div>
     )
 }

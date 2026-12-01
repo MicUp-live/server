@@ -2,19 +2,20 @@ import { useState, useEffect } from 'preact/hooks'
 import { showToast } from '../components/Toast'
 import { DEVELOPER_ENDPOINTS, CODE_SAMPLES } from './developerApiData'
 import { UploadHeadersGuide } from './UploadHeadersGuide'
+import { Icon } from '../components/ui/Icon.jsx'
 import './Docs.css'
 
 const SECTIONS = [
-    { id: 'quickstart', title: 'Quick Start', icon: '🚀', group: 'Getting Started' },
-    { id: 'kj-guide', title: 'KJ Host & Live Queue', icon: '🎤', group: 'Host Operations' },
-    { id: 'catalogs', title: 'Songbooks & Imports', icon: '📁', group: 'Host Operations' },
-    { id: 'collaboration', title: 'Songbook Collaboration', icon: '👥', group: 'Host Operations' },
-    { id: 'openkj', title: 'OpenKJ Integration', icon: '📡', group: 'Software Sync' },
-    { id: 'virtualdj', title: 'VirtualDJ Import', icon: '🎛️', group: 'Software Sync' },
-    { id: 'developer-api', title: 'Developer API & Keys', icon: '⚡', group: 'Software Sync' },
-    { id: 'stage-kiosk', title: 'Stage Display & Kiosk', icon: '📺', group: 'Venue Hardware' },
-    { id: 'singers', title: 'Singer Experience', icon: '🎵', group: 'Singer Features' },
-    { id: 'faq', title: 'Troubleshooting & FAQ', icon: '❓', group: 'Support' },
+    { id: 'quickstart', title: 'Quick Start', icon: 'play', group: 'Getting Started' },
+    { id: 'kj-guide', title: 'KJ Host & Live Queue', icon: 'mic', group: 'Host Operations' },
+    { id: 'catalogs', title: 'Songbooks & Imports', icon: 'folder', group: 'Host Operations' },
+    { id: 'collaboration', title: 'Songbook Collaboration', icon: 'users', group: 'Host Operations' },
+    { id: 'openkj', title: 'OpenKJ Integration', icon: 'link', group: 'Software Sync' },
+    { id: 'virtualdj', title: 'VirtualDJ Import', icon: 'sliders', group: 'Software Sync' },
+    { id: 'developer-api', title: 'Developer API & Keys', icon: 'key', group: 'Software Sync' },
+    { id: 'stage-kiosk', title: 'Stage Display & Kiosk', icon: 'tv', group: 'Venue Hardware' },
+    { id: 'singers', title: 'Singer Experience', icon: 'music', group: 'Singer Features' },
+    { id: 'faq', title: 'Troubleshooting & FAQ', icon: 'info', group: 'Support' },
 ]
 
 export function Docs({ section }) {
@@ -54,7 +55,7 @@ export function Docs({ section }) {
         if (navigator.clipboard) {
             navigator.clipboard.writeText(text).then(() => {
                 setCopiedId(id)
-                showToast('Copied to clipboard! 📋')
+                showToast('Copied to clipboard!')
                 setTimeout(() => setCopiedId(null), 2000)
             }).catch(() => {
                 // Ignore clipboard write failures
@@ -77,7 +78,7 @@ export function Docs({ section }) {
             {/* Sidebar */}
             <aside class="docs-sidebar">
                 <div class="docs-search-box">
-                    <span class="docs-search-icon">🔍</span>
+                    <Icon name="search" size={16} class="docs-search-icon" />
                     <input
                         type="text"
                         class="docs-search-input"
@@ -101,7 +102,7 @@ export function Docs({ section }) {
                                         class={`docs-nav-item ${activeSection === section.id ? 'active' : ''}`}
                                         onClick={() => handleSelectSection(section.id)}
                                     >
-                                        <span class="docs-nav-item-icon">{section.icon}</span>
+                                        <Icon name={section.icon} size={15} class="docs-nav-item-icon" />
                                         <span>{section.title}</span>
                                     </button>
                                 ))}
@@ -113,7 +114,7 @@ export function Docs({ section }) {
             {/* Main Content Area */}
             <div class="docs-main">
                 <div class="docs-header-badge">
-                    <span>📖</span>
+                    <Icon name="book" size={14} />
                     <span>MicUp.live Documentation & Field Manual</span>
                 </div>
                 <h1 class="docs-title">MicUp.live Documentation</h1>
@@ -124,7 +125,7 @@ export function Docs({ section }) {
                 {/* Section 1: Quick Start */}
                 <section id="quickstart" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>🚀</span>
+                        <Icon name="play" size={20} />
                         <span>Quick Start Guide</span>
                     </h2>
                     <p>
@@ -133,14 +134,14 @@ export function Docs({ section }) {
 
                     <div class="docs-grid">
                         <div class="docs-card">
-                            <span class="docs-card-icon">🎤</span>
+                            <Icon name="mic" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">For Karaoke Hosts (KJs)</div>
                             <p class="docs-card-desc">
                                 Create an account with a Biometric Passkey or password, upload your song library from <code>.csv</code>, <code>.tsv</code>, VirtualDJ <code>database.xml</code>, or a local folder, and launch your show with a custom Show Code.
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">📱</span>
+                            <Icon name="qr" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">For Singers (Zero-App)</div>
                             <p class="docs-card-desc">
                                 Singers scan the TV screen QR code or enter the Show Code (e.g. <code>OMALLEY</code>). No app download and no login wall are required to search and submit requests.
@@ -153,7 +154,7 @@ export function Docs({ section }) {
                             <div class="docs-step-number">1</div>
                             <div class="docs-step-body">
                                 <h4>Create Your Host Account</h4>
-                                <p>Head to <a href="/login" style={{ color: 'var(--color-accent)' }}>Sign In / Register</a>. MicUp supports 1-tap Biometric Passkeys (Face ID, Touch ID, Windows Hello) and standard email/password authentication.</p>
+                                <p>Head to <a href="/login" class="docs-inline-link">Sign In / Register</a>. MicUp supports 1-tap Biometric Passkeys (Face ID, Touch ID, Windows Hello) and standard email/password authentication.</p>
                             </div>
                         </div>
                         <div class="docs-step-card">
@@ -167,13 +168,13 @@ export function Docs({ section }) {
                             <div class="docs-step-number">3</div>
                             <div class="docs-step-body">
                                 <h4>Launch Show &amp; TV Stage Display</h4>
-                                <p>From <strong>Songbooks</strong>, click <strong>"Start Show"</strong> on your library (or open <strong>Live Queue</strong> and click <strong>"Create Show"</strong>). The <strong>"Create a Karaoke Show"</strong> modal opens with your songbook preselected. Set your show title, venue, and memorable Show Code (e.g. <code>THEPUB</code>), pick your rotation style, and click <strong>"🚀 Launch Show"</strong> to enter the live queue. From there, launch the full-screen TV Stage Display on the venue screen.</p>
+                                <p>From <strong>Songbooks</strong>, click <strong>"Start Show"</strong> on your library (or open <strong>Live Queue</strong> and click <strong>"Create Show"</strong>). The <strong>"Create a Karaoke Show"</strong> modal opens with your songbook preselected. Set your show title, venue, and memorable Show Code (e.g. <code>THEPUB</code>), pick your rotation style, and click <strong>"Launch Show"</strong> to enter the live queue. From there, launch the full-screen TV Stage Display on the venue screen.</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="docs-callout tip">
-                        <span class="docs-callout-icon">💡</span>
+                        <Icon name="info" size={18} class="docs-callout-icon" />
                         <div>
                             <strong>Singer Repertoire Memory:</strong> When singers star favorites or pick pitch transposition (e.g. <code>-1♭</code>), their preferences are saved in their browser's local storage. They persist across MicUp shows on the same device and browser as long as browser storage remains available, with no account creation required.
                         </div>
@@ -183,7 +184,7 @@ export function Docs({ section }) {
                 {/* Section 2: KJ Host & Live Queue */}
                 <section id="kj-guide" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>🎤</span>
+                        <Icon name="mic" size={20} />
                         <span>KJ Host Operations & Live Queue</span>
                     </h2>
                     <p>
@@ -192,7 +193,7 @@ export function Docs({ section }) {
 
                     <div class="docs-grid">
                         <div class="docs-card">
-                            <span class="docs-card-icon">⚡</span>
+                            <Icon name="play" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Call to Stage &amp; Stage Promotion</div>
                             <p class="docs-card-desc">
                                 Promote singers to the stage with one click. When singers keep the songbook visible and connected in their browser, MicUp displays real-time stage badges, with browser notifications delivered if supported and permitted.
@@ -200,28 +201,28 @@ export function Docs({ section }) {
 
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">🔀</span>
+                            <Icon name="shuffle" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Bump & Rotation Reordering</div>
                             <p class="docs-card-desc">
                                 Fairness matters. Use the <strong>Bump Up</strong> and <strong>Bump Down</strong> buttons to effortlessly adjust rotation order without losing track of waiting times.
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">🎼</span>
+                            <Icon name="music" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Pitch Transpose Badges</div>
                             <p class="docs-card-desc">
                                 Singer key requests (from <code>-3♭</code> to <code>+3♯</code>) appear highlighted in high-contrast amber tags so you can set your player's pitch slider before starting the track.
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">📜</span>
+                            <Icon name="fileText" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Performance History & Sung Logs</div>
                             <p class="docs-card-desc">
                                 Marking songs as sung logs them to the show's "Songs Sung Tonight" history, allowing singers to browse what's been performed with 1-click re-requests.
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">✍️</span>
+                            <Icon name="edit" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Optional Write-In Requests</div>
                             <p class="docs-card-desc">
                                 Enable <strong>Allow Write-In Requests</strong> in Show Settings to let singers request songs missing from your catalog, complete with a <code>Write-In</code> badge and 1-click YouTube search link in your queue.
@@ -230,7 +231,7 @@ export function Docs({ section }) {
                     </div>
 
                     <div class="docs-callout note">
-                        <span class="docs-callout-icon">ℹ️</span>
+                        <Icon name="info" size={18} class="docs-callout-icon" />
                         <div>
                             <strong>Pause Requests:</strong> Need a breather or reaching last call? Toggle <strong>"Pause Requests"</strong> in the queue header. Singers will still be able to browse songs and star favorites, but new request submissions are paused.
                         </div>
@@ -242,21 +243,21 @@ export function Docs({ section }) {
                     </p>
                     <div class="docs-grid">
                         <div class="docs-card">
-                            <span class="docs-card-icon">⚖️</span>
+                            <Icon name="sliders" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Fair Priority (Smart Weave)</div>
                             <p class="docs-card-desc">
                                 Least-recently-sung fair interleaving. Places incoming requests by active cycle and how recently each singer performed—so latecomers weave in quickly without starving regulars who have been waiting—while protecting the top 3 stage positions (On Stage, On Deck, In the Hole). Hosts can also set private VIP boost or cooldown weights (never visible to singers or on the stage TV).
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">🔄</span>
+                            <Icon name="refresh" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Classic Round Robin</div>
                             <p class="docs-card-desc">
                                 Distinct round tiers. When singers submit multiple tracks, songs stack cleanly into Round 1, Round 2, and Round 3. Advance rounds with one click or move singers between rounds as the night unfolds.
                             </p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">⏱️</span>
+                            <Icon name="clock" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">First-Come, First-Served (FCFS)</div>
                             <p class="docs-card-desc">
                                 Pure chronological order. Songs are added to the end of the line in the order received. You can adjust queue order at any time using Bump Up and Bump Down controls.
@@ -268,7 +269,7 @@ export function Docs({ section }) {
                 {/* Section 3: Songbooks & Imports */}
                 <section id="catalogs" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>📁</span>
+                        <Icon name="folder" size={20} />
                         <span>Songbook Catalogs & Software Imports</span>
                     </h2>
                     <p>
@@ -314,7 +315,7 @@ export function Docs({ section }) {
                     </ul>
 
                     <div class="docs-callout tip">
-                        <span class="docs-callout-icon">💡</span>
+                        <Icon name="info" size={18} class="docs-callout-icon" />
                         <div>
                             <strong>Client-Side Search &amp; Background Imports:</strong> MicUp search is powered by <code>MiniSearch</code> running in an in-browser Web Worker. Once the catalog downloads, search queries run locally on the singer's device without server round-trips for each keystroke. When uploading new catalogs, once the upload completes and is accepted by the server, catalog processing and indexing run independently in the background.
                         </div>
@@ -324,7 +325,7 @@ export function Docs({ section }) {
                 {/* Section 3b: Songbook Collaboration */}
                 <section id="collaboration" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>👥</span>
+                        <Icon name="users" size={20} />
                         <span>Songbook Collaboration</span>
                     </h2>
                     <p>
@@ -354,7 +355,7 @@ export function Docs({ section }) {
                 {/* Section 4: OpenKJ Software Integration */}
                 <section id="openkj" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>📡</span>
+                        <Icon name="link" size={20} />
                         <span>OpenKJ Software Integration</span>
                     </h2>
                     <p>
@@ -366,7 +367,7 @@ export function Docs({ section }) {
                             <div class="docs-step-number">1</div>
                             <div class="docs-step-body">
                                 <h4>Find Your Venue Key in Show Settings</h4>
-                                <p>Open your show at <code>/kj/queue</code>. Click <strong>Show Settings</strong> (⚙️) to find your private <strong>Venue Key</strong> under the <strong>OpenKJ Desktop Software Sync</strong> card.</p>
+                                <p>Open your show at <code>/kj/queue</code>. Click <strong>Show Settings</strong> to find your private <strong>Venue Key</strong> under the <strong>OpenKJ Desktop Software Sync</strong> card.</p>
                             </div>
                         </div>
                         <div class="docs-step-card">
@@ -399,7 +400,7 @@ export function Docs({ section }) {
                     </div>
 
                     <div class="docs-callout tip">
-                        <span class="docs-callout-icon">🔒</span>
+                        <Icon name="lock" size={18} class="docs-callout-icon" />
                         <div>
                             <strong>Security &amp; Isolation:</strong> MicUp requires private, revocable Integration Keys (<code>okj_&lt;event_id&gt;_&lt;secret&gt;</code>) for all OpenKJ remote requests. Public Show Codes and public event identifiers cannot be used to modify your queue, clear song databases, or change host settings, keeping administrative controls isolated from public participants.
                         </div>
@@ -409,7 +410,7 @@ export function Docs({ section }) {
                 {/* Section 4b: VirtualDJ Import */}
                 <section id="virtualdj" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>🎛️</span>
+                        <Icon name="sliders" size={20} />
                         <span>VirtualDJ (database.xml) Import</span>
                     </h2>
                     <p>
@@ -438,7 +439,7 @@ export function Docs({ section }) {
                     </div>
 
                     <div class="docs-callout tip">
-                        <span class="docs-callout-icon">💡</span>
+                        <Icon name="info" size={18} class="docs-callout-icon" />
                         <div>
                             <strong>Hybrid DJ + Karaoke Libraries:</strong> When your <code>database.xml</code> includes both DJ music and karaoke, MicUp automatically filters to karaoke tracks marked with VirtualDJ&apos;s karaoke flag (<code>Flag=&quot;32&quot;</code>), <code>.cdg</code>/<code>.kar</code>/<code>.kfn</code> extensions, or a <code>Karaoke</code> genre. If none are explicitly tagged, it falls back to <code>.zip</code> tracks.
                         </div>
@@ -448,7 +449,7 @@ export function Docs({ section }) {
                 {/* Section: Developer API & Personal Access Tokens */}
                 <section id="developer-api" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>⚡</span>
+                        <Icon name="key" size={20} />
                         <span>Developer REST API & Integrations</span>
                     </h2>
                     <p>
@@ -459,20 +460,20 @@ export function Docs({ section }) {
                     <div class="docs-swagger-card">
                         <div class="docs-swagger-info">
                             <h4>
-                                <span>📜</span>
+                                <Icon name="fileText" size={16} />
                                 <span>Interactive OpenAPI & Swagger Documentation</span>
                             </h4>
                             <p>Test live endpoints interactively in your browser or import our official OpenAPI 3.0 specification into Postman, Insomnia, or code generators.</p>
                         </div>
                         <div class="docs-swagger-actions">
                             <a href="/swagger.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-                                🚀 Open Swagger UI
+                                <Icon name="external" size={14} /> Open Swagger UI
                             </a>
                             <a href="/openapi.json" download="openapi.json" class="btn btn-secondary btn-sm">
-                                ⬇️ openapi.json
+                                <Icon name="download" size={14} /> openapi.json
                             </a>
                             <a href="/openapi.yaml" download="openapi.yaml" class="btn btn-secondary btn-sm">
-                                ⬇️ openapi.yaml
+                                <Icon name="download" size={14} /> openapi.yaml
                             </a>
                         </div>
                     </div>
@@ -483,7 +484,7 @@ export function Docs({ section }) {
                             <div class="docs-step-number">1</div>
                             <div class="docs-step-body">
                                 <h4>Open Account Settings</h4>
-                                <p>Click your profile avatar in the top-right header and select ⚡ <strong>Developer API Keys</strong> under Account Settings.</p>
+                                <p>Click your profile avatar in the top-right header and select <strong>Developer API Keys</strong> under Account Settings.</p>
                             </div>
                         </div>
                         <div class="docs-step-card">
@@ -598,7 +599,7 @@ export function Docs({ section }) {
                 {/* Section 5: Stage Display & Kiosk */}
                 <section id="stage-kiosk" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>📺</span>
+                        <Icon name="tv" size={20} />
                         <span>TV Stage Display & Kiosk Mode</span>
                     </h2>
                     <p>
@@ -624,7 +625,7 @@ export function Docs({ section }) {
                 {/* Section 6: Singer Experience */}
                 <section id="singers" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>🎵</span>
+                        <Icon name="music" size={20} />
                         <span>Singer Experience & Repertoire Memory</span>
                     </h2>
                     <p>
@@ -633,22 +634,22 @@ export function Docs({ section }) {
 
                     <div class="docs-grid">
                         <div class="docs-card">
-                            <span class="docs-card-icon">⚡</span>
+                            <Icon name="globe" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Instant Mobile Load</div>
                             <p class="docs-card-desc">Fast page loads via global CDN edge caching. No downloading app store bundles or waiting for SMS verification codes.</p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">⭐</span>
+                            <Icon name="star" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Universal Favorites</div>
                             <p class="docs-card-desc">Starring a song or artist saves it to that device's browser storage. When attending another MicUp show in the same browser, favorites remain highlighted without needing an account.</p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">🎹</span>
+                            <Icon name="music" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Pitch Transposition Memory</div>
                             <p class="docs-card-desc">Need Bohemian Rhapsody in <code>-2♭</code>? The singer selects their key preference once, and MicUp remembers that setting in their browser for future requests of that song.</p>
                         </div>
                         <div class="docs-card">
-                            <span class="docs-card-icon">🔔</span>
+                            <Icon name="bell" size={24} class="docs-card-icon" />
                             <div class="docs-card-title">Live Stage Alerts</div>
                             <p class="docs-card-desc">On-screen stage status alerts update while the songbook page is visible and connected, with browser notifications delivered if supported and permitted.</p>
                         </div>
@@ -658,7 +659,7 @@ export function Docs({ section }) {
                 {/* Section 7: Troubleshooting & FAQ */}
                 <section id="faq" class="docs-section">
                     <h2 class="docs-section-title">
-                        <span>❓</span>
+                        <Icon name="info" size={20} />
                         <span>Troubleshooting & Frequently Asked Questions</span>
                     </h2>
 
@@ -672,7 +673,7 @@ export function Docs({ section }) {
                         <div class="docs-card">
                             <div class="docs-card-title">How do I reset my account password?</div>
                             <p class="docs-card-desc">
-                                Go to the <a href="/login" style={{ color: 'var(--color-accent)' }}>Sign In</a> page and click <strong>"Forgot password?"</strong>. Enter your account email to receive a secure, 1-hour reset link.
+                                Go to the <a href="/login" class="docs-inline-link">Sign In</a> page and click <strong>"Forgot password?"</strong>. Enter your account email to receive a secure, 1-hour reset link.
                             </p>
                         </div>
                         <div class="docs-card">
@@ -695,24 +696,14 @@ export function Docs({ section }) {
                         </div>
                     </div>
 
-                    <div style={{
-                        marginTop: 'var(--space-6)',
-                        padding: 'var(--space-6)',
-                        background: 'var(--color-brand-discord-tint)',
-                        border: 'var(--border-width) solid var(--color-brand-discord-border)',
-                        borderRadius: 'var(--radius-card)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 'var(--space-3)',
-                        boxShadow: 'var(--shadow-sticker)',
-                    }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                            <span style={{ fontSize: '1.75rem' }}>💬</span>
+                    <div class="docs-discord-card">
+                        <div class="docs-discord-head">
+                            <Icon name="message" size={26} class="docs-discord-icon" />
                             <div>
-                                <div style={{ fontWeight: 'var(--font-bold)', fontSize: 'var(--text-lg)', color: 'var(--color-text)' }}>
+                                <div class="docs-discord-title">
                                     Need Help or Have Feature Feedback?
                                 </div>
-                                <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                                <div class="docs-discord-sub">
                                     Join the official MicUp.live Discord community to get fast host support, report bugs, or request features directly from the team.
                                 </div>
                             </div>
@@ -722,15 +713,7 @@ export function Docs({ section }) {
                                 href="https://discord.gg/ZUPwCTWXSx"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="btn btn-primary btn-sm"
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    background: 'var(--color-brand-discord)',
-                                    borderColor: 'var(--color-ink-dark)',
-                                    color: 'var(--color-on-accent)',
-                                }}
+                                class="btn btn-primary btn-sm docs-discord-btn"
                             >
                                 <span>Join Discord Support</span>
                                 <span aria-hidden="true">↗</span>
@@ -740,10 +723,10 @@ export function Docs({ section }) {
 
                     <div class="docs-actions">
                         <a href="/login" class="btn btn-primary btn-md">
-                            🚀 Launch MicUp Host Dashboard
+                            Launch MicUp Host Dashboard
                         </a>
                         <a href="/" class="btn btn-secondary btn-md">
-                            🏠 Back to MicUp Home
+                            Back to MicUp Home
                         </a>
                     </div>
                 </section>

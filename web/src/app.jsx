@@ -34,10 +34,7 @@ export function App() {
 
   if (loading.value) {
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100dvh',
-      }}>
+      <div class="app-loading">
         <Spinner size="lg" label="Loading..." />
       </div>
     )

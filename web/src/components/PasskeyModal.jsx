@@ -3,6 +3,8 @@ import { listPasskeys, registerPasskey, deletePasskey, isHost } from '../auth/st
 import { isPasskeySupported } from '../utils/webauthn'
 import { showToast } from './Toast'
 import { Spinner } from './Spinner'
+import { Button, Field, Icon, Sheet } from './ui/index.js'
+import './AccountDialogs.css'
 
 export function PasskeyModal({ isOpen, onClose }) {
     const supported = isPasskeySupported()
@@ -36,18 +38,7 @@ export function PasskeyModal({ isOpen, onClose }) {
     useEffect(() => {
         if (!isOpen) return
         void loadKeys()
-
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation()
-                onClose?.()
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
     }, [isOpen])
-
-    if (!isOpen) return null
 
     const handleAddPasskey = async (e) => {
         e.preventDefault()
@@ -64,7 +55,7 @@ export function PasskeyModal({ isOpen, onClose }) {
                 friendlyName,
                 isHost: isHost.value,
             })
-            showToast('Passkey added successfully! 🎉')
+            showToast('Passkey added successfully!')
             setNewDeviceName('')
             setShowAddForm(false)
             await loadKeys()
@@ -106,281 +97,124 @@ export function PasskeyModal({ isOpen, onClose }) {
     }
 
     return (
-        <dialog
-            open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="passkey-modal-title"
-            onCancel={(e) => {
-                e.preventDefault()
-                onClose?.()
-            }}
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'var(--color-overlay-backdrop)',
-                backdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 1000,
-                padding: 'var(--space-4)',
-                border: 'none',
-                margin: 0,
-                maxWidth: 'none',
-                maxHeight: 'none',
-                width: '100%',
-                height: '100%',
-            }}
+        <Sheet
+            open={isOpen}
+            onClose={onClose}
+            size="md"
+            labelledBy="passkey-modal-title"
+            title="Passkeys & Biometrics"
+            subtitle="Passwordless sign-in with Touch ID, Face ID, or Windows Hello"
         >
-            <div
-                style={{
-                    background: 'var(--color-surface)',
-                    border: 'var(--border-width) solid var(--color-border)',
-                    borderRadius: 'var(--radius-card)',
-                    width: '100%',
-                    maxWidth: '520px',
-                    maxHeight: 'min(90vh, 700px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    boxShadow: 'var(--shadow-sticker)',
-                    overflow: 'hidden',
-                    position: 'relative',
-                }}
-            >
-                {/* Header */}
-                <div
-                    style={{
-                        padding: 'var(--space-4) var(--space-6)',
-                        background: 'var(--color-info-tint)',
-                        borderBottom: '1px solid var(--color-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexShrink: 0,
-                    }}
-                >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                        <div
-                            style={{
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: 'var(--radius-full)',
-                                background: 'var(--color-info-tint)',
-                                border: '1px solid var(--color-info-border)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '1.2rem',
-                            }}
-                        >
-                            🔑
-                        </div>
-                        <div>
-                            <h3 id="passkey-modal-title" style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-text)' }}>
-                                Passkeys & Biometrics
-                            </h3>
-                            <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                                Passwordless sign-in with Touch ID, Face ID, or Windows Hello
-                            </p>
-                        </div>
+            <div class="acct-stack">
+                {error && (
+                    <div role="alert" class="acct-alert acct-alert--error">
+                        <Icon name="alert" size={16} />
+                        <span>{error}</span>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        style={{
-                            minWidth: 'var(--touch-target-min, 48px)',
-                            minHeight: 'var(--touch-target-min, 48px)',
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--color-text-muted)',
-                            fontSize: '1.4rem',
-                            cursor: 'pointer',
-                            padding: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: 'var(--radius-btn)',
-                            lineHeight: 1,
-                        }}
-                        aria-label="Close"
-                    >
-                        ✕
-                    </button>
-                </div>
+                )}
 
-                {/* Content */}
-                <div style={{
-                    padding: 'var(--space-6)',
-                    flex: 1,
-                    overflowY: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                }}>
-                    {error && (
-                        <div
-                            role="alert"
-                            style={{
-                                background: 'var(--color-error-tint)',
-                                border: '1px solid var(--color-error-border)',
-                                borderRadius: 'var(--radius-md)',
-                                padding: 'var(--space-3) var(--space-4)',
-                                color: 'var(--color-error)',
-                                fontSize: 'var(--text-sm)',
-                                marginBottom: 'var(--space-4)',
-                            }}
-                        >
-                            <span aria-hidden="true">⚠ </span>{error}
-                        </div>
-                    )}
+                {!supported && (
+                    <div class="acct-alert acct-alert--warning">
+                        <Icon name="alert" size={16} />
+                        <span>Passkeys are not supported or are disabled in this browser. Please use Chrome, Safari, Edge, or modern Firefox.</span>
+                    </div>
+                )}
 
-                    {!supported && (
-                        <div
-                            style={{
-                                background: 'var(--color-warning-tint)',
-                                border: '1px solid var(--color-warning-border)',
-                                borderRadius: 'var(--radius-md)',
-                                padding: 'var(--space-3) var(--space-4)',
-                                color: 'var(--color-warning)',
-                                fontSize: 'var(--text-xs)',
-                                marginBottom: 'var(--space-4)',
-                            }}
-                        >
-                            ⚠️ Passkeys are not supported or are disabled in this browser. Please use Chrome, Safari, Edge, or modern Firefox.
-                        </div>
-                    )}
-
-                    {loading ? (
-                        <div style={{ padding: 'var(--space-8) 0', textAlign: 'center' }}>
-                            <Spinner size="md" />
-                            <p style={{ marginTop: 'var(--space-3)', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
-                                Loading passkeys...
-                            </p>
-                        </div>
-                    ) : (
-                        <div>
-                            {passkeys.length === 0 ? (
-                                <div
-                                    style={{
-                                        textAlign: 'center',
-                                        padding: 'var(--space-6) var(--space-4)',
-                                        background: 'var(--color-bg)',
-                                        borderRadius: 'var(--radius-lg)',
-                                        border: '1px dashed var(--color-border)',
-                                        marginBottom: 'var(--space-4)',
-                                    }}
-                                >
-                                    <div style={{ fontSize: '2rem', marginBottom: 'var(--space-2)' }}>🔐</div>
-                                    <p style={{ fontWeight: 500, margin: '0 0 var(--space-1) 0' }}>No Passkeys Registered</p>
-                                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', margin: 0 }}>
-                                        Add a passkey to sign in instantly without typing your password.
-                                    </p>
+                {loading ? (
+                    <div class="acct-center-state">
+                        <Spinner size="md" />
+                        <p class="acct-center-state__text">Loading passkeys...</p>
+                    </div>
+                ) : (
+                    <div class="acct-stack">
+                        {passkeys.length === 0 ? (
+                            <div class="acct-empty-box">
+                                <div class="acct-empty-box__icon">
+                                    <Icon name="lock" size={28} />
                                 </div>
-                            ) : (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginBottom: 'var(--space-5)' }}>
-                                    {passkeys.map((pk) => (
-                                        <div
-                                            key={pk.id}
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'space-between',
-                                                padding: 'var(--space-3) var(--space-4)',
-                                                background: 'var(--color-bg)',
-                                                border: '1px solid var(--color-border)',
-                                                borderRadius: 'var(--radius-md)',
-                                            }}
-                                        >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                                                <span style={{ fontSize: '1.3rem' }}>🔑</span>
-                                                <div>
-                                                    <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                                                        {pk.friendly_name || 'Passkey Device'}
-                                                    </div>
-                                                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                                                        Added {formatDate(pk.created_at)} • Last used {formatDate(pk.last_used_at)}
-                                                    </div>
+                                <p class="acct-empty-box__title">No Passkeys Registered</p>
+                                <p class="acct-hint">
+                                    Add a passkey to sign in instantly without typing your password.
+                                </p>
+                            </div>
+                        ) : (
+                            <div class="acct-stack acct-stack--sm">
+                                {passkeys.map((pk) => (
+                                    <div key={pk.id} class="acct-list-row">
+                                        <div class="acct-list-row__main">
+                                            <Icon name="key" size={18} />
+                                            <div class="acct-list-row__meta">
+                                                <div class="acct-list-row__title">
+                                                    {pk.friendly_name || 'Passkey Device'}
+                                                </div>
+                                                <div class="acct-list-row__sub">
+                                                    Added {formatDate(pk.created_at)} • Last used {formatDate(pk.last_used_at)}
                                                 </div>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDeletePasskey(pk.id, pk.friendly_name)}
-                                                class="btn btn-danger btn-sm"
-                                                title="Revoke passkey"
-                                                style={{ padding: '4px 10px', fontSize: 'var(--text-xs)' }}
-                                            >
-                                                Revoke
-                                            </button>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
+                                        <Button
+                                            variant="danger"
+                                            size="sm"
+                                            onClick={() => handleDeletePasskey(pk.id, pk.friendly_name)}
+                                            title="Revoke passkey"
+                                        >
+                                            Revoke
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
 
-                            {showAddForm ? (
-                                <form
-                                    onSubmit={handleAddPasskey}
-                                    style={{
-                                        background: 'var(--color-bg)',
-                                        border: '1px solid var(--color-border)',
-                                        borderRadius: 'var(--radius-lg)',
-                                        padding: 'var(--space-4)',
-                                    }}
+                        {showAddForm ? (
+                            <form onSubmit={handleAddPasskey} class="acct-add-card">
+                                <Field
+                                    label='Passkey Name (e.g. "MacBook Touch ID", "iPhone 15")'
+                                    htmlFor="passkey-device-name"
                                 >
-                                    <label
-                                        htmlFor="passkey-device-name"
-                                        style={{
-                                            display: 'block',
-                                            fontSize: 'var(--text-xs)',
-                                            color: 'var(--color-text-muted)',
-                                            marginBottom: 'var(--space-2)',
-                                            fontWeight: 500,
-                                        }}
-                                    >
-                                        Passkey Name (e.g. "MacBook Touch ID", "iPhone 15")
-                                    </label>
                                     <input
                                         ref={deviceNameInputRef}
                                         type="text"
                                         id="passkey-device-name"
+                                        class="ui-field__control"
                                         placeholder="Device or key name"
                                         value={newDeviceName}
                                         onInput={(e) => setNewDeviceName(e.target.value)}
                                         maxLength={50}
-                                        style={{ width: '100%', marginBottom: 'var(--space-3)' }}
                                     />
-                                    <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                                        <button
-                                            type="button"
-                                            class="btn btn-secondary btn-sm"
-                                            onClick={() => setShowAddForm(false)}
-                                            disabled={adding}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            class="btn btn-primary btn-sm"
-                                            disabled={adding || !supported}
-                                        >
-                                            {adding ? 'Prompting Biometrics...' : 'Register Passkey'}
-                                        </button>
-                                    </div>
-                                </form>
-                            ) : (
-                                <button
-                                    type="button"
-                                    class="btn btn-primary btn-full"
-                                    onClick={() => setShowAddForm(true)}
-                                    disabled={!supported}
-                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                                >
-                                    <span>➕</span>
-                                    <span>Add Passkey for This Device</span>
-                                </button>
-                            )}
-                        </div>
-                    )}
-                </div>
+                                </Field>
+                                <div class="acct-row-actions">
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => setShowAddForm(false)}
+                                        disabled={adding}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        variant="primary"
+                                        size="sm"
+                                        disabled={adding || !supported}
+                                    >
+                                        {adding ? 'Prompting Biometrics...' : 'Register Passkey'}
+                                    </Button>
+                                </div>
+                            </form>
+                        ) : (
+                            <Button
+                                variant="primary"
+                                block
+                                icon="plus"
+                                onClick={() => setShowAddForm(true)}
+                                disabled={!supported}
+                            >
+                                Add Passkey for This Device
+                            </Button>
+                        )}
+                    </div>
+                )}
             </div>
-        </dialog>
+        </Sheet>
     )
 }

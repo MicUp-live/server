@@ -4,6 +4,8 @@ import { showToast } from './Toast'
 import { Spinner } from './Spinner'
 import { ErrorBanner } from './Banner'
 import { DeleteAccountModal } from './DeleteAccountModal'
+import { Button, Field, Icon, Sheet } from './ui/index.js'
+import './AccountDialogs.css'
 
 export function EditProfileModal({ isOpen, onClose }) {
     const currentUser = user.value
@@ -21,38 +23,24 @@ export function EditProfileModal({ isOpen, onClose }) {
     const displayNameRef = useRef(null)
 
     useEffect(() => {
-        if (isOpen) {
-            setDisplayName(currentUser?.display_name || '')
-            setEmail(currentUser?.email || '')
-            setIsHostRole(!!currentUser?.is_host)
-            setError('')
-            setPasswordError('')
-            setNewPassword('')
-            setConfirmPassword('')
-            setExporting(false)
-            setIsDeleteModalOpen(false)
-            displayNameRef.current?.focus()
-        }
-
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation()
-                onClose?.()
-            }
-        }
-        if (isOpen) {
-            window.addEventListener('keydown', handleKeyDown)
-            return () => window.removeEventListener('keydown', handleKeyDown)
-        }
+        if (!isOpen) return
+        setDisplayName(currentUser?.display_name || '')
+        setEmail(currentUser?.email || '')
+        setIsHostRole(!!currentUser?.is_host)
+        setError('')
+        setPasswordError('')
+        setNewPassword('')
+        setConfirmPassword('')
+        setExporting(false)
+        setIsDeleteModalOpen(false)
+        displayNameRef.current?.focus()
     }, [isOpen, currentUser])
-
-    if (!isOpen) return null
 
     const handleExportData = async () => {
         setExporting(true)
         try {
             await exportUserData()
-            showToast('Personal data archive downloaded! 📥')
+            showToast('Personal data archive downloaded!')
         } catch (err) {
             showToast(err.message || 'Failed to export personal data', 'error')
         } finally {
@@ -87,7 +75,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                 localStorage.setItem('micup_singer_name', trimmedName)
                 window.dispatchEvent(new CustomEvent('micup_screen_name_changed', { detail: trimmedName }))
             }
-            showToast('Profile & screen name updated! ✨')
+            showToast('Profile & screen name updated!')
             onClose()
         } catch (err) {
             setError(err.message || 'Failed to update profile')
@@ -110,7 +98,7 @@ export function EditProfileModal({ isOpen, onClose }) {
         setSavingPassword(true)
         try {
             await updateProfile({ password: newPassword })
-            showToast('Password updated! 🔒')
+            showToast('Password updated!')
             setNewPassword('')
             setConfirmPassword('')
         } catch (err) {
@@ -121,453 +109,204 @@ export function EditProfileModal({ isOpen, onClose }) {
     }
 
     return (
-        <dialog
-            open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="edit-profile-modal-title"
-            onCancel={(e) => {
-                e.preventDefault()
-                onClose()
-            }}
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'var(--color-overlay-backdrop)',
-                backdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 1000,
-                padding: 'var(--space-4)',
-                border: 'none',
-                margin: 0,
-                maxWidth: 'none',
-                maxHeight: 'none',
-                width: '100%',
-                height: '100%',
-            }}
+        <Sheet
+            open={isOpen}
+            onClose={onClose}
+            size="md"
+            labelledBy="edit-profile-modal-title"
+            title="Edit Screen Name & Profile"
+            subtitle="Update your screen name and contact email"
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose} disabled={saving}>
+                        Cancel
+                    </Button>
+                    <Button
+                        id="btn-save-profile"
+                        type="submit"
+                        form="edit-profile-form"
+                        variant="primary"
+                        disabled={saving}
+                    >
+                        {saving && <Spinner size="14px" />}
+                        <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                    </Button>
+                </>
+            }
         >
-            <div
-                style={{
-                    background: 'var(--color-surface)',
-                    border: 'var(--border-width) solid var(--color-border)',
-                    borderRadius: 'var(--radius-card)',
-                    width: '100%',
-                    maxWidth: '480px',
-                    maxHeight: 'min(90vh, 750px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    boxShadow: 'var(--shadow-sticker-accent)',
-                    overflow: 'hidden',
-                    position: 'relative',
-                }}
-            >
-                {/* Header */}
-                <div
-                    style={{
-                        padding: 'var(--space-4) var(--space-6)',
-                        background: 'var(--color-accent-tint)',
-                        borderBottom: '1px solid var(--color-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexShrink: 0,
-                    }}
+            <form id="edit-profile-form" onSubmit={handleSave} class="acct-stack">
+                {error && <ErrorBanner message={error} />}
+
+                <Field
+                    label={<>Screen Name / Stage Name <span class="acct-required">*</span></>}
+                    htmlFor="edit-display-name"
+                    hint="Your public name shown on the TV stage screen and the live queue"
                 >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-                        <div
-                            style={{
-                                width: '40px',
-                                height: '40px',
-                                borderRadius: 'var(--radius-full)',
-                                background: 'var(--color-accent-tint)',
-                                border: '1px solid var(--color-accent-border)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '1.2rem',
-                            }}
-                        >
-                            ✏️
-                        </div>
-                        <div>
-                            <h3 id="edit-profile-modal-title" style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-text)' }}>
-                                Edit Screen Name & Profile
-                            </h3>
-                            <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                                Update your screen name and contact email
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        style={{
-                            minWidth: 'var(--touch-target-min, 48px)',
-                            minHeight: 'var(--touch-target-min, 48px)',
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--color-text-muted)',
-                            fontSize: '1.4rem',
-                            cursor: 'pointer',
-                            padding: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: 'var(--radius-btn)',
-                            lineHeight: 1,
-                        }}
-                        aria-label="Close"
-                    >
-                        ✕
-                    </button>
-                </div>
+                    <input
+                        ref={displayNameRef}
+                        id="edit-display-name"
+                        type="text"
+                        class="ui-field__control"
+                        maxLength={50}
+                        value={displayName}
+                        onInput={(e) => setDisplayName(e.target.value)}
+                        placeholder="Your screen name (e.g. KJ Dave or Sarah)"
+                        required
+                    />
+                </Field>
 
-                {/* Body Form */}
-                <form
-                    onSubmit={handleSave}
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        flex: 1,
-                        minHeight: 0,
-                        overflow: 'hidden',
-                    }}
+                <Field
+                    label="Email Address"
+                    htmlFor="edit-email"
+                    hint="Used for account sign in and critical alerts"
                 >
-                    {/* Scrollable Form Content */}
-                    <div
-                        style={{
-                            flex: 1,
-                            overflowY: 'auto',
-                            WebkitOverflowScrolling: 'touch',
-                            padding: 'var(--space-6)',
-                        }}
-                    >
-                        {error && <div style={{ marginBottom: 'var(--space-4)' }}><ErrorBanner message={error} /></div>}
+                    <input
+                        id="edit-email"
+                        type="email"
+                        class="ui-field__control"
+                        maxLength={320}
+                        value={email}
+                        onInput={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                    />
+                </Field>
 
-                        <div style={{ marginBottom: 'var(--space-4)' }}>
-                            <label
-                                htmlFor="edit-display-name"
-                                style={{
-                                    display: 'block',
-                                    marginBottom: 'var(--space-2)',
-                                    fontSize: 'var(--text-sm)',
-                                    fontWeight: 500,
-                                    color: 'var(--color-text)',
-                                }}
-                            >
-                                Screen Name / Stage Name <span style={{ color: 'var(--color-accent)' }}>*</span>
-                            </label>
-                            <input
-                                ref={displayNameRef}
-                                id="edit-display-name"
-                                type="text"
-                                maxLength={50}
-                                value={displayName}
-                                onInput={(e) => setDisplayName(e.target.value)}
-                                placeholder="Your screen name (e.g. KJ Dave or Sarah)"
-                                style={{
-                                    width: '100%',
-                                    padding: 'var(--space-3)',
-                                    borderRadius: 'var(--radius-md)',
-                                    background: 'var(--color-bg)',
-                                    border: '1px solid var(--color-border)',
-                                    color: 'var(--color-text)',
-                                    fontSize: 'var(--text-sm)',
-                                }}
-                                required
-                            />
-                            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', display: 'block', marginTop: '4px' }}>
-                                Your public name shown on the TV stage screen and the live queue
-                            </span>
-                        </div>
-
-                        <div style={{ marginBottom: 'var(--space-6)' }}>
-                            <label
-                                htmlFor="edit-email"
-                                style={{
-                                    display: 'block',
-                                    marginBottom: 'var(--space-2)',
-                                    fontSize: 'var(--text-sm)',
-                                    fontWeight: 500,
-                                    color: 'var(--color-text)',
-                                }}
-                            >
-                                Email Address
-                            </label>
-                            <input
-                                id="edit-email"
-                                type="email"
-                                maxLength={320}
-                                value={email}
-                                onInput={(e) => setEmail(e.target.value)}
-                                placeholder="you@example.com"
-                                style={{
-                                    width: '100%',
-                                    padding: 'var(--space-3)',
-                                    borderRadius: 'var(--radius-md)',
-                                    background: 'var(--color-bg)',
-                                    border: '1px solid var(--color-border)',
-                                    color: 'var(--color-text-main)',
-                                    fontSize: 'var(--text-sm)',
-                                }}
-                            />
-                            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', display: 'block', marginTop: '4px' }}>
-                                Used for account sign in and critical alerts
-                            </span>
-                        </div>
-
-                        {/* Account Role / Mode Selector */}
-                        <fieldset style={{ border: 'none', padding: 0, margin: '0 0 var(--space-6) 0' }}>
-                            <legend
-                                style={{
-                                    display: 'block',
-                                    padding: 0,
-                                    marginBottom: 'var(--space-2)',
-                                    fontSize: 'var(--text-sm)',
-                                    fontWeight: 500,
-                                    color: 'var(--color-text)',
-                                }}
-                            >
-                                Account Mode
-                            </legend>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsHostRole(false)}
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        textAlign: 'center',
-                                        padding: 'var(--space-3)',
-                                        borderRadius: 'var(--radius-md)',
-                                        border: !isHostRole ? '2px solid var(--color-info)' : '1px solid var(--color-border)',
-                                        background: !isHostRole ? 'var(--color-info-tint)' : 'var(--color-bg)',
-                                        color: 'var(--color-text)',
-                                        cursor: 'pointer',
-                                        transition: 'all var(--transition-fast)',
-                                    }}
-                                >
-                                    <span style={{ fontSize: '1.4rem', marginBottom: '4px' }}>🎵</span>
-                                    <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>Singer</span>
-                                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                                        Browse & request songs
-                                    </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsHostRole(true)}
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        textAlign: 'center',
-                                        padding: 'var(--space-3)',
-                                        borderRadius: 'var(--radius-md)',
-                                        border: isHostRole ? '2px solid var(--color-chorus)' : '1px solid var(--color-border)',
-                                        background: isHostRole ? 'var(--color-chorus-tint)' : 'var(--color-bg)',
-                                        color: 'var(--color-text)',
-                                        cursor: 'pointer',
-                                        transition: 'all var(--transition-fast)',
-                                    }}
-                                >
-                                    <span style={{ fontSize: '1.4rem', marginBottom: '4px' }}>🎤</span>
-                                    <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>KJ Host</span>
-                                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                                        Host shows & live queue
-                                    </span>
-                                </button>
-                            </div>
-                            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', display: 'block', marginTop: '6px' }}>
-                                You can switch back and forth anytime. Your library and events are always saved.
-                            </span>
-                        </fieldset>
-
-                        {/* Password Section */}
-                        <div style={{
-                            marginTop: 'var(--space-6)',
-                            paddingTop: 'var(--space-5)',
-                            borderTop: '1px solid var(--color-border)',
-                            marginBottom: 'var(--space-6)',
-                        }}>
-                            <h4 style={{ margin: '0 0 var(--space-2) 0', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-text)' }}>
-                                Password
-                            </h4>
-                            <p style={{ margin: '0 0 var(--space-4) 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
-                                Set or change your password. Leave blank to keep using passkeys only.
-                            </p>
-                            {passwordError && <div style={{ marginBottom: 'var(--space-3)' }}><ErrorBanner message={passwordError} /></div>}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                                <input
-                                    id="edit-new-password"
-                                    type="password"
-                                    autocomplete="new-password"
-                                    maxLength={128}
-                                    placeholder="New password (min 8 characters)"
-                                    value={newPassword}
-                                    onInput={(e) => setNewPassword(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            e.preventDefault()
-                                            void handlePasswordSave(e)
-                                        }
-                                    }}
-                                    style={{
-                                        width: '100%',
-                                        padding: 'var(--space-3)',
-                                        borderRadius: 'var(--radius-md)',
-                                        background: 'var(--color-bg)',
-                                        border: '1px solid var(--color-border)',
-                                        color: 'var(--color-text)',
-                                        fontSize: 'var(--text-sm)',
-                                    }}
-                                />
-                                <input
-                                    id="edit-confirm-password"
-                                    type="password"
-                                    autocomplete="new-password"
-                                    maxLength={128}
-                                    placeholder="Confirm new password"
-                                    value={confirmPassword}
-                                    onInput={(e) => setConfirmPassword(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            e.preventDefault()
-                                            void handlePasswordSave(e)
-                                        }
-                                    }}
-                                    style={{
-                                        width: '100%',
-                                        padding: 'var(--space-3)',
-                                        borderRadius: 'var(--radius-md)',
-                                        background: 'var(--color-bg)',
-                                        border: '1px solid var(--color-border)',
-                                        color: 'var(--color-text)',
-                                        fontSize: 'var(--text-sm)',
-                                    }}
-                                />
-                                <button
-                                    id="btn-save-password"
-                                    type="button"
-                                    onClick={handlePasswordSave}
-                                    class="btn btn-secondary"
-                                    disabled={savingPassword || !newPassword}
-                                    style={{ alignSelf: 'flex-end', fontSize: 'var(--text-xs)', padding: '6px 14px', minHeight: '36px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                                >
-                                    {savingPassword && <Spinner size="12px" />}
-                                    <span>{savingPassword ? 'Saving...' : '🔒 Set Password'}</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Data & Privacy Section */}
-                        <div style={{
-                            marginTop: 'var(--space-6)',
-                            paddingTop: 'var(--space-5)',
-                            borderTop: '1px solid var(--color-border)',
-                            marginBottom: 'var(--space-2)',
-                        }}>
-                            <h4 style={{ margin: '0 0 var(--space-2) 0', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-text)' }}>
-                                Account Data & Privacy
-                            </h4>
-                            <p style={{ margin: '0 0 var(--space-4) 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
-                                Download a copy of your information or permanently delete your account.
-                            </p>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'var(--color-surface-subtle)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
-                                    <div>
-                                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-text)' }}>
-                                            Download My Data
-                                        </div>
-                                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                                            Download all profile, songbook, and event records (JSON)
-                                        </div>
-                                    </div>
-                                    <button
-                                        id="btn-export-data"
-                                        type="button"
-                                        onClick={handleExportData}
-                                        disabled={exporting}
-                                        class="btn btn-secondary"
-                                        style={{ fontSize: 'var(--text-xs)', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                                    >
-                                        {exporting && <Spinner size="12px" />}
-                                        <span>{exporting ? 'Exporting...' : '📥 Download JSON'}</span>
-                                    </button>
-                                </div>
-
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-3)', background: 'var(--color-error-tint)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-error-border)' }}>
-                                    <div>
-                                        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-error)' }}>
-                                            Delete Account
-                                        </div>
-                                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                                            Permanently delete your account and all associated data
-                                        </div>
-                                    </div>
-                                    <button
-                                        id="btn-open-delete-account"
-                                        type="button"
-                                        onClick={() => setIsDeleteModalOpen(true)}
-                                        style={{
-                                            background: 'var(--color-error-tint)',
-                                            border: '1px solid var(--color-error-border)',
-                                            color: 'var(--color-error)',
-                                            padding: '6px 12px',
-                                            borderRadius: 'var(--radius-md)',
-                                            fontSize: 'var(--text-xs)',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        Delete Account
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Pinned Action Buttons */}
-                    <div
-                        style={{
-                            padding: 'var(--space-4) var(--space-6)',
-                            borderTop: '1px solid var(--color-border)',
-                            background: 'var(--color-surface)',
-                            display: 'flex',
-                            gap: 'var(--space-3)',
-                            justifyContent: 'flex-end',
-                            flexShrink: 0,
-                        }}
-                    >
+                {/* Account Role / Mode Selector */}
+                <fieldset class="acct-fieldset">
+                    <legend class="acct-legend">Account Mode</legend>
+                    <div class="acct-role-grid">
                         <button
                             type="button"
-                            onClick={onClose}
-                            class="btn btn-secondary"
-                            disabled={saving}
+                            onClick={() => setIsHostRole(false)}
+                            class={`acct-role-card ${!isHostRole ? 'is-singer-active' : ''}`.trim()}
                         >
-                            Cancel
+                            <Icon name="music" size={20} />
+                            <span class="acct-role-card__title">Singer</span>
+                            <span class="acct-role-card__desc">Browse & request songs</span>
                         </button>
                         <button
-                            id="btn-save-profile"
-                            type="submit"
-                            class="btn btn-primary"
-                            disabled={saving}
-                            style={{ minWidth: '110px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                            type="button"
+                            onClick={() => setIsHostRole(true)}
+                            class={`acct-role-card ${isHostRole ? 'is-host-active' : ''}`.trim()}
                         >
-                            {saving && <Spinner size="14px" />}
-                            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                            <Icon name="mic" size={20} />
+                            <span class="acct-role-card__title">KJ Host</span>
+                            <span class="acct-role-card__desc">Host shows & live queue</span>
                         </button>
                     </div>
-                </form>
-            </div>
+                    <p class="acct-hint">
+                        You can switch back and forth anytime. Your library and events are always saved.
+                    </p>
+                </fieldset>
+
+                {/* Password Section */}
+                <div class="acct-divider-section acct-stack acct-stack--sm">
+                    <h4 class="acct-section-heading">Password</h4>
+                    <p class="acct-hint">
+                        Set or change your password. Leave blank to keep using passkeys only.
+                    </p>
+                    {passwordError && <ErrorBanner message={passwordError} />}
+                    <div class="acct-stack acct-stack--sm">
+                        <input
+                            id="edit-new-password"
+                            type="password"
+                            class="ui-field__control"
+                            autocomplete="new-password"
+                            maxLength={128}
+                            placeholder="New password (min 8 characters)"
+                            value={newPassword}
+                            onInput={(e) => setNewPassword(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    void handlePasswordSave(e)
+                                }
+                            }}
+                        />
+                        <input
+                            id="edit-confirm-password"
+                            type="password"
+                            class="ui-field__control"
+                            autocomplete="new-password"
+                            maxLength={128}
+                            placeholder="Confirm new password"
+                            value={confirmPassword}
+                            onInput={(e) => setConfirmPassword(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    void handlePasswordSave(e)
+                                }
+                            }}
+                        />
+                        <div class="acct-row-actions">
+                            <Button
+                                id="btn-save-password"
+                                variant="secondary"
+                                size="sm"
+                                icon={savingPassword ? undefined : 'lock'}
+                                onClick={handlePasswordSave}
+                                disabled={savingPassword || !newPassword}
+                            >
+                                {savingPassword && <Spinner size="12px" />}
+                                <span>{savingPassword ? 'Saving...' : 'Set Password'}</span>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Data & Privacy Section */}
+                <div class="acct-divider-section acct-stack acct-stack--sm">
+                    <h4 class="acct-section-heading">Account Data & Privacy</h4>
+                    <p class="acct-hint">
+                        Download a copy of your information or permanently delete your account.
+                    </p>
+
+                    <div class="acct-stack acct-stack--sm">
+                        <div class="acct-action-card">
+                            <div>
+                                <div class="acct-action-card__title">Download My Data</div>
+                                <div class="acct-action-card__desc">
+                                    Download all profile, songbook, and event records (JSON)
+                                </div>
+                            </div>
+                            <Button
+                                id="btn-export-data"
+                                variant="secondary"
+                                size="sm"
+                                icon={exporting ? undefined : 'download'}
+                                onClick={handleExportData}
+                                disabled={exporting}
+                            >
+                                {exporting && <Spinner size="12px" />}
+                                <span>{exporting ? 'Exporting...' : 'Download JSON'}</span>
+                            </Button>
+                        </div>
+
+                        <div class="acct-action-card acct-action-card--danger">
+                            <div>
+                                <div class="acct-action-card__title">Delete Account</div>
+                                <div class="acct-action-card__desc">
+                                    Permanently delete your account and all associated data
+                                </div>
+                            </div>
+                            <Button
+                                id="btn-open-delete-account"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => setIsDeleteModalOpen(true)}
+                            >
+                                Delete Account
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </form>
 
             <DeleteAccountModal
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
             />
-        </dialog>
+        </Sheet>
     )
 }

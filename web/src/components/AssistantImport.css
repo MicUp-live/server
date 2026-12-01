@@ -909,7 +909,6 @@
     color: var(--color-text-dim);
     margin-top: 2px;
     overflow-wrap: anywhere;
-    word-break: break-word;
 }
 
 .assistant-inline-label {

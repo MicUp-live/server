@@ -53,34 +53,7 @@ func TestPostgresCatalogSnapshotPublishesAndRetiresTogether(t *testing.T) {
 	}
 	options.CompactedChanges[0].UpdatedAt = current.Changes[0].UpdatedAt
 
-	// Keep the publication transaction open and inspect from another
-	// connection. Readers see either the old base plus the add, or the new
-	// base without it, including before physical cleanup.
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(ctx)
-	if err := s.publishCatalogVersionTx(ctx, tx, book.ID, after, options); err != nil {
-		t.Fatal(err)
-	}
-	var lockedID string
-	err = s.pool.QueryRow(ctx, `SELECT id FROM songbooks WHERE id = $1 FOR UPDATE NOWAIT`, book.ID).Scan(&lockedID)
-	var lockErr *pgconn.PgError
-	if !errors.As(err, &lockErr) || lockErr.Code != "55P03" {
-		t.Fatalf("publication did not fence concurrent override writers: %v", err)
-	}
-	requireCatalogSnapshot(t, ctx, s, book.ID, before, 1)
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	published := requireCatalogSnapshot(t, ctx, s, book.ID, after, 0)
-	if !published.Cutoff.Equal(delta.UpdatedAt) {
-		t.Fatalf("publication cutoff = %v, want %v", published.Cutoff, delta.UpdatedAt)
-	}
-	if hasWork, err := s.HasCatalogWork(ctx, book.ID); err != nil || !hasWork {
-		t.Fatalf("retired rows must remain eligible for cleanup: %v, %v", hasWork, err)
-	}
+	published := assertOpenPublicationFencesWriters(t, ctx, s, book.ID, before, after, delta.UpdatedAt, options)
 
 	staleEdit := &models.CatalogChange{SongbookID: book.ID, SongID: delta.SongID, Deleted: true}
 	if err := s.PutCatalogChange(store.WithCatalogRevision(ctx, current), staleEdit); !errors.Is(err, store.ErrCatalogChangesConflict) {
@@ -100,9 +73,42 @@ func TestPostgresCatalogSnapshotPublishesAndRetiresTogether(t *testing.T) {
 	if final.Changes[0].SongID != newer.SongID || !newer.UpdatedAt.After(published.Cutoff) {
 		t.Fatalf("cleanup did not preserve the new revision: %+v", final.Changes)
 	}
-	// Reusing the same content-addressed version can still change which
-	// overrides are visible. The cutoff also fences such publications.
-	if err := s.PublishCatalogVersion(ctx, book.ID, after, store.PublicationOptions{
+	assertSameVersionCompactionFences(t, ctx, s, book.ID, after, newer, final, staleEdit)
+}
+
+func assertOpenPublicationFencesWriters(t *testing.T, ctx context.Context, s *Store, bookID, before, after string, expectedCutoff time.Time, options store.PublicationOptions) store.CatalogSnapshot {
+	t.Helper()
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if err := s.publishCatalogVersionTx(ctx, tx, bookID, after, options); err != nil {
+		t.Fatal(err)
+	}
+	var lockedID string
+	err = s.pool.QueryRow(ctx, `SELECT id FROM songbooks WHERE id = $1 FOR UPDATE NOWAIT`, bookID).Scan(&lockedID)
+	var lockErr *pgconn.PgError
+	if !errors.As(err, &lockErr) || lockErr.Code != "55P03" {
+		t.Fatalf("publication did not fence concurrent override writers: %v", err)
+	}
+	requireCatalogSnapshot(t, ctx, s, bookID, before, 1)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	published := requireCatalogSnapshot(t, ctx, s, bookID, after, 0)
+	if !published.Cutoff.Equal(expectedCutoff) {
+		t.Fatalf("publication cutoff = %v, want %v", published.Cutoff, expectedCutoff)
+	}
+	if hasWork, err := s.HasCatalogWork(ctx, bookID); err != nil || !hasWork {
+		t.Fatalf("retired rows must remain eligible for cleanup: %v, %v", hasWork, err)
+	}
+	return published
+}
+
+func assertSameVersionCompactionFences(t *testing.T, ctx context.Context, s *Store, bookID, after string, newer *models.CatalogChange, final store.CatalogSnapshot, staleEdit *models.CatalogChange) {
+	t.Helper()
+	if err := s.PublishCatalogVersion(ctx, bookID, after, store.PublicationOptions{
 		ExpectedBaseVersion: &after,
 		CompactedChanges:    []store.CatalogChangeRevision{{SongID: newer.SongID, UpdatedAt: newer.UpdatedAt}},
 	}); err != nil {
@@ -111,10 +117,10 @@ func TestPostgresCatalogSnapshotPublishesAndRetiresTogether(t *testing.T) {
 	if err := s.PutCatalogChange(store.WithCatalogRevision(ctx, final), staleEdit); !errors.Is(err, store.ErrCatalogChangesConflict) {
 		t.Fatalf("same-version compaction did not invalidate the old cutoff: %v", err)
 	}
-	if err := s.PurgeRetiredCatalogChanges(ctx, book.ID); err != nil {
+	if err := s.PurgeRetiredCatalogChanges(ctx, bookID); err != nil {
 		t.Fatal(err)
 	}
-	if hasWork, err := s.HasCatalogWork(ctx, book.ID); err != nil || hasWork {
+	if hasWork, err := s.HasCatalogWork(ctx, bookID); err != nil || hasWork {
 		t.Fatalf("only the durable cutoff should remain: %v, %v", hasWork, err)
 	}
 }
@@ -222,6 +228,90 @@ func TestPostgresCatalogWritesFenceClearAndTargetRevisions(t *testing.T) {
 	}
 }
 
+func assertInitialPrivateLocationsEmpty(t *testing.T, ctx context.Context, s *Store, bookID string) store.CatalogSnapshot {
+	t.Helper()
+	initialRef, err := s.GetPrivateLocations(ctx, bookID)
+	if err != nil || initialRef.Committed || initialRef.Key != "" {
+		t.Fatalf("unexpected initial private locations ref: %+v, err=%v", initialRef, err)
+	}
+	initialSnap, err := s.ReadCatalogSnapshot(ctx, bookID)
+	if err != nil || initialSnap.PrivateLocations.Committed {
+		t.Fatalf("unexpected initial snapshot private locations: %+v, err=%v", initialSnap.PrivateLocations, err)
+	}
+	return initialSnap
+}
+
+func assertPrivateMarkerNotLeaked(t *testing.T, ctx context.Context, s *Store, bookID string) {
+	t.Helper()
+	if hasWork, err := s.HasCatalogWork(ctx, bookID); err != nil || hasWork {
+		t.Fatalf("HasCatalogWork = %v, %v; want false", hasWork, err)
+	}
+	if changes, err := s.ListCatalogChanges(ctx, bookID); err != nil || len(changes) != 0 {
+		t.Fatalf("ListCatalogChanges leaked marker: %+v, %v", changes, err)
+	}
+	if err := s.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: bookID, SongID: catalogPrivateLocations, Deleted: true}); err == nil {
+		t.Fatal("PutCatalogChange must reject reserved private locations marker")
+	}
+	if err := s.DeleteCatalogChange(ctx, bookID, catalogPrivateLocations, time.Time{}); err == nil {
+		t.Fatal("DeleteCatalogChange must reject reserved private locations marker")
+	}
+}
+
+func assertClearedPrivateLocations(t *testing.T, ctx context.Context, s *Store, bookID, ver string, expected store.PrivateLocationsRef) store.PrivateLocationsRef {
+	t.Helper()
+	emptyKey := ""
+	if err := s.PublishCatalogVersion(ctx, bookID, ver, store.PublicationOptions{
+		ExpectedBaseVersion:      &ver,
+		ExpectedPrivateLocations: &expected,
+		PrivateLocationsKey:      &emptyKey,
+	}); err != nil {
+		t.Fatalf("publish empty key: %v", err)
+	}
+	clearedRef, err := s.GetPrivateLocations(ctx, bookID)
+	if err != nil || !clearedRef.Committed || clearedRef.Key != "" {
+		t.Fatalf("cleared private locations = %+v, err=%v", clearedRef, err)
+	}
+	activeMap, err := s.ListActivePrivateLocations(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := activeMap[bookID]; !ok || !got.Committed || got.Key != "" {
+		t.Fatalf("ListActivePrivateLocations[%s] = (%+v, %v), want committed empty", bookID, got, ok)
+	}
+	return clearedRef
+}
+
+func assertBackwardClockPurgePreservesPrivateLocations(t *testing.T, ctx context.Context, s *Store, bookID, ver string, clearedRef store.PrivateLocationsRef) {
+	t.Helper()
+	pastClock := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return pastClock }
+	retired := &models.CatalogChange{
+		SongbookID: bookID,
+		SongID:     "retired-after-loc",
+		Song:       &models.Song{ID: "retired-after-loc", SongbookID: bookID, Title: "Retired", IsAvailable: true},
+		UpdatedAt:  pastClock,
+	}
+	if err := s.PutCatalogChange(ctx, retired); err != nil {
+		t.Fatalf("put override under backward clock: %v", err)
+	}
+	key3 := "private/songbooks/" + bookID + "/" + ver + "/hash3/locations.json.gz"
+	if err := s.PublishCatalogVersion(ctx, bookID, ver, store.PublicationOptions{
+		ExpectedBaseVersion:      &ver,
+		ExpectedPrivateLocations: &clearedRef,
+		PrivateLocationsKey:      &key3,
+		CompactedChanges:         []store.CatalogChangeRevision{{SongID: retired.SongID, UpdatedAt: retired.UpdatedAt}},
+	}); err != nil {
+		t.Fatalf("compact retired override with private locations: %v", err)
+	}
+	if err := s.PurgeRetiredCatalogChanges(ctx, bookID); err != nil {
+		t.Fatalf("PurgeRetiredCatalogChanges: %v", err)
+	}
+	afterPurge, err := s.GetPrivateLocations(ctx, bookID)
+	if err != nil || !afterPurge.Committed || afterPurge.Key != key3 {
+		t.Fatalf("PurgeRetiredCatalogChanges corrupted __private_locations__: %+v, err=%v", afterPurge, err)
+	}
+}
+
 func TestPostgresPrivateLocationsPointerPublicationAndFencing(t *testing.T) {
 	s := openTestStore(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -230,17 +320,8 @@ func TestPostgresPrivateLocationsPointerPublicationAndFencing(t *testing.T) {
 	book := createTestSongbook(t, s, owner.ID, "", false)
 	ver := readyCatalogForSnapshotTest(t, ctx, s, "priv-loc-ver")
 
-	// Uncommitted book returns Committed=false and is omitted from ListActivePrivateLocations.
-	initialRef, err := s.GetPrivateLocations(ctx, book.ID)
-	if err != nil || initialRef.Committed || initialRef.Key != "" {
-		t.Fatalf("unexpected initial private locations ref: %+v, err=%v", initialRef, err)
-	}
-	initialSnap, err := s.ReadCatalogSnapshot(ctx, book.ID)
-	if err != nil || initialSnap.PrivateLocations.Committed {
-		t.Fatalf("unexpected initial snapshot private locations: %+v, err=%v", initialSnap.PrivateLocations, err)
-	}
+	initialSnap := assertInitialPrivateLocationsEmpty(t, ctx, s, book.ID)
 
-	// Publish first private locations pointer atomically with version.
 	key1 := "private/songbooks/" + book.ID + "/" + ver + "/hash1/locations.json.gz"
 	if err := s.PublishCatalogVersion(ctx, book.ID, ver, store.PublicationOptions{
 		ExpectedBaseVersion:      &initialSnap.VersionID,
@@ -258,22 +339,8 @@ func TestPostgresPrivateLocationsPointerPublicationAndFencing(t *testing.T) {
 		t.Fatalf("snapshot private locations = %+v, want %q", snap1.PrivateLocations, key1)
 	}
 
-	// Marker must never leak into overrides, cleanup, or HasCatalogWork.
-	if hasWork, err := s.HasCatalogWork(ctx, book.ID); err != nil || hasWork {
-		t.Fatalf("HasCatalogWork = %v, %v; want false", hasWork, err)
-	}
-	if changes, err := s.ListCatalogChanges(ctx, book.ID); err != nil || len(changes) != 0 {
-		t.Fatalf("ListCatalogChanges leaked marker: %+v, %v", changes, err)
-	}
-	if err := s.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: book.ID, SongID: catalogPrivateLocations, Deleted: true}); err == nil {
-		t.Fatal("PutCatalogChange must reject reserved private locations marker")
-	}
-	if err := s.DeleteCatalogChange(ctx, book.ID, catalogPrivateLocations, time.Time{}); err == nil {
-		t.Fatal("DeleteCatalogChange must reject reserved private locations marker")
-	}
+	assertPrivateMarkerNotLeaked(t, ctx, s, book.ID)
 
-	// Competing location-only update advances key1 -> key2; stale publication
-	// expecting initialRef or key1 fails and rolls back without changing key2.
 	key2 := "private/songbooks/" + book.ID + "/" + ver + "/hash2/locations.json.gz"
 	if err := s.PublishCatalogVersion(ctx, book.ID, ver, store.PublicationOptions{
 		ExpectedBaseVersion:      &ver,
@@ -297,7 +364,6 @@ func TestPostgresPrivateLocationsPointerPublicationAndFencing(t *testing.T) {
 		t.Fatalf("failed publish mutated private locations: %+v, err=%v", afterStale, err)
 	}
 
-	// Stale override write using snap1 revision is fenced after location-only publish.
 	if err := s.PutCatalogChange(store.WithCatalogRevision(ctx, snap1), &models.CatalogChange{
 		SongbookID: book.ID,
 		SongID:     "song-after-loc",
@@ -306,58 +372,9 @@ func TestPostgresPrivateLocationsPointerPublicationAndFencing(t *testing.T) {
 		t.Fatalf("stale override write after location publish error = %v", err)
 	}
 
-	// Publishing an empty key commits an explicitly cleared pointer.
-	emptyKey := ""
-	if err := s.PublishCatalogVersion(ctx, book.ID, ver, store.PublicationOptions{
-		ExpectedBaseVersion:      &ver,
-		ExpectedPrivateLocations: &afterStale,
-		PrivateLocationsKey:      &emptyKey,
-	}); err != nil {
-		t.Fatalf("publish empty key: %v", err)
-	}
-	clearedRef, err := s.GetPrivateLocations(ctx, book.ID)
-	if err != nil || !clearedRef.Committed || clearedRef.Key != "" {
-		t.Fatalf("cleared private locations = %+v, err=%v", clearedRef, err)
-	}
-	activeMap, err := s.ListActivePrivateLocations(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, ok := activeMap[book.ID]; !ok || !got.Committed || got.Key != "" {
-		t.Fatalf("ListActivePrivateLocations[%s] = (%+v, %v), want committed empty", book.ID, got, ok)
-	}
+	clearedRef := assertClearedPrivateLocations(t, ctx, s, book.ID, ver, afterStale)
+	assertBackwardClockPurgePreservesPrivateLocations(t, ctx, s, book.ID, ver, clearedRef)
 
-	// Backward clock skew without __catalog_write_clock__ still advances past __private_locations__.updated_at,
-	// and PurgeRetiredCatalogChanges preserves __private_locations__ while purging retired overrides.
-	pastClock := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return pastClock }
-	retired := &models.CatalogChange{
-		SongbookID: book.ID,
-		SongID:     "retired-after-loc",
-		Song:       &models.Song{ID: "retired-after-loc", SongbookID: book.ID, Title: "Retired", IsAvailable: true},
-		UpdatedAt:  pastClock,
-	}
-	if err := s.PutCatalogChange(ctx, retired); err != nil {
-		t.Fatalf("put override under backward clock: %v", err)
-	}
-	key3 := "private/songbooks/" + book.ID + "/" + ver + "/hash3/locations.json.gz"
-	if err := s.PublishCatalogVersion(ctx, book.ID, ver, store.PublicationOptions{
-		ExpectedBaseVersion:      &ver,
-		ExpectedPrivateLocations: &clearedRef,
-		PrivateLocationsKey:      &key3,
-		CompactedChanges:         []store.CatalogChangeRevision{{SongID: retired.SongID, UpdatedAt: retired.UpdatedAt}},
-	}); err != nil {
-		t.Fatalf("compact retired override with private locations: %v", err)
-	}
-	if err := s.PurgeRetiredCatalogChanges(ctx, book.ID); err != nil {
-		t.Fatalf("PurgeRetiredCatalogChanges: %v", err)
-	}
-	afterPurge, err := s.GetPrivateLocations(ctx, book.ID)
-	if err != nil || !afterPurge.Committed || afterPurge.Key != key3 {
-		t.Fatalf("PurgeRetiredCatalogChanges corrupted __private_locations__: %+v, err=%v", afterPurge, err)
-	}
-
-	// DeleteSongbook cascades cleanup of __private_locations__.
 	if err := s.DeleteSongbook(ctx, book.ID); err != nil {
 		t.Fatalf("DeleteSongbook: %v", err)
 	}

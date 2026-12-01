@@ -130,7 +130,16 @@ function KioskArtistGroupCard({
 }) {
     return (
         <div class="kiosk-artist-card">
-            <div class="kiosk-artist-card__head" onClick={() => onToggleArtistExpand(group.norm)}>
+            <div
+                class="kiosk-artist-card__head"
+                onClick={() => onToggleArtistExpand(group.norm)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onToggleArtistExpand(group.norm)
+                    }
+                }}
+            >
                 <div>
                     <div class="kiosk-artist-card__name">
                         {group.artist}

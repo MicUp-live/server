@@ -32,7 +32,7 @@ export function listDialogComponents(dir) {
     }
   }
   walk(dir)
-  return found.sort()
+  return found.sort((a, b) => a.localeCompare(b))
 }
 
 /** Beat slugs each vignette captures with runner.snap(). */
@@ -71,6 +71,17 @@ export function parseMatrix(markdown) {
   return rows
 }
 
+function validateMatrixRow(row, beats, errors) {
+  if (!STATUSES.has(row.status)) errors.push(`"${row.screen}": unknown status "${row.status}"`)
+  if ((row.status === 'Shot' || row.status === 'Walked' || row.status === 'Partial') && row.beats.length === 0) {
+    errors.push(`"${row.screen}": status ${row.status} needs at least one vignette#beat`)
+  }
+  for (const { vignette, beat } of row.beats) {
+    if (!beats.has(vignette)) errors.push(`"${row.screen}": unknown vignette ${vignette}`)
+    else if (!beats.get(vignette).has(beat)) errors.push(`"${row.screen}": ${vignette} has no beat ${beat}`)
+  }
+}
+
 export function checkCoverage({
   appSource,
   dialogComponents,
@@ -87,14 +98,7 @@ export function checkCoverage({
     if (!targets.has(name)) errors.push(`dialog ${name} is not in the screen matrix`)
   }
   for (const row of rows) {
-    if (!STATUSES.has(row.status)) errors.push(`"${row.screen}": unknown status "${row.status}"`)
-    if ((row.status === 'Shot' || row.status === 'Walked' || row.status === 'Partial') && row.beats.length === 0) {
-      errors.push(`"${row.screen}": status ${row.status} needs at least one vignette#beat`)
-    }
-    for (const { vignette, beat } of row.beats) {
-      if (!beats.has(vignette)) errors.push(`"${row.screen}": unknown vignette ${vignette}`)
-      else if (!beats.get(vignette).has(beat)) errors.push(`"${row.screen}": ${vignette} has no beat ${beat}`)
-    }
+    validateMatrixRow(row, beats, errors)
   }
   return { errors, rows }
 }

@@ -92,6 +92,11 @@ export function Sheet({
                 }
                 pressedBackdropRef.current = false
             }}
+            onKeyDown={(e) => {
+                if (e.key === 'Escape' && !e.defaultPrevented) {
+                    onClose?.()
+                }
+            }}
         >
             <div
                 ref={panelRef}

@@ -1,16 +1,5 @@
 /* Singer drawer: ticket view, rotation list, compact banners. */
 
-.singer-drawer__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.singer-drawer__titles { min-width: 0; }
-
 .singer-drawer__status {
     display: inline-flex;
     align-items: center;
@@ -18,10 +7,10 @@
     color: var(--color-live);
 }
 
-.singer-drawer__header.is-paused .singer-drawer__status { color: var(--color-warning); }
-.singer-drawer__header:not(.is-ended):not(.is-paused) .singer-drawer__dot { box-shadow: 0 0 6px var(--color-live-glow); }
+.singer-drawer__status.is-paused { color: var(--color-warning); }
+.singer-drawer__status:not(.is-ended):not(.is-paused) .singer-drawer__dot { box-shadow: 0 0 6px var(--color-live-glow); }
 
-.singer-drawer__header.is-ended .singer-drawer__status { color: var(--color-error); }
+.singer-drawer__status.is-ended { color: var(--color-error); }
 
 .singer-drawer__dot {
     width: 6px;
@@ -30,46 +19,7 @@
     background: currentColor;
 }
 
-.singer-drawer__title {
-    margin: 2px 0 0;
-    font-family: var(--font-display);
-    font-size: var(--text-lg);
-    font-weight: var(--font-bold);
-    color: var(--color-text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.singer-drawer__tools {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    flex-shrink: 0;
-}
-
-.singer-drawer__tools .is-on { color: var(--color-chorus); }
-
-.singer-drawer__body {
-    flex: 1;
-    overflow-y: auto;
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-}
-
-.singer-drawer__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-top: var(--border-width) solid var(--color-border);
-    background: var(--color-surface-alt);
-    font-size: var(--text-xs);
-    color: var(--color-text-dim);
-}
+.ui-sheet__tools .is-on { color: var(--color-chorus); }
 
 .singer-name-row {
     display: flex;

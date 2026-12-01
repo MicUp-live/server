@@ -1,4 +1,8 @@
-import { useState, useEffect } from 'preact/hooks'
+import { useState, useEffect, useId } from 'preact/hooks'
+import { Sheet } from '../../ui/Sheet.jsx'
+import { Button } from '../../ui/Button.jsx'
+import { Icon } from '../../ui/Icon.jsx'
+import '../../SingerDialogs.css'
 
 const KEY_OPTIONS = [
     { value: -3, label: '-3 ♭' },
@@ -17,6 +21,7 @@ export function ReplaceSongModal({
     onClose,
     onSubmit,
 }) {
+    const formId = useId()
     const [songTitle, setSongTitle] = useState('')
     const [songArtist, setSongArtist] = useState('')
     const [keyChange, setKeyChange] = useState(0)
@@ -65,164 +70,108 @@ export function ReplaceSongModal({
     }
 
     return (
-        <dialog
+        <Sheet
             open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="replace-song-modal-title"
-            onCancel={(e) => {
-                e.preventDefault()
-                onClose()
-            }}
-            style={{
-                zIndex: 1100,
-                border: 'none',
-                margin: 0,
-                maxWidth: 'none',
-                maxHeight: 'none',
-                width: '100%',
-                height: '100%',
-            }}
+            size="sm"
+            tone="go"
+            title="Change Your Song"
+            subtitle="Your place in the rotation stays the same."
+            labelledBy="replace-song-modal-title"
+            closeLabel="Close song replacement modal"
+            onClose={onClose}
+            footer={
+                <>
+                    <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" form={formId} variant="go" size="sm" disabled={saving}>
+                        {saving ? 'Saving...' : 'Save Song Change'}
+                    </Button>
+                </>
+            }
         >
-            <div
-                class="modal-sheet"
-                style={{ maxWidth: '460px', width: '100%' }}
-            >
-                <div style={{
-                    padding: 'var(--space-4) var(--space-5)',
-                    borderBottom: '1px solid var(--color-border)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                }}>
-                    <div>
-                        <h3 id="replace-song-modal-title" style={{ margin: 0, fontSize: 'var(--text-lg)', color: 'var(--color-text)' }}>
-                            🔄 Change Your Song
-                        </h3>
-                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                            Your place in the rotation stays the same.
-                        </div>
+            <form id={formId} class="singer-dialog-stack singer-dialog-stack--sm" onSubmit={handleSubmit}>
+                {error && (
+                    <div role="alert" class="singer-dialog-alert singer-dialog-alert--compact">
+                        <Icon name="alert" size={14} />
+                        <span>{error}</span>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close song replacement modal"
-                        style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', fontSize: '1.25rem', cursor: 'pointer' }}
-                    >
-                        ✕
-                    </button>
+                )}
+
+                <div>
+                    <label htmlFor="replace-song-title-input" class="singer-dialog-label singer-dialog-label--compact">
+                        Song Title
+                    </label>
+                    <input
+                        id="replace-song-title-input"
+                        type="text"
+                        class="input"
+                        value={songTitle}
+                        onInput={e => setSongTitle(e.target.value)}
+                        maxLength={150}
+                        required
+                        disabled={!canEditTitleArtist}
+                        placeholder="Enter new song title"
+                    />
                 </div>
 
-                <form onSubmit={handleSubmit} style={{ padding: 'var(--space-4) var(--space-5)' }}>
-                    {error && (
-                        <div
-                            role="alert"
-                            style={{
-                                marginBottom: 'var(--space-3)',
-                                padding: 'var(--space-2) var(--space-3)',
-                                borderRadius: 'var(--radius-md)',
-                                background: 'var(--color-surface-alt)',
-                                border: '1px solid var(--color-danger)',
-                                color: 'var(--color-danger)',
-                                fontSize: 'var(--text-xs)',
-                            }}
-                        >
-                            {error}
+                <div>
+                    <label htmlFor="replace-song-artist-input" class="singer-dialog-label singer-dialog-label--compact">
+                        Artist
+                    </label>
+                    <input
+                        id="replace-song-artist-input"
+                        type="text"
+                        class="input"
+                        value={songArtist}
+                        onInput={e => setSongArtist(e.target.value)}
+                        maxLength={150}
+                        disabled={!canEditTitleArtist}
+                        placeholder="Enter artist name"
+                    />
+                    {!canEditTitleArtist && (
+                        <div class="singer-dialog-hint">
+                            Custom write-ins are disabled for this show; you can update your pitch or notes here.
                         </div>
                     )}
+                </div>
 
-                    <div style={{ marginBottom: 'var(--space-3)' }}>
-                        <label
-                            htmlFor="replace-song-title-input"
-                            style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'var(--font-bold)', color: 'var(--color-text-muted)', marginBottom: '4px' }}
-                        >
-                            Song Title
-                        </label>
-                        <input
-                            id="replace-song-title-input"
-                            type="text"
-                            class="input"
-                            value={songTitle}
-                            onInput={e => setSongTitle(e.target.value)}
-                            maxLength={150}
-                            required
-                            disabled={!canEditTitleArtist}
-                            placeholder="Enter new song title"
-                        />
-                    </div>
+                {allowKeyChange && (
+                    <fieldset class="singer-pitch-fieldset">
+                        <legend class="singer-pitch-legend">
+                            Pitch / Key
+                        </legend>
+                        <div class="singer-pitch-wrap">
+                            {KEY_OPTIONS.map(opt => (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => setKeyChange(opt.value)}
+                                    class={`singer-pitch-btn singer-pitch-btn--compact${keyChange === opt.value ? ` is-selected${opt.value === 0 ? ' is-standard' : ''}` : ''}`}
+                                    aria-pressed={keyChange === opt.value}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+                    </fieldset>
+                )}
 
-                    <div style={{ marginBottom: 'var(--space-3)' }}>
-                        <label
-                            htmlFor="replace-song-artist-input"
-                            style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'var(--font-bold)', color: 'var(--color-text-muted)', marginBottom: '4px' }}
-                        >
-                            Artist
-                        </label>
-                        <input
-                            id="replace-song-artist-input"
-                            type="text"
-                            class="input"
-                            value={songArtist}
-                            onInput={e => setSongArtist(e.target.value)}
-                            maxLength={150}
-                            disabled={!canEditTitleArtist}
-                            placeholder="Enter artist name"
-                        />
-                        {!canEditTitleArtist && (
-                            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', marginTop: '4px' }}>
-                                Custom write-ins are disabled for this show; you can update your pitch or notes here.
-                            </div>
-                        )}
-                    </div>
-
-                    {allowKeyChange && (
-                        <fieldset style={{ border: 'none', padding: 0, margin: '0 0 var(--space-3)' }}>
-                            <legend style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--font-bold)', color: 'var(--color-text-muted)', marginBottom: '4px', padding: 0 }}>
-                                Pitch / Key
-                            </legend>
-                            <div style={{ display: 'flex', gap: 'var(--space-1)', flexWrap: 'wrap' }}>
-                                {KEY_OPTIONS.map(opt => (
-                                    <button
-                                        key={opt.value}
-                                        type="button"
-                                        onClick={() => setKeyChange(opt.value)}
-                                        class={keyChange === opt.value ? 'btn btn-go-outline btn-sm' : 'btn btn-secondary btn-sm'}
-                                    >
-                                        {opt.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </fieldset>
-                    )}
-
-                    <div style={{ marginBottom: 'var(--space-4)' }}>
-                        <label
-                            htmlFor="replace-song-notes-input"
-                            style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 'var(--font-bold)', color: 'var(--color-text-muted)', marginBottom: '4px' }}
-                        >
-                            Notes for Host (Optional)
-                        </label>
-                        <input
-                            id="replace-song-notes-input"
-                            type="text"
-                            class="input"
-                            value={notes}
-                            onInput={e => setNotes(e.target.value)}
-                            maxLength={300}
-                            placeholder="Any notes for the KJ"
-                        />
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
-                        <button type="button" class="btn btn-secondary btn-sm" onClick={onClose} disabled={saving}>
-                            Cancel
-                        </button>
-                        <button type="submit" class="btn btn-go btn-sm" disabled={saving}>
-                            {saving ? 'Saving...' : 'Save Song Change'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </dialog>
+                <div>
+                    <label htmlFor="replace-song-notes-input" class="singer-dialog-label singer-dialog-label--compact">
+                        Notes for Host (Optional)
+                    </label>
+                    <input
+                        id="replace-song-notes-input"
+                        type="text"
+                        class="input"
+                        value={notes}
+                        onInput={e => setNotes(e.target.value)}
+                        maxLength={300}
+                        placeholder="Any notes for the KJ"
+                    />
+                </div>
+            </form>
+        </Sheet>
     )
 }

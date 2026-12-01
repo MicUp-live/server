@@ -207,6 +207,11 @@
 }
 .ui-sheet--danger .ui-sheet__title { color: var(--color-error); }
 .ui-sheet--danger .ui-sheet__footer { border-top-color: var(--color-error-border); }
+.ui-sheet--go .ui-sheet__header {
+    background: var(--color-surface-alt);
+    border-bottom-color: var(--color-go);
+}
+.ui-sheet--go .ui-sheet__eyebrow { color: var(--color-go); }
 .ui-sheet--sm { max-width: 420px; }
 .ui-sheet--md { max-width: 560px; }
 .ui-sheet--lg { max-width: 760px; }
@@ -219,6 +224,23 @@
     border-bottom: 1px solid var(--color-border-subtle);
 }
 .ui-sheet__titles { min-width: 0; }
+.ui-sheet__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+.ui-sheet__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
 .ui-sheet__title {
     margin: 0;
     font-family: var(--font-sans);

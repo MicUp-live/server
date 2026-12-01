@@ -171,35 +171,3 @@ export function formatKeyPitchLabel(keyChange) {
     if (keyChange > 0) return `+${keyChange} ${unit} higher`
     return `${keyChange} ${unit} lower`
 }
-
-export function getKeyButtonStyle(isSelected, value) {
-    const baseStyle = {
-        padding: 'var(--space-2) 0',
-        minHeight: '40px',
-        fontSize: 'var(--text-xs)',
-        fontFamily: 'var(--font-mono)',
-        fontWeight: isSelected ? 'var(--font-bold)' : 'var(--font-medium)',
-        color: isSelected ? (value !== 0 ? 'var(--color-chorus-light)' : 'var(--color-text-bright)') : 'var(--color-text-muted)',
-        background: 'transparent',
-        border: 'var(--border-width) solid transparent',
-        borderRadius: 'var(--radius-btn)',
-        cursor: 'pointer',
-        transition: 'all var(--transition-fast)',
-        boxShadow: 'none',
-    }
-    if (!isSelected) return baseStyle
-
-    if (value !== 0) {
-        return {
-            ...baseStyle,
-            background: 'var(--color-chorus-tint)',
-            border: 'var(--border-width) solid var(--color-chorus)',
-        }
-    }
-
-    return {
-        ...baseStyle,
-        background: 'var(--color-surface-elevated)',
-        border: 'var(--border-width) solid var(--color-border-strong)',
-    }
-}

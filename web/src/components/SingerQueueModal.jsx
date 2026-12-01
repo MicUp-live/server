@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'preact/hooks'
 import { useSingerQueue } from './singerQueue/hooks/useSingerQueue.js'
-import { SingerQueueHeader } from './singerQueue/components/SingerQueueHeader.jsx'
 import { SingerScreenNameBanner } from './singerQueue/components/SingerScreenNameBanner.jsx'
 import { SingerDeclinedRequests } from './singerQueue/components/SingerDeclinedRequests.jsx'
 import { SingerActiveRequests } from './singerQueue/components/SingerActiveRequests.jsx'
@@ -10,7 +9,11 @@ import { SingerPublicRotation } from './singerQueue/components/SingerPublicRotat
 import { EditScreenNameModal } from './EditScreenNameModal.jsx'
 import { ShowStatusBanner } from './ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../utils/showStatus.js'
+import { Sheet } from './ui/Sheet.jsx'
+import { Button } from './ui/Button.jsx'
+import { Icon } from './ui/Icon.jsx'
 import './singerQueue/singerQueue.css'
+import './SingerDialogs.css'
 
 export function SingerQueueModal({
     songbookId,
@@ -65,36 +68,49 @@ export function SingerQueueModal({
     const effectiveStatus = liveEventStatus || eventStatus
     const statusInfo = getShowStatusInfo(effectiveStatus)
     const displayTitle = venueName ? `${venueName} — ${eventName || 'Show'}` : (eventName || songbookName || 'Live Queue')
+    const canAlert = !statusInfo.isEnded && typeof window !== 'undefined' && 'Notification' in window
+    const nestedOpen = showScreenNameModal || Boolean(replaceTarget)
+    const statusClass = `singer-drawer__status${statusInfo.isPaused ? ' is-paused' : ''}${statusInfo.isEnded ? ' is-ended' : ''}`
 
     return (
-        <dialog
-            open
-            class="modal-overlay"
-            aria-modal="true"
-            aria-labelledby="singer-queue-title"
-            onCancel={(e) => {
-                e.preventDefault()
-                onClose()
-            }}
-            style={{
-                border: 'none',
-                margin: 0,
-                maxWidth: 'none',
-                maxHeight: 'none',
-                width: '100%',
-                height: '100%',
-            }}
-        >
-            <div class="modal-sheet modal-sheet-wide">
-                <SingerQueueHeader
-                    displayTitle={displayTitle}
-                    eventStatus={effectiveStatus}
-                    alertsEnabled={alertsEnabled}
-                    onToggleAlerts={toggleAlerts}
-                    onClose={onClose}
-                />
-
-                <div class="singer-drawer__body">
+        <>
+            <Sheet
+                open
+                size="lg"
+                eyebrow={
+                    <span class={statusClass}>
+                        <span class="singer-drawer__dot" aria-hidden="true" />
+                        <span>{statusInfo.queueHeaderLabel}</span>
+                    </span>
+                }
+                title={displayTitle}
+                labelledBy="singer-queue-title"
+                closeLabel="Close drawer"
+                headerActions={
+                    canAlert ? (
+                        <button
+                            type="button"
+                            onClick={toggleAlerts}
+                            class={`ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon-only${alertsEnabled ? ' is-on' : ''}`}
+                            title={alertsEnabled ? 'Click to turn off stage alerts' : 'Click to enable stage alerts'}
+                            aria-label={alertsEnabled ? 'Stage alerts on' : 'Stage alerts off'}
+                            aria-pressed={alertsEnabled ? 'true' : 'false'}
+                        >
+                            <Icon name={alertsEnabled ? 'bell' : 'bellOff'} size={18} />
+                        </button>
+                    ) : null
+                }
+                onClose={() => { if (!nestedOpen) onClose() }}
+                footer={
+                    <div class="singer-drawer__footer-split">
+                        <span>{statusInfo.queueFooterMessage}</span>
+                        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+                            Close
+                        </Button>
+                    </div>
+                }
+            >
+                <div class="singer-dialog-stack">
                     <ShowStatusBanner status={effectiveStatus} compact />
 
                     <SingerScreenNameBanner
@@ -134,14 +150,7 @@ export function SingerQueueModal({
                         joining={joining}
                     />
                 </div>
-
-                <footer class="singer-drawer__footer">
-                    <span>{statusInfo.queueFooterMessage}</span>
-                    <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" onClick={onClose}>
-                        Close
-                    </button>
-                </footer>
-            </div>
+            </Sheet>
 
             <EditScreenNameModal
                 isOpen={showScreenNameModal}
@@ -156,6 +165,6 @@ export function SingerQueueModal({
                 onClose={() => setReplaceTarget(null)}
                 onSubmit={replaceMyRequestSong}
             />
-        </dialog>
+        </>
     )
 }

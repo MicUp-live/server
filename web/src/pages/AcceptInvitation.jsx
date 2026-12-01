@@ -5,6 +5,7 @@ import { user, isLoggedIn, logout, requestEmailVerification } from '../auth/stor
 import { Spinner } from '../components/Spinner.jsx'
 import { ErrorBanner } from '../components/Banner.jsx'
 import { showToast } from '../components/Toast.jsx'
+import { Badge } from '../components/ui/Badge.jsx'
 import { savePendingInvitationReturn, clearPendingInvitationReturn } from '../utils/songbookPermissions.js'
 
 async function loadInvitationPreview(rawToken, isCancelled, { setPreview, setError, setLoading }) {
@@ -37,16 +38,8 @@ function InvitationPreviewCard({ preview }) {
                 Invited by <strong>{preview.inviter_name}</strong> for <strong>{preview.recipient_email}</strong>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-                {preview.can_edit_catalog && (
-                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--color-brand-discord-tint)', border: '1px solid var(--color-brand-discord-border)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
-                        Edit catalog
-                    </span>
-                )}
-                {preview.can_host_shows && (
-                    <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--color-success-tint)', border: '1px solid var(--color-success-border)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
-                        Host shows
-                    </span>
-                )}
+                {preview.can_edit_catalog && <Badge>Edit catalog</Badge>}
+                {preview.can_host_shows && <Badge>Host shows</Badge>}
             </div>
             {preview.expires_at && (
                 <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-dim)', marginTop: 'var(--space-3)' }}>

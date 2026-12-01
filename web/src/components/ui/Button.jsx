@@ -2,7 +2,7 @@ import { Icon } from './Icon.jsx'
 
 /**
  * Shared button. Variants: main (solid yellow, one per screen), primary (yellow
- * outline), secondary, ghost, danger (red outline + hatch), destructive (solid
+ * outline), secondary, ghost, danger (red outline), destructive (solid
  * red, End show only).
  * Sizes: sm, md, lg. Renders an <a> when `href` is given.
  */

@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'preact/hooks'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'preact/hooks'
 import { ShowPolicyToggles } from './ShowPolicyToggles'
 import { KioskPinSection } from './KioskPinSection'
 import { Spinner } from '../../../components/Spinner.jsx'
+import { ErrorBanner } from '../../../components/Banner.jsx'
+import { Button, Sheet } from '../../../components/ui/index.js'
 import {
     DEFAULT_SETTINGS_FORM,
     buildSettingsForm,
@@ -31,12 +33,32 @@ export function ShowSettingsModal({
     deletingEvent = false,
 }) {
     const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS_FORM)
+    const [confirmEnd, setConfirmEnd] = useState(false)
+    const [ending, setEnding] = useState(false)
+    const [endError, setEndError] = useState('')
+    const endPending = useRef(false)
+    const endTrigger = useRef(null)
+
+    const cancelEnd = useCallback(() => {
+        if (!endPending.current) setConfirmEnd(false)
+    }, [])
 
     useEffect(() => {
         if (isOpen && currentEvent) {
             setSettingsForm(buildSettingsForm(currentEvent))
         }
     }, [isOpen, currentEvent])
+
+    useEffect(() => {
+        if (!isOpen) setConfirmEnd(false)
+    }, [isOpen])
+
+    useLayoutEffect(() => {
+        if (!confirmEnd) {
+            endTrigger.current?.focus()
+            endTrigger.current = null
+        }
+    }, [confirmEnd])
 
     if (!isOpen || !currentEvent) return null
 
@@ -48,9 +70,29 @@ export function ShowSettingsModal({
         }
     }
 
+    const handleEndShow = async () => {
+        if (endPending.current) return
+        endPending.current = true
+        setEnding(true)
+        setEndError('')
+        try {
+            if (await onEndShow()) {
+                setConfirmEnd(false)
+                onClose()
+            } else {
+                setEndError('Could not end the show. Try again.')
+            }
+        } finally {
+            endPending.current = false
+            setEnding(false)
+        }
+    }
+
     return (
+        <>
         <div
-            class="modal-overlay"
+            class={confirmEnd ? undefined : 'modal-overlay'}
+            hidden={confirmEnd}
             onClick={onClose}
             role="dialog"
             aria-modal="true"
@@ -245,8 +287,11 @@ export function ShowSettingsModal({
 
                         <ShowDangerZone
                             currentEvent={currentEvent}
-                            onClose={onClose}
-                            onEndShow={onEndShow}
+                            onEndShow={event => {
+                                endTrigger.current = event.currentTarget
+                                setEndError('')
+                                setConfirmEnd(true)
+                            }}
                             onDeleteEvent={onDeleteEvent}
                             deletingEvent={deletingEvent}
                         />
@@ -274,5 +319,24 @@ export function ShowSettingsModal({
                 </form>
             </div>
         </div>
+        <Sheet
+            open={confirmEnd}
+            title="End show?"
+            labelledBy="end-show-title"
+            size="sm"
+            onClose={cancelEnd}
+            footer={(
+                <>
+                    <Button variant="secondary" onClick={cancelEnd} disabled={ending}>Cancel</Button>
+                    <Button variant="destructive" onClick={handleEndShow} disabled={ending}>
+                        {ending ? 'Ending show…' : 'End show'}
+                    </Button>
+                </>
+            )}
+        >
+            <p>Ending “{currentEvent.name}” closes the queue.</p>
+            <ErrorBanner message={endError} />
+        </Sheet>
+        </>
     )
 }

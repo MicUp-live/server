@@ -78,9 +78,9 @@ Yellow means "go", red means "careful". Amber is retired: ON DECK moved to cyan 
 
 ### 3.3.1 Fill rule
 A fill marks the **one big move** on a screen, and its color says go or careful. **Solid fills are button-sized only**: buttons, small badges, chips, toggles and dots. Cards, rows, panels and banners are never filled yellow or red (at most a soft tint).
-* **Solid yellow** (`.ui-btn--main`, ink text): the single main action per screen — Open Songbook (landing), Join show (join dialog), Next singer (host), Sign In / Create Account with Passkey (login; the password submit takes the fill only when passkeys are unsupported). End show is a native confirm, so the red fill sits on the Danger-zone End Show button that opens it.
+* **Solid yellow** (`.ui-btn--main`, ink text): the single main action per screen — Open Songbook (landing), Join show (join dialog), Next singer (host), Sign In / Create Account with Passkey (login; the password submit takes the fill only when passkeys are unsupported).
 * **Solid cyan** (`.ui-btn--go` / `.btn-go`, ink text): the positive main action on a **song screen** — Request song / Submit (request sheet, kiosk), Save (edit song, edit request, replace song), + Add Song (song manager, favorites), Import. Per-row Request buttons are cyan-outlined. Yellow on song screens is mostly favorite stars.
-* **Solid red** (`.ui-btn--destructive`, ink text): only the End show confirm.
+* **Solid red** (`.ui-btn--destructive`, ink text): only the End show button in the confirmation sheet. The Show Settings trigger uses a red outline.
 * **Hover on neutral controls is neutral**: secondary/ghost buttons and small icon buttons get `--color-border-strong` and a lighter surface (`--color-surface-elevated` / `--color-surface-hover`) on hover, never yellow.
 * Everything else is outlined: `.ui-btn--primary` (yellow outline + yellow text), secondary/ghost neutral, and `.ui-btn--danger` (plain red outline + red text) for Decline / Remove / Delete.
 

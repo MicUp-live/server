@@ -1,5 +1,23 @@
-import { useEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { Icon } from './Icon.jsx'
+
+const CONTROL_SELECTOR = 'a[href], button, input, select, textarea, summary, [contenteditable="true"], [tabindex]'
+
+function containTab(event, panel) {
+    const controls = [...panel.querySelectorAll(CONTROL_SELECTOR)].filter(control =>
+        control.tabIndex >= 0 && !control.matches(':disabled') &&
+        !control.closest('[inert], [aria-hidden="true"]') && control.getClientRects().length > 0
+    )
+    const current = document.activeElement
+    const first = controls[0]
+    const last = controls.at(-1)
+    const outsideControls = !controls.includes(current)
+    if (outsideControls || (event.shiftKey ? current === first : current === last)) {
+        event.preventDefault()
+        const next = (event.shiftKey ? last : first) || panel
+        next.focus()
+    }
+}
 
 /**
  * Modal / bottom-sheet shell: backdrop, title bar, close button, scrollable
@@ -19,21 +37,31 @@ export function Sheet({
     ...rest
 }) {
     const panelRef = useRef(null)
+    const closeRef = useRef(onClose)
+    closeRef.current = onClose
     const titleId = labelledBy || 'ui-sheet-title'
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!open) return undefined
+        const panel = panelRef.current
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose?.()
+            if (e.isComposing || e.defaultPrevented) return
+            const sheets = document.querySelectorAll('.ui-sheet[aria-modal="true"]')
+            if (sheets[sheets.length - 1] !== panel) return
+            if (e.key === 'Tab') containTab(e, panel)
+            if (e.key === 'Escape' && closeRef.current) {
+                e.preventDefault()
+                closeRef.current()
+            }
         }
         document.addEventListener('keydown', onKey)
         const prev = document.activeElement
-        panelRef.current?.focus?.()
+        panel.focus()
         return () => {
             document.removeEventListener('keydown', onKey)
-            prev?.focus?.()
+            if (prev?.isConnected) prev.focus?.()
         }
-    }, [open, onClose])
+    }, [open])
 
     if (!open) return null
 

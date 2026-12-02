@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"micup.live/server/internal/config"
 	"micup.live/server/internal/handlers"
@@ -145,5 +146,156 @@ func TestRouterDeveloperKeyManagementRequiresHostSession(t *testing.T) {
 	}
 	if resp := keyRouteRequest(router, http.MethodDelete, "/api/v1/api-keys/created-key", "", hostToken); resp.Code != http.StatusNoContent {
 		t.Fatalf("host revoke status = %d; want 204", resp.Code)
+	}
+}
+
+func TestRouterDeveloperKeyLifecycleAndScopeModes_Postgres(t *testing.T) {
+	ctx, pgStore := openIsolatedContractPostgresStore(t)
+	const secret = "test-signing-secret-with-at-least-32-bytes"
+
+	host := &models.User{
+		ID:          "usr_devkey_host_01",
+		Email:       "devkey-host@micup.live",
+		DisplayName: "DevKey Host",
+		IsHost:      true,
+		AuthEpoch:   "epoch_devkey_01",
+	}
+	if err := pgStore.CreateUser(ctx, host); err != nil {
+		t.Fatalf("create host: %v", err)
+	}
+	hostToken := makeHostSessionToken(host.ID, host.AuthEpoch, []byte(secret))
+
+	deps := Dependencies{
+		Auth:          pgStore,
+		DeveloperKeys: pgStore,
+		Events:        pgStore,
+		Songbooks:     pgStore,
+		Requests:      pgStore,
+	}
+	enforcedRouter, err := NewRouter(config.Config{
+		Environment:           config.Development,
+		AuthSecret:            secret,
+		DeveloperKeyScopeMode: handlers.DeveloperKeyScopeEnforce,
+	}, deps)
+	if err != nil {
+		t.Fatalf("create enforced router: %v", err)
+	}
+	reportRouter, err := NewRouter(config.Config{
+		Environment:           config.Development,
+		AuthSecret:            secret,
+		DeveloperKeyScopeMode: handlers.DeveloperKeyScopeReport,
+	}, deps)
+	if err != nil {
+		t.Fatalf("create report router: %v", err)
+	}
+
+	// 1. Create developer key via HTTP; raw_key is returned once and omitted on list.
+	createRec := keyRouteRequest(enforcedRouter, http.MethodPost, "/api/v1/api-keys", `{"name":"OBS Dock"}`, hostToken)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create key status = %d: %s", createRec.Code, createRec.Body.String())
+	}
+	var created models.KeyResponse
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created key: %v", err)
+	}
+	if !strings.HasPrefix(created.RawKey, "mk_live_") {
+		t.Fatalf("expected mk_live_ prefix, got %q", created.RawKey)
+	}
+	wantDefaults := map[string]bool{
+		handlers.DeveloperScopeEventsRead:    true,
+		handlers.DeveloperScopeEventsWrite:   true,
+		handlers.DeveloperScopeRequestsRead:  true,
+		handlers.DeveloperScopeRequestsWrite: true,
+		handlers.DeveloperScopeCatalogsWrite: true,
+	}
+	if len(created.Scopes) != len(wantDefaults) {
+		t.Fatalf("omitted scopes defaulted to %v; want 5 scopes", created.Scopes)
+	}
+	for _, s := range created.Scopes {
+		if !wantDefaults[s] {
+			t.Fatalf("unexpected default scope %q in %v", s, created.Scopes)
+		}
+	}
+
+	listRec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/api-keys", "", hostToken)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list keys status = %d: %s", listRec.Code, listRec.Body.String())
+	}
+	if strings.Contains(listRec.Body.String(), created.RawKey) {
+		t.Fatalf("list response leaked raw_key")
+	}
+
+	// 2. Authenticating with raw key succeeds on host route and touches last_used_at in Postgres.
+	evRec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", created.RawKey)
+	if evRec.Code != http.StatusOK {
+		t.Fatalf("GET /events with raw key = %d: %s", evRec.Code, evRec.Body.String())
+	}
+	storedKeys, err := pgStore.ListDeveloperKeys(ctx, host.ID)
+	if err != nil || len(storedKeys) != 1 || storedKeys[0].LastUsedAt.IsZero() {
+		t.Fatalf("expected last_used_at persisted in Postgres, got keys=%+v err=%v", storedKeys, err)
+	}
+
+	// 3. Expired key is rejected with 403 before route handling.
+	expiredRaw := "mk_live_expired000000000000000000000000000000000000000000000000"
+	expiredAt := time.Now().UTC().Add(-time.Minute)
+	if err := pgStore.CreateDeveloperKey(ctx, expiredRaw, &models.DeveloperKey{
+		OwnerID:   host.ID,
+		Name:      "expired",
+		KeyPrefix: expiredRaw[:12],
+		Scopes:    []string{handlers.DeveloperScopeEventsRead},
+		ExpiresAt: expiredAt,
+	}); err != nil {
+		t.Fatalf("seed expired key: %v", err)
+	}
+	if rec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", expiredRaw); rec.Code != http.StatusForbidden {
+		t.Fatalf("expired key status = %d; want 403", rec.Code)
+	}
+
+	// 4. Revoking the key returns 204 and subsequent usage returns 401; unknown keys also return 401.
+	if rec := keyRouteRequest(enforcedRouter, http.MethodDelete, "/api/v1/api-keys/"+created.ID, "", hostToken); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke status = %d; want 204", rec.Code)
+	}
+	if rec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", created.RawKey); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked key status = %d; want 401", rec.Code)
+	}
+	if rec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", "mk_live_unknown000000000000000000000000000000000000000000000000"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unknown key status = %d; want 401", rec.Code)
+	}
+
+	// 5. Scope modes: enforce denies insufficient scope with 403, report allows it, and legacy empty scopes remain grandfathered.
+	narrowRec := keyRouteRequest(enforcedRouter, http.MethodPost, "/api/v1/api-keys", `{"name":"Read Requests Only","scopes":["requests:read"]}`, hostToken)
+	if narrowRec.Code != http.StatusCreated {
+		t.Fatalf("create narrow key = %d: %s", narrowRec.Code, narrowRec.Body.String())
+	}
+	var narrowKey models.KeyResponse
+	if err := json.Unmarshal(narrowRec.Body.Bytes(), &narrowKey); err != nil {
+		t.Fatalf("decode narrow key: %v", err)
+	}
+	deniedRec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", narrowKey.RawKey)
+	if deniedRec.Code != http.StatusForbidden {
+		t.Fatalf("enforce insufficient scope = %d; want 403", deniedRec.Code)
+	}
+	var deniedBody map[string]string
+	if err := json.Unmarshal(deniedRec.Body.Bytes(), &deniedBody); err != nil {
+		t.Fatalf("decode denied body: %v", err)
+	}
+	if deniedBody["error"] != "insufficient_scope" || deniedBody["required_scope"] != handlers.DeveloperScopeEventsRead {
+		t.Fatalf("unexpected scope denial body: %+v", deniedBody)
+	}
+
+	if rec := keyRouteRequest(reportRouter, http.MethodGet, "/api/v1/events", "", narrowKey.RawKey); rec.Code != http.StatusOK {
+		t.Fatalf("report mode status = %d; want 200", rec.Code)
+	}
+
+	legacyRaw := "mk_live_legacy0000000000000000000000000000000000000000000000000"
+	if err := pgStore.CreateDeveloperKey(ctx, legacyRaw, &models.DeveloperKey{
+		OwnerID:   host.ID,
+		Name:      "legacy",
+		KeyPrefix: legacyRaw[:12],
+	}); err != nil {
+		t.Fatalf("seed legacy key: %v", err)
+	}
+	if rec := keyRouteRequest(enforcedRouter, http.MethodGet, "/api/v1/events", "", legacyRaw); rec.Code != http.StatusOK {
+		t.Fatalf("legacy empty-scope key in enforce mode = %d; want 200", rec.Code)
 	}
 }

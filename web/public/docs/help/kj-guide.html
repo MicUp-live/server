@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KJ Host Operations &amp; Live Queue — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link active" href="./kj-guide.html" aria-current="page">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link active" href="./kj-guide.html" aria-current="page">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    <article id="kj-guide" class="ref-article">
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge badge-cyan">Host Operations</span>
+          <span class="badge">Hosts (KJs)</span>
+        </div>
+        <h1>KJ Host Operations &amp; Live Queue</h1>
+        <p class="hero-summary">Stage control, request triage, pitch transposition badges, optional write-ins, and rotation modes in the Live Queue Command Center.</p>
+      </section>
+      
+      <p>
+        The Live Queue Command Center (<code>/kj/queue</code>) gives you complete stage control during a live show:
+      </p>
+
+      <div class="docs-grid">
+        <div class="docs-card">
+          <div class="docs-card-title">Call to Stage &amp; Stage Promotion</div>
+          <p class="docs-card-desc">
+            Promote singers to the stage with one click. When singers keep the songbook visible and connected in their browser, MicUp displays real-time stage badges, with browser notifications delivered if supported and permitted.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Bump &amp; Rotation Reordering</div>
+          <p class="docs-card-desc">
+            Fairness matters. Use the <strong>Bump Up</strong> and <strong>Bump Down</strong> buttons to effortlessly adjust rotation order without losing track of waiting times.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Pitch Transpose Badges</div>
+          <p class="docs-card-desc">
+            Singer key requests (from <code>-3♭</code> to <code>+3♯</code>) appear highlighted in high-contrast amber tags so you can set your player&apos;s pitch slider before starting the track.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Performance History &amp; Sung Logs</div>
+          <p class="docs-card-desc">
+            Marking songs as sung logs them to the show&apos;s &ldquo;Songs Sung Tonight&rdquo; history, allowing singers to browse what&apos;s been performed with 1-click re-requests.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Optional Write-In Requests</div>
+          <p class="docs-card-desc">
+            Enable <strong>Allow Write-In Requests</strong> in Show Settings to let singers request songs missing from your catalog, complete with a <code>Write-In</code> badge and 1-click YouTube search link in your queue.
+          </p>
+        </div>
+      </div>
+
+      <div class="docs-callout note">
+        <div>
+          <strong>Pause Requests:</strong> Need a breather or reaching last call? Toggle <strong>&ldquo;Pause Requests&rdquo;</strong> in the queue header. Singers will still be able to browse songs and star favorites, but new request submissions are paused.
+        </div>
+      </div>
+
+      <h3>Queue Rotation Modes</h3>
+      <p>
+        Choose how MicUp orders singer requests in your Show Settings or when creating a new show:
+      </p>
+      <div class="docs-grid">
+        <div class="docs-card">
+          <div class="docs-card-title">Fair Priority (Smart Weave)</div>
+          <p class="docs-card-desc">
+            Least-recently-sung fair interleaving. Places incoming requests by active cycle and how recently each singer performed—so latecomers weave in quickly without starving regulars who have been waiting—while protecting the top 3 stage positions (On Stage, On Deck, In the Hole). Hosts can also set private VIP boost or cooldown weights (never visible to singers or on the stage TV).
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Classic Round Robin</div>
+          <p class="docs-card-desc">
+            Distinct round tiers. When singers submit multiple tracks, songs stack cleanly into Round 1, Round 2, and Round 3. Advance rounds with one click or move singers between rounds as the night unfolds.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">First-Come, First-Served (FCFS)</div>
+          <p class="docs-card-desc">
+            Pure chronological order. Songs are added to the end of the line in the order received. You can adjust queue order at any time using Bump Up and Bump Down controls.
+          </p>
+        </div>
+      </div>
+    
+    </article>
+    <section class="category-section" aria-labelledby="related-walkthroughs-heading">
+        <h2 id="related-walkthroughs-heading" class="category-title">See It in Action — Related Walkthroughs</h2>
+        <div class="card-grid">
+          <article class="guide-card">
+        <a class="guide-thumb" href="./queue-lifecycle.html" aria-label="Running a Live Karaoke Night (Start to Last Call) screenshot preview">
+            <img src="shots/queue-lifecycle/01-show-created-host.webp" alt="Running a Live Karaoke Night (Start to Last Call) preview" width="1440" height="900" fetchpriority="high" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Host Operations</span>
+            <span>13 steps</span>
+          </div>
+          <h3><a href="./queue-lifecycle.html">Running a Live Karaoke Night (Start to Last Call)</a></h3>
+          <p>Follow KJ Trent from launching Friday Night Karaoke with manual staging approval through triaging requests, calling Alice and Bob to stage, broadcasting a shout-out, pausing requests, and closing the show.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Charlie</span></div>
+          <div>
+            <a class="nav-btn" href="./queue-lifecycle.html" aria-label="Read Walkthrough: Running a Live Karaoke Night (Start to Last Call)">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./show-policies.html" aria-label="Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings screenshot preview">
+            <img src="shots/show-policies/02-pre-call-song-swap-host.webp" alt="Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Host Operations</span>
+            <span>7 steps</span>
+          </div>
+          <h3><a href="./show-policies.html">Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings</a></h3>
+          <p>See how Alice swaps her song before being called without losing #1, how calling her to stage locks the swap, how Trent defers an absent singer down 3 spots, and how Show Settings update venue details live.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Charlie</span><span class="chip">Dave</span></div>
+          <div>
+            <a class="nav-btn" href="./show-policies.html" aria-label="Read Walkthrough: Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./fair-priority-rotation.html" aria-label="Fair Priority Rotation, Stage Protection &amp; Private Weights screenshot preview">
+            <img src="shots/fair-priority-rotation/01-first-turns-completed-host.webp" alt="Fair Priority Rotation, Stage Protection &amp; Private Weights preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Queue &amp; Rotation</span>
+            <span>6 steps</span>
+          </div>
+          <h3><a href="./fair-priority-rotation.html">Fair Priority Rotation, Stage Protection &amp; Private Weights</a></h3>
+          <p>Watch Fair Priority interleave returning singers by who sang least recently, place newcomers Frank and Grace ahead of repeat singers while protecting the top 3 stage slots, and apply private host weights for Heidi.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Charlie</span><span class="chip">Dave</span></div>
+          <div>
+            <a class="nav-btn" href="./fair-priority-rotation.html" aria-label="Read Walkthrough: Fair Priority Rotation, Stage Protection &amp; Private Weights">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./round-robin-and-admission.html" aria-label="Round Robin Rounds, Active Limits &amp; Submission Cooldowns screenshot preview">
+            <img src="shots/round-robin-and-admission/01-round-two-reserve-host.webp" alt="Round Robin Rounds, Active Limits &amp; Submission Cooldowns preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Queue &amp; Rotation</span>
+            <span>3 steps</span>
+          </div>
+          <h3><a href="./round-robin-and-admission.html">Round Robin Rounds, Active Limits &amp; Submission Cooldowns</a></h3>
+          <p>See how Round Robin stacks second requests into Round 2, how an active-request limit stops double-booking, and how submission cooldowns pace requests.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Alice (2nd Tab)</span></div>
+          <div>
+            <a class="nav-btn" href="./round-robin-and-admission.html" aria-label="Read Walkthrough: Round Robin Rounds, Active Limits &amp; Submission Cooldowns">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./host-reorder-and-reconnection.html" aria-label="Reordering the Queue, Offline Reconnection &amp; Show Restart screenshot preview">
+            <img src="shots/host-reorder-and-reconnection/01-host-reorders-around-stage-lock-host.webp" alt="Reordering the Queue, Offline Reconnection &amp; Show Restart preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Queue &amp; Rotation</span>
+            <span>6 steps</span>
+          </div>
+          <h3><a href="./host-reorder-and-reconnection.html">Reordering the Queue, Offline Reconnection &amp; Show Restart</a></h3>
+          <p>Follow KJ Trent as he moves Charlie ahead of Bob without disturbing Alice on stage, watch Bob reconnect after a Wi-Fi drop to see his updated spot, and reopen an ended show with the queue intact.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Charlie</span><span class="chip">Dave</span></div>
+          <div>
+            <a class="nav-btn" href="./host-reorder-and-reconnection.html" aria-label="Read Walkthrough: Reordering the Queue, Offline Reconnection &amp; Show Restart">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+        </div>
+      </section>
+    <footer class="walkthrough-footer">
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./quickstart.html">← Quick Start Guide</a>
+      <a class="nav-btn" href="./catalogs.html">Songbook Catalogs &amp; Software Imports →</a>
+    </div>
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./index.html">Help Center Home</a>
+    </div>
+  </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

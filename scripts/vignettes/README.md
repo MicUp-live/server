@@ -1,17 +1,20 @@
 # MicUp.live Playwright Vignette Runner
 
-Runs browser vignettes in isolated contexts (no session collisions) and generates a side-by-side visual storyboard + automated bug/pain-point report (`storyboard.html` and `findings.json`). Scenarios cover live queue sessions and host-side songbook/catalog management.
+Runs browser vignettes in isolated contexts (no session collisions) and serves double duty:
+
+1. **Automated Browser Verification** (`storyboard.html` and `findings.json` under `scripts/vignettes/output/`).
+2. **Published Help Walkthroughs** (`web/public/docs/help/*.html` and WebP screenshots), featuring a recurring cryptography-style cast (**KJ Trent** at the host booth plus singers **Alice**, **Bob**, **Charlie**, **Dave**, **Eve**, **Frank**, **Grace**, and **Heidi**).
 
 The runner exits nonzero for an aborted vignette or a high/medium finding.
 Beat descriptions and screenshots are not themselves assertions. Runs create and
 delete temporary shows; favorites runs may add a favorite to the test singer's account.
 Use dedicated test accounts and inspect any reported cleanup failure.
 
-## Actors (`queue-lifecycle`)
-- **Host** (`1440×900` desktop, authenticated bot host)
-- **Stage TV** (`1280×720` desktop, `/stage/event/<id>`)
-- **Singer 1** (`390×844` @ `2x` mobile, logged-in singer)
-- **Singer 2 & 3** (`390×844` @ `2x` mobile, unauthenticated guest singers)
+## Recurring Cast (`lib/cast.mjs`)
+- **Trent (`KJ Trent`)**: Host (`1440×900` desktop) running shows, songbooks, Stage TV, and kiosk
+- **Alice**: Authenticated singer (`390×844` @ `2x` mobile) / first-time account holder
+- **Bob, Charlie, Dave, Eve, Frank, Grace, Heidi**: Guest and newcomer singers (`390×844` @ `2x` mobile)
+- **Stage TV** (`1280×720` desktop, `/stage/event/<id>`) and **Venue Tablet Kiosk** (`/kiosk/<code>`)
 
 ## Automated Checks Captured on Every Beat
 - Uncaught page errors (`pageerror`) and `console.error`
@@ -87,6 +90,11 @@ node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette first
 
 # Doors open: publish a book, start the show, TV/kiosk, guests join two ways
 node scripts/vignettes/run.mjs --base-url http://localhost:3000 --vignette doors-open
+
+# Run all 12 vignettes and publish HTML walkthroughs + WebP screenshots to web/public/docs/help/
+mise run docs:walkthroughs -- --base-url http://localhost:3000
+# Or directly:
+node scripts/vignettes/run.mjs --base-url http://localhost:3000 --all --publish-docs
 ```
 
 The import vignette requires the local import/catalog workers and LocalStack S3.
@@ -98,9 +106,16 @@ URLs. A local proxy can still forward elsewhere: ensure it targets an isolated
 local backend before running.
 
 Outputs land in `scripts/vignettes/output/<timestamp>-<vignette>/` (gitignored):
-- `storyboard.html` — side-by-side screenshots per beat + findings table
+- `storyboard.html` — side-by-side walkthrough + collapsible test diagnostics
 - `findings.json` — structured JSON report for triage
 - `shots/*.png` — individual actor screenshots
+
+When `--publish-docs` is passed (and a vignette finishes with zero high/medium findings),
+the runner also writes the unified multi-page Help Center to `web/public/docs/help/`:
+- `web/public/docs/help/index.html` — Help Center landing hub with sidebar navigation
+- `web/public/docs/help/<section>.html` — 10 static Reference Guides (Quick Start, Live Queue, Songbooks, OpenKJ, VirtualDJ, Developer API, etc.)
+- `web/public/docs/help/<vignette>.html` — 12 standalone step-by-step Visual Walkthroughs (no QA tables or local URLs)
+- `web/public/docs/help/shots/<vignette>/*.webp` — WebP screenshots
 
 Songbook invitation acceptance and permission changes are documented as a
 [manual vignette](COVERAGE.md#manual-vignette-songbook-collaboration); they do

@@ -4,6 +4,13 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { findChromeExecutable } from './runner.mjs'
 
+import {
+  DEFAULT_SONGBOOK_NAME,
+  DEFAULT_VENUE,
+  HOST_DISPLAY_NAME,
+  SINGER_AUTH_DISPLAY_NAME,
+} from './cast.mjs'
+
 const SAMPLE_SONGS = [
   { artist: 'Journey', title: "Don't Stop Believin'" },
   { artist: 'Queen', title: 'Bohemian Rhapsody' },
@@ -32,8 +39,8 @@ async function seedSongbookInNode({ baseUrl, songs, token }) {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      name: 'Vignette Sample Book',
-      description: 'Automated Playwright vignette test catalog',
+      name: DEFAULT_SONGBOOK_NAME,
+      description: `House karaoke catalog for ${DEFAULT_VENUE}`,
     }),
   })
   if (!sbRes.ok) {
@@ -148,15 +155,15 @@ export async function bootstrapBotAccounts({ baseUrl, authDir }) {
 
   // Uses AWS SES zero-bounce simulator addresses so prod SES reputation is unaffected.
   const hostCreds = {
-    email: `success+micup-vig-host-${tag}@simulator.amazonses.com`,
+    email: `success+micup-host-${tag}@simulator.amazonses.com`,
     password: randomPassword(),
-    displayName: 'Vignette KJ Bot',
+    displayName: HOST_DISPLAY_NAME,
     isHost: true,
   }
   const singerCreds = {
-    email: `success+micup-vig-singer-${tag}@simulator.amazonses.com`,
+    email: `success+micup-alice-${tag}@simulator.amazonses.com`,
     password: randomPassword(),
-    displayName: 'Alex Member',
+    displayName: SINGER_AUTH_DISPLAY_NAME,
     isHost: false,
   }
 

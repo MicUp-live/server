@@ -9,6 +9,19 @@ import { DEVELOPER_ENDPOINTS, CODE_SAMPLES } from './developerApiData.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const OPENAPI_JSON_PATH = path.resolve(__dirname, '../../public/openapi.json')
 const CONTRACTS_DIR = path.resolve(__dirname, '../../../testdata/contracts')
+const HELP_DOCS_DIR = path.resolve(__dirname, '../../public/docs/help')
+const REFERENCE_SLUGS = [
+    'quickstart',
+    'kj-guide',
+    'catalogs',
+    'collaboration',
+    'openkj',
+    'virtualdj',
+    'developer-api',
+    'stage-kiosk',
+    'singers',
+    'faq',
+]
 
 describe('Developer API Documentation Contract Verification', () => {
     const openapi = JSON.parse(fs.readFileSync(OPENAPI_JSON_PATH, 'utf-8'))
@@ -342,5 +355,87 @@ describe('Developer API Documentation Contract Verification', () => {
                 /does not exist on response schema 'QueueResponse'/
             )
         })
+    })
+})
+
+describe('Published Multi-Page Help Center Documentation Contract', () => {
+    it('publishes all 23 Help Center HTML pages with valid assets, sidebar nav, and sanitized copy', () => {
+        for (const requiredFile of ['index.html', 'walkthrough.css', 'walkthrough.js', 'manifest.json']) {
+            assert.equal(
+                fs.existsSync(path.join(HELP_DOCS_DIR, requiredFile)),
+                true,
+                `Expected published docs asset ${requiredFile} in web/public/docs/help/`
+            )
+        }
+
+        const indexHtml = fs.readFileSync(path.join(HELP_DOCS_DIR, 'index.html'), 'utf-8')
+        const manifest = JSON.parse(fs.readFileSync(path.join(HELP_DOCS_DIR, 'manifest.json'), 'utf-8'))
+        const walkthroughs = manifest.walkthroughs || []
+        assert.equal(walkthroughs.length, 12, 'All 12 vignettes must be published in manifest.json')
+
+        const forbiddenLeakPattern =
+            /localhost(?::\d+)?|127\.0\.0\.1|\[::1\]|simulator\.amazonses\.com|example\.test|Vignette KJ Bot|Vignette Test|Alex Member|Avery|Blake|Test Diagnostics|Automated Findings/
+
+        const htmlFiles = ['index.html', ...REFERENCE_SLUGS.map((slug) => `${slug}.html`)]
+        for (const entry of walkthroughs) {
+            const filename = `${entry.slug}.html`
+            htmlFiles.push(filename)
+            assert.equal(entry.href, `/docs/help/${filename}`, 'Walkthrough href must point to static .html asset')
+        }
+        assert.equal(htmlFiles.length, 23, 'Help Center must publish index + 10 reference + 12 walkthrough HTML pages')
+
+        for (const slug of [...REFERENCE_SLUGS, ...walkthroughs.map((w) => w.slug)]) {
+            assert.ok(indexHtml.includes(`./${slug}.html`), `index.html must link to ./${slug}.html`)
+        }
+
+        for (const htmlFile of htmlFiles) {
+            const filePath = path.join(HELP_DOCS_DIR, htmlFile)
+            assert.equal(fs.existsSync(filePath), true, `Missing published Help Center HTML: ${htmlFile}`)
+            const html = fs.readFileSync(filePath, 'utf-8')
+
+            assert.match(html, /<aside class="help-sidebar"/, `${htmlFile} must include persistent sidebar`)
+            assert.match(html, /aria-current="page"/, `${htmlFile} must mark active page in sidebar`)
+            assert.equal(
+                forbiddenLeakPattern.test(html),
+                false,
+                `Published Help page ${htmlFile} leaked internal test strings or local URLs`
+            )
+
+            const relHtmlHrefs = [...html.matchAll(/href="(\.\/[^"#]+\.html)(?:#[^"]*)?"/g)].map((m) => m[1])
+            for (const relHref of relHtmlHrefs) {
+                assert.equal(
+                    fs.existsSync(path.resolve(HELP_DOCS_DIR, relHref)),
+                    true,
+                    `Broken relative link ${relHref} in ${htmlFile}`
+                )
+            }
+
+            const imgTags = [...html.matchAll(/<img\s+[^>]*>/g)].map((m) => m[0])
+            if (htmlFile === 'index.html' || walkthroughs.some((w) => `${w.slug}.html` === htmlFile)) {
+                assert.ok(imgTags.length > 0, `${htmlFile} must include published screenshot images`)
+            }
+            imgTags.forEach((tag, idx) => {
+                const srcMatch = tag.match(/src="([^"]+)"/)
+                assert.ok(srcMatch, `${htmlFile} image #${idx} must have src`)
+                const assetPath = path.resolve(HELP_DOCS_DIR, srcMatch[1])
+                assert.equal(fs.existsSync(assetPath), true, `Missing screenshot ${srcMatch[1]} referenced in ${htmlFile}`)
+                assert.match(tag, /\bwidth="\d+"\s+height="\d+"/, `${htmlFile} image #${idx} must set width and height`)
+                if (idx === 0) {
+                    assert.match(tag, /\bfetchpriority="high"/, `${htmlFile} first image must set fetchpriority="high"`)
+                    assert.doesNotMatch(tag, /\bloading="lazy"/, `${htmlFile} first image must not set loading="lazy"`)
+                } else {
+                    assert.match(tag, /\bloading="lazy"/, `${htmlFile} image #${idx} must set loading="lazy"`)
+                    assert.doesNotMatch(tag, /\bfetchpriority=/, `${htmlFile} image #${idx} must not set fetchpriority`)
+                }
+            })
+        }
+
+        const devApiHtml = fs.readFileSync(path.join(HELP_DOCS_DIR, 'developer-api.html'), 'utf-8')
+        for (const ep of DEVELOPER_ENDPOINTS) {
+            assert.ok(
+                devApiHtml.includes(ep.path),
+                `developer-api.html must document endpoint ${ep.path}`
+            )
+        }
     })
 })

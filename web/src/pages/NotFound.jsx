@@ -19,7 +19,7 @@ export function NotFound() {
                 <Button variant="primary" onClick={() => route('/')}>
                     Back to Home
                 </Button>
-                <Button variant="secondary" onClick={() => route('/docs')}>
+                <Button variant="secondary" onClick={() => window.location.assign('/docs/help/index.html')}>
                     Documentation
                 </Button>
             </div>

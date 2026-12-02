@@ -21,6 +21,7 @@
  * Users: the bootstrapped vignette host plus anonymous guests; the show and its songbook are deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { DEFAULT_SHOW_TITLE, DEFAULT_VENUE, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   createSongbookViaUI,
@@ -39,6 +40,20 @@ import {
 export const name = 'doors-open'
 export const description =
   'Publishing a songbook, the stage TV by event id with its big QR, kiosk by event id, joining from the landing page and from a songbook link, browsing by artist, renaming yourself, and a host editing a request.'
+export const meta = {
+  title: 'Opening Night: Publishing a Songbook & Welcoming Singers',
+  category: 'Getting Started',
+  order: 2,
+  audience: 'Hosts & Singers',
+  docsSection: 'quickstart',
+  summary:
+    'KJ Trent stocks and publishes a songbook, launches the show straight from the book, sets up the TV and venue kiosk, and welcomes Alice and Bob through two different join paths.',
+  cast: makeCast([
+    'trent',
+    { key: 'alice', role: 'Walk-In Singer', description: 'Enters the show code on the home page, browses by artist, and picks a disc version.' },
+    { key: 'bob', role: 'Songbook Link Singer', description: 'Opens the shared songbook URL, enters the show code, and updates his screen name.' },
+  ]),
+}
 
 async function waitForCatalog(page) {
   await page.locator('input[placeholder*="anthem" i], input[placeholder*="Filter" i]').first().waitFor({ timeout: 20000 })
@@ -47,18 +62,18 @@ async function waitForCatalog(page) {
 
 export async function run(runner, config) {
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     authenticated: true,
     storageStatePath: config.hostStorageState,
   })
-  const stage = await runner.addActor('stage', { label: 'Stage TV (by event id)', role: 'stage' })
-  const kiosk = await runner.addActor('kiosk', { label: 'Venue Kiosk (by event id)', role: 'host' })
-  const walkIn = await runner.addActor('walk-in', { label: 'Guest: types the code on the landing page', role: 'mobile' })
-  const linked = await runner.addActor('linked', { label: 'Guest: opens the songbook link', role: 'mobile' })
+  const stage = await runner.addActor('stage', { label: 'Stage TV', role: 'stage' })
+  const kiosk = await runner.addActor('kiosk', { label: 'Venue Kiosk', role: 'host' })
+  const walkIn = await runner.addActor('walk-in', { label: 'Alice · Walk-In Phone', role: 'mobile' })
+  const linked = await runner.addActor('linked', { label: 'Bob · Songbook Link Phone', role: 'mobile' })
   let show = null
   let book = null
-  const bookName = `Vignette Doors Book ${Date.now()}`
+  const bookName = `Opening Night Songbook (${Date.now().toString(36).slice(-4)})`
 
   try {
     await ensureHostLoggedIn(host, { email: config.hostEmail, password: config.hostPassword })
@@ -99,15 +114,16 @@ export async function run(runner, config) {
     await bookCard.getByText('● Public').waitFor()
     await runner.snap(
       'book-published',
-      'The host publishes tonight\'s songbook',
-      'Manage Songs is stocked with three songs (Africa on two discs) and the book is published, so its link opens for guests.',
+      'Trent stocks and publishes tonight\'s songbook',
+      'Trent adds three songs (with Africa available on two different discs) and publishes the songbook so its share link is open to guests.',
       ['host']
     )
 
     // Start the show straight from the songbook card; launching hands off to the live queue.
     await bookCard.getByRole('button', { name: /Start Show/ }).click()
     show = await createShowViaUI(host, {
-      venueName: 'Vignette Doors Open',
+      venueName: DEFAULT_VENUE,
+      showTitle: DEFAULT_SHOW_TITLE,
       songbookName: bookName,
       autoAccept: true,
       onFilled: async () => {
@@ -115,8 +131,8 @@ export async function run(runner, config) {
         await host.page.waitForFunction(() => !document.querySelector('.ui-toast'), null, { timeout: 8000 }).catch(() => {})
         await runner.snap(
         'show-setup',
-        'The host sets up tonight\'s show',
-        'Start Show on the book card opens the New Show form with tonight\'s book; venue and auto-accept are filled in, just before launch.',
+        'Starting a show straight from the songbook',
+        'Clicking Start Show on a songbook card pre-selects that catalog in the New Show dialog.',
         ['host']
         )
       },
@@ -131,8 +147,8 @@ export async function run(runner, config) {
     await kiosk.page.getByPlaceholder('Search by Song Title or Artist...').waitFor({ timeout: 20000 })
     await runner.snap(
       'room-ready',
-      'The room is ready before the first singer',
-      'Host queue is empty; the TV (/stage/<event id>) shows the empty now-singing prompt and the join QR; the kiosk (/kiosk/event/<event id>) is on its search screen.',
+      'The venue room is ready before the first singer',
+      'Trent\'s live queue is open, the Stage TV displays the join QR code, and the walk-up tablet kiosk is ready for searches.',
       ['host', 'stage', 'kiosk']
     )
 
@@ -141,8 +157,8 @@ export async function run(runner, config) {
     await bigQr.waitFor({ timeout: 5000 })
     await runner.snap(
       'stage-big-qr',
-      'The host pops the big QR on the TV',
-      'Pressing Q on the stage display opens the full-screen join QR for the back of the room.',
+      'Popping up the full-screen join QR on the Stage TV',
+      'Pressing Q on the Stage TV opens an enlarged QR code so patrons across the room can scan in easily.',
       ['stage']
     )
     await stage.page.keyboard.press('q')
@@ -159,8 +175,8 @@ export async function run(runner, config) {
     await walkIn.page.waitForTimeout(600)
     await runner.snap(
       'browse-by-artist',
-      'A walk-in joins from the landing page and browses by artist',
-      'The show code on the landing page opens tonight\'s songbook; the By Artist tab groups songs under each artist.',
+      'Alice joins by show code and browses by artist',
+      'Entering the show code on the home page opens the live catalog; switching to By Artist groups songs under each performer.',
       ['walk-in']
     )
     await walkIn.page.getByRole('button', { name: /^Songs/i }).first().click()
@@ -174,12 +190,12 @@ export async function run(runner, config) {
     await walkIn.page.waitForTimeout(300)
     await runner.snap(
       'pick-a-version',
-      'The walk-in picks which disc of Africa to sing',
-      'Two tracks of the same song collapse into one row; the request sheet\'s version picker lists both discs and the walk-in picks ZM-2042.',
+      'Alice chooses which disc version of Africa to sing',
+      'Multiple tracks of the same song collapse into one catalog row with a version picker inside the request sheet.',
       ['walk-in']
     )
     await singerCloseRequestSheet(walkIn)
-    const walkInRequest = await singerSubmitSong(walkIn, { singerName: 'Jordan Doors', songIndex: 0 })
+    const walkInRequest = await singerSubmitSong(walkIn, { singerName: 'Alice', songIndex: 0 })
     assert.ok(walkInRequest.ok, `Walk-in request accepted (${walkInRequest.status})`)
 
     // 3. A guest with the songbook link enters the show code from the book
@@ -192,8 +208,8 @@ export async function run(runner, config) {
     await joinDialog.locator('input').first().fill(show.joinCode)
     await runner.snap(
       'join-from-songbook',
-      'A guest with the songbook link joins the live show',
-      'On the book\'s share link (/book/<public id>) there is no show yet, so Enter Show Code opens Join Tonight\'s Show.',
+      'Bob connects a shared songbook to tonight\'s live show',
+      'Opening the songbook share link lets Bob browse anytime, and Enter Show Code attaches his phone to the active show.',
       ['linked']
     )
     await joinDialog.locator('button[type="submit"]').click()
@@ -201,7 +217,7 @@ export async function run(runner, config) {
     // The book page attaches the show in place: the header now shows the live queue button.
     await linked.page.getByTestId('singer-queue-button').waitFor({ timeout: 15000 })
     await linked.page.waitForTimeout(600)
-    const linkedRequest = await singerSubmitSong(linked, { singerName: 'Casey Doors', songIndex: 1 })
+    const linkedRequest = await singerSubmitSong(linked, { singerName: 'Bob', songIndex: 1 })
     assert.ok(linkedRequest.ok, `Linked guest request accepted (${linkedRequest.status})`)
 
     // 4. The linked guest fixes their screen name from the queue
@@ -210,11 +226,11 @@ export async function run(runner, config) {
     await queueModal.getByRole('button', { name: 'Change name' }).first().click()
     const nameDialog = linked.page.locator('[aria-labelledby="screen-name-modal-title"]')
     await nameDialog.waitFor()
-    await nameDialog.getByPlaceholder(/Rockin Sarah/).fill('Casey D')
+    await nameDialog.getByPlaceholder(/Rockin Sarah/).fill('Bobby B')
     await runner.snap(
       'change-screen-name',
-      'A guest changes their screen name',
-      'Change name in the queue drawer opens the screen-name dialog.',
+      'Bob updates his screen name from the Queue drawer',
+      'Clicking Change name in the Queue drawer opens a dialog so the host calls the right stage name.',
       ['linked']
     )
     await nameDialog.locator('button[type="submit"]').click()
@@ -223,17 +239,17 @@ export async function run(runner, config) {
 
     // 5. The host fixes the walk-in's request details
     await hostSelectTab(host, 'active')
-    const card = host.page.locator('.kj-request-card, .card').filter({ hasText: 'Jordan Doors' }).first()
+    const card = host.page.locator('.kj-request-card, .card').filter({ hasText: 'Alice' }).first()
     await card.waitFor({ timeout: 15000 })
-    await card.getByRole('button', { name: 'More actions for Jordan Doors' }).click()
+    await card.getByRole('button', { name: 'More actions for Alice' }).click()
     await host.page.locator('.kj-action-item').filter({ hasText: 'Edit request details' }).first().click()
     const editDialog = host.page.locator('[aria-labelledby="edit-request-modal-title"]')
     await editDialog.waitFor()
-    await editDialog.getByPlaceholder('Enter singer name...').fill('Jordan D.')
+    await editDialog.getByPlaceholder('Enter singer name...').fill('Alice M.')
     await runner.snap(
       'host-edits-request',
-      'The host corrects a request',
-      'Edit request details: singer name, song, artist and notes.',
+      'Trent edits a singer\'s request details',
+      'From the request card menu, Edit request details lets the host fix the singer name, song, artist, or notes.',
       ['host']
     )
     const patch = host.page.waitForResponse(
@@ -244,11 +260,11 @@ export async function run(runner, config) {
     assert.ok((await patch).ok(), 'Request edit saved')
     await editDialog.waitFor({ state: 'hidden', timeout: 10000 })
     await waitForPollingSync()
-    await stage.page.getByText('Jordan D.').first().waitFor({ timeout: 15000 })
+    await stage.page.getByText('Alice M.').first().waitFor({ timeout: 15000 })
     await runner.snap(
       'edited-request-everywhere',
-      'The correction shows on the host queue and the TV',
-      'Jordan D. replaces Jordan Doors in the host queue and on the stage display.',
+      'The edited request updates across the host queue and Stage TV',
+      'Alice M. replaces Alice on Trent\'s queue board and the venue Stage TV.',
       ['host', 'stage', 'walk-in']
     )
   } finally {

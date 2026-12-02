@@ -2,7 +2,7 @@
 
 This document maps MicUp.live core behavioral contracts ([docs/CONTRACTS.md](../../docs/CONTRACTS.md)), product concepts ([docs/CONCEPTS.md](../../docs/CONCEPTS.md)), and user-facing workflows to end-to-end multi-actor Playwright vignettes.
 
-Vignettes exercise multi-role browser workflows using Host (Desktop), Stage Display (TV 720p), and Mobile Singers (Guest and Authenticated). They create temporary shows and may change the test account's favorites. Screenshots and beat descriptions are observations, not assertions; inspect findings and storyboards separately.
+Vignettes exercise multi-role browser workflows using **KJ Trent** (Host Desktop), Stage Display (TV 720p), Venue Tablet Kiosk, and Mobile Singers (**Alice** authenticated, plus guests **Bob**, **Charlie**, **Dave**, **Eve**, **Frank**, **Grace**, and **Heidi**). Passing runs can also be published via `mise run docs:walkthroughs` to `web/public/docs/help/` as user-facing workflow walkthroughs. They create temporary shows and may change the test account's favorites. Screenshots and beat descriptions are observations, not assertions; inspect findings and storyboards separately.
 
 ---
 

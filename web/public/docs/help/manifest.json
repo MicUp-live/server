@@ -1,0 +1,2811 @@
+{
+  "walkthroughs": [
+    {
+      "slug": "first-visit-and-account",
+      "title": "First Visit, Account Setup, Passkeys & Password Recovery",
+      "category": "Getting Started",
+      "order": 1,
+      "audience": "New Singers & Hosts",
+      "docsSection": "quickstart",
+      "summary": "Follow Bob as a first-time visitor exploring MicUp, and Alice as she creates an account, registers a passkey, switches into Host Mode, and checks password recovery.",
+      "cast": [
+        {
+          "name": "Alice",
+          "role": "New Account (Desktop)",
+          "description": "Creates a singer account, adds a passkey, and turns on Host Mode.",
+          "key": "alice"
+        },
+        {
+          "name": "Bob",
+          "role": "Visitor (Phone)",
+          "description": "Explores the landing page, docs, and password reset flow while signed out.",
+          "key": "bob"
+        }
+      ],
+      "stepCount": 17,
+      "previewImage": "shots/first-visit-and-account/01-landing-newcomer.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/first-visit-and-account.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "landing",
+          "title": "Bob and Alice open the MicUp home page",
+          "notes": "Both phone and desktop views center on a single show-code box so singers can jump straight into a songbook.",
+          "shots": [
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/01-landing-visitor.webp"
+            },
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": false,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/01-landing-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "why-and-docs",
+          "title": "Reading Why MicUp and the singer documentation",
+          "notes": "Alice reads the Why MicUp overview on desktop while Bob opens the Singer Experience guide on mobile.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": false,
+              "url": "/why",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/02-why-and-docs-newcomer.webp"
+            },
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/docs/help/singers.html",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/02-why-and-docs-visitor.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "docs-home-and-not-found",
+          "title": "Help Center home and handling a mistyped link",
+          "notes": "Opening /docs opens the multi-page Help Center hub; visiting an unknown route displays a friendly Page Not Found screen with a button back home.",
+          "shots": [
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/docs/help/index.html",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/03-docs-home-and-not-found-visitor.webp"
+            },
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": false,
+              "url": "/no-such-page",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/03-docs-home-and-not-found-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "register-form",
+          "title": "Alice fills out the account registration form",
+          "notes": "She enters her display name, email, and password (with passkey signup available on supported browsers).",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": false,
+              "url": "/login?mode=register",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/04-register-form-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "verify-email-prompt",
+          "title": "Alice sees the email verification prompt",
+          "notes": "After registering, /verify-email reminds her to check her inbox and offers a one-click resend button.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/verify-email",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/05-verify-email-prompt-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "verify-email-bad-link",
+          "title": "Expired or invalid verification links explain what to do next",
+          "notes": "Opening an invalid verification link shows a clear error message and an option to request a fresh link.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/verify-email?token=:token",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/06-verify-email-bad-link-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "profile-menu",
+          "title": "Alice opens her account menu",
+          "notes": "From the top-right avatar menu, Alice can switch to Host Mode, edit her profile, manage passkeys, or sign out.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/07-profile-menu-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "slug": "edit-profile",
+          "title": "Alice reviews her profile settings",
+          "notes": "Edit Profile holds her display name, email, JSON data export, and account deletion.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/08-edit-profile-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "slug": "passkeys",
+          "title": "Alice opens Passkeys & Biometrics",
+          "notes": "Before adding a credential, the passkey dialog offers to register the current device.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/09-passkeys-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "slug": "passkey-registered",
+          "title": "Alice saves a passkey on her device",
+          "notes": "Her browser creates a passkey and the saved device name appears when reopening Passkeys & Biometrics.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/10-passkey-registered-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 11,
+          "slug": "favorites-empty",
+          "title": "Alice visits Favorites before starring any songs",
+          "notes": "An empty Favorites page gives a clear prompt guiding singers back to a songbook.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/favorites",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/11-favorites-empty-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 12,
+          "slug": "host-mode-gate",
+          "title": "Enabling Host Mode from a singer account",
+          "notes": "Opening a KJ page as a singer offers a one-click Switch to Host Mode prompt instead of a dead end.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/12-host-mode-gate-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 13,
+          "slug": "songbooks-empty",
+          "title": "A new host starts with an empty songbook library",
+          "notes": "Switching to Host Mode opens Your Songbooks with a quick form to create the first catalog.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/13-songbooks-empty-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 14,
+          "slug": "developer-keys",
+          "title": "Opening Developer API Keys as a host",
+          "notes": "Hosts can generate scoped personal access tokens here for desktop players and custom integrations.",
+          "shots": [
+            {
+              "actorId": "newcomer",
+              "label": "Alice · Desktop",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/first-visit-and-account/14-developer-keys-newcomer.webp"
+            }
+          ]
+        },
+        {
+          "index": 15,
+          "slug": "signed-out-host-redirect",
+          "title": "Signed-out host links redirect to Sign In",
+          "notes": "Opening /kj/queue while signed out sends Bob to Sign In and preserves the destination return path.",
+          "shots": [
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/login?returnTo=%2Fkj%2Fqueue",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/15-signed-out-host-redirect-visitor.webp"
+            }
+          ]
+        },
+        {
+          "index": 16,
+          "slug": "forgot-password-sent",
+          "title": "Requesting a password reset link",
+          "notes": "Submitting an email on Forgot Password displays confirmation to check the inbox.",
+          "shots": [
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/login",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/16-forgot-password-sent-visitor.webp"
+            }
+          ]
+        },
+        {
+          "index": 17,
+          "slug": "reset-password-bad-link",
+          "title": "Invalid password reset tokens are rejected clearly",
+          "notes": "Entering an expired or invalid reset token displays a clear error without losing the form.",
+          "shots": [
+            {
+              "actorId": "visitor",
+              "label": "Bob · Visitor Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/reset-password",
+              "width": 390,
+              "height": 844,
+              "file": "shots/first-visit-and-account/17-reset-password-bad-link-visitor.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "doors-open",
+      "title": "Opening Night: Publishing a Songbook & Welcoming Singers",
+      "category": "Getting Started",
+      "order": 2,
+      "audience": "Hosts & Singers",
+      "docsSection": "quickstart",
+      "summary": "KJ Trent stocks and publishes a songbook, launches the show straight from the book, sets up the TV and venue kiosk, and welcomes Alice and Bob through two different join paths.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Walk-In Singer",
+          "description": "Enters the show code on the home page, browses by artist, and picks a disc version.",
+          "key": "alice"
+        },
+        {
+          "name": "Bob",
+          "role": "Songbook Link Singer",
+          "description": "Opens the shared songbook URL, enters the show code, and updates his screen name.",
+          "key": "bob"
+        }
+      ],
+      "stepCount": 10,
+      "previewImage": "shots/doors-open/01-book-published-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/doors-open.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "book-published",
+          "title": "Trent stocks and publishes tonight's songbook",
+          "notes": "Trent adds three songs (with Africa available on two different discs) and publishes the songbook so its share link is open to guests.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/01-book-published-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "show-setup",
+          "title": "Starting a show straight from the songbook",
+          "notes": "Clicking Start Show on a songbook card pre-selects that catalog in the New Show dialog.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/02-show-setup-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "room-ready",
+          "title": "The venue room is ready before the first singer",
+          "notes": "Trent's live queue is open, the Stage TV displays the join QR code, and the walk-up tablet kiosk is ready for searches.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue?id=:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/03-room-ready-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/doors-open/03-room-ready-stage.webp"
+            },
+            {
+              "actorId": "kiosk",
+              "label": "Venue Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/kiosk/event/:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/03-room-ready-kiosk.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "stage-big-qr",
+          "title": "Popping up the full-screen join QR on the Stage TV",
+          "notes": "Pressing Q on the Stage TV opens an enlarged QR code so patrons across the room can scan in easily.",
+          "shots": [
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/doors-open/04-stage-big-qr-stage.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "browse-by-artist",
+          "title": "Alice joins by show code and browses by artist",
+          "notes": "Entering the show code on the home page opens the live catalog; switching to By Artist groups songs under each performer.",
+          "shots": [
+            {
+              "actorId": "walk-in",
+              "label": "Alice · Walk-In Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON422",
+              "width": 390,
+              "height": 844,
+              "file": "shots/doors-open/05-browse-by-artist-walk-in.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "pick-a-version",
+          "title": "Alice chooses which disc version of Africa to sing",
+          "notes": "Multiple tracks of the same song collapse into one catalog row with a version picker inside the request sheet.",
+          "shots": [
+            {
+              "actorId": "walk-in",
+              "label": "Alice · Walk-In Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON422",
+              "width": 390,
+              "height": 844,
+              "file": "shots/doors-open/06-pick-a-version-walk-in.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "join-from-songbook",
+          "title": "Bob connects a shared songbook to tonight's live show",
+          "notes": "Opening the songbook share link lets Bob browse anytime, and Enter Show Code attaches his phone to the active show.",
+          "shots": [
+            {
+              "actorId": "linked",
+              "label": "Bob · Songbook Link Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/book/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/doors-open/07-join-from-songbook-linked.webp"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "slug": "change-screen-name",
+          "title": "Bob updates his screen name from the Queue drawer",
+          "notes": "Clicking Change name in the Queue drawer opens a dialog so the host calls the right stage name.",
+          "shots": [
+            {
+              "actorId": "linked",
+              "label": "Bob · Songbook Link Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/book/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/doors-open/08-change-screen-name-linked.webp"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "slug": "host-edits-request",
+          "title": "Trent edits a singer's request details",
+          "notes": "From the request card menu, Edit request details lets the host fix the singer name, song, artist, or notes.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue?id=:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/09-host-edits-request-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "slug": "edited-request-everywhere",
+          "title": "The edited request updates across the host queue and Stage TV",
+          "notes": "Alice M. replaces Alice on Trent's queue board and the venue Stage TV.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue?id=:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/doors-open/10-edited-request-everywhere-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/doors-open/10-edited-request-everywhere-stage.webp"
+            },
+            {
+              "actorId": "walk-in",
+              "label": "Alice · Walk-In Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON422",
+              "width": 390,
+              "height": 844,
+              "file": "shots/doors-open/10-edited-request-everywhere-walk-in.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "queue-lifecycle",
+      "title": "Running a Live Karaoke Night (Start to Last Call)",
+      "category": "Host Operations",
+      "order": 3,
+      "audience": "Hosts (KJs)",
+      "docsSection": "kj-guide",
+      "summary": "Follow KJ Trent from launching Friday Night Karaoke with manual staging approval through triaging requests, calling Alice and Bob to stage, broadcasting a shout-out, pausing requests, and closing the show.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer",
+          "description": "Regular singer with a saved MicUp account, cross-device favorites, and passkey."
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Walk-in or guest singer joining via show code or songbook link without an account."
+        },
+        {
+          "name": "Charlie",
+          "role": "Guest / Host",
+          "description": "Fellow karaoke singer in multi-singer nights (and host in account export/deletion)."
+        }
+      ],
+      "stepCount": 13,
+      "previewImage": "shots/queue-lifecycle/01-show-created-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/queue-lifecycle.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "show-created",
+          "title": "Trent launches Friday Night Karaoke",
+          "notes": "Trent opens the live queue at The Neon Lounge with show code NEON328 and manual request approval enabled.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/01-show-created-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "singers-joined",
+          "title": "Singers open the songbook and Stage TV comes online",
+          "notes": "Alice, Bob, and Charlie join with the show code while the Stage TV displays the join QR and live rotation board.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/02-singers-joined-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/02-singers-joined-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/02-singers-joined-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/02-singers-joined-singer-guest-1.webp"
+            },
+            {
+              "actorId": "singer-guest-2",
+              "label": "Charlie · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/02-singers-joined-singer-guest-2.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "requests-in-staging",
+          "title": "Requests arrive in the Host Staging Inbox",
+          "notes": "All three requests appear in Staging for Trent to review while Alice checks her pending request status in the Queue drawer.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/03-requests-in-staging-host.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/03-requests-in-staging-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/03-requests-in-staging-singer-guest-1.webp"
+            },
+            {
+              "actorId": "singer-guest-2",
+              "label": "Charlie · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/03-requests-in-staging-singer-guest-2.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "decline-reason",
+          "title": "Declining a request with feedback for the singer",
+          "notes": "Trent enters a clear decline reason so Charlie sees why his request was skipped.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/04-decline-reason-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "after-triage",
+          "title": "Trent accepts Alice and Bob, and declines Charlie",
+          "notes": "Alice and Bob move into the Active Queue and onto the Stage TV while Charlie sees the decline note on his phone.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/05-after-triage-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/05-after-triage-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/05-after-triage-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/05-after-triage-singer-guest-1.webp"
+            },
+            {
+              "actorId": "singer-guest-2",
+              "label": "Charlie · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/05-after-triage-singer-guest-2.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "called-to-stage",
+          "title": "Alice is called to stage and Bob is On Deck",
+          "notes": "Alice gets an ON STAGE banner, Bob sees he is On Deck (#2 in line), and the Stage TV highlights Alice.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/06-called-to-stage-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/06-called-to-stage-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/06-called-to-stage-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/06-called-to-stage-singer-guest-1.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "announcement-drafted",
+          "title": "Drafting a room-wide shout-out",
+          "notes": "Trent writes a last-call announcement in the Shout Out modal before broadcasting it.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/07-announcement-drafted-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "slug": "announcement-live",
+          "title": "Broadcasting a live announcement across all screens",
+          "notes": "The shout-out banner appears simultaneously on the Stage TV and every singer's phone.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/08-announcement-live-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/08-announcement-live-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/08-announcement-live-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/08-announcement-live-singer-guest-1.webp"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "slug": "show-paused",
+          "title": "Pausing incoming song requests",
+          "notes": "Trent pauses new requests near last call; singers can still browse the catalog while request buttons show the paused state.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/09-show-paused-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/09-show-paused-stage.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/09-show-paused-singer-guest-1.webp"
+            },
+            {
+              "actorId": "singer-guest-2",
+              "label": "Charlie · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/09-show-paused-singer-guest-2.webp"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "slug": "rotation-advanced",
+          "title": "Completing Alice's turn and calling Bob to stage",
+          "notes": "Trent resumes the show, marks Alice Done, and calls Bob to the stage; all screens advance together.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/10-rotation-advanced-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/10-rotation-advanced-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/10-rotation-advanced-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/10-rotation-advanced-singer-guest-1.webp"
+            }
+          ]
+        },
+        {
+          "index": 11,
+          "slug": "host-history",
+          "title": "Reviewing completed and declined songs in History",
+          "notes": "The History tab logs Alice's completed performance alongside Charlie's declined request.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/11-host-history-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 12,
+          "slug": "end-show-confirmation",
+          "title": "Confirming before closing the show",
+          "notes": "Ending a show opens a confirmation dialog so a host never closes the queue by accident.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/12-end-show-confirmation-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 13,
+          "slug": "show-ended",
+          "title": "Closing the show for the night",
+          "notes": "Once confirmed, the host dashboard, Stage TV, and singer phones all transition to the ended state.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/queue-lifecycle/13-show-ended-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/queue-lifecycle/13-show-ended-stage.webp"
+            },
+            {
+              "actorId": "singer-auth",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/13-show-ended-singer-auth.webp"
+            },
+            {
+              "actorId": "singer-guest-1",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON328",
+              "width": 390,
+              "height": 844,
+              "file": "shots/queue-lifecycle/13-show-ended-singer-guest-1.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "show-policies",
+      "title": "Pre-Call Song Swaps, Absent Deferral & Live Show Settings",
+      "category": "Host Operations",
+      "order": 4,
+      "audience": "Hosts & Singers",
+      "docsSection": "kj-guide",
+      "summary": "See how Alice swaps her song before being called without losing #1, how calling her to stage locks the swap, how Trent defers an absent singer down 3 spots, and how Show Settings update venue details live.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer",
+          "description": "Regular singer with a saved MicUp account, cross-device favorites, and passkey."
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Walk-in or guest singer joining via show code or songbook link without an account."
+        },
+        {
+          "name": "Charlie",
+          "role": "Guest / Host",
+          "description": "Fellow karaoke singer in multi-singer nights (and host in account export/deletion)."
+        },
+        {
+          "name": "Dave",
+          "role": "Guest Singer",
+          "description": "Singer participating in multi-singer queue rotation and reordering scenarios."
+        },
+        {
+          "name": "Eve",
+          "role": "Guest / Invitee",
+          "description": "Singer in policy/rotation nights or invitee testing expired invitation links."
+        }
+      ],
+      "stepCount": 7,
+      "previewImage": "shots/show-policies/02-pre-call-song-swap-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/show-policies.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "swap-song-sheet",
+          "title": "Alice opens the Swap Song sheet before being called",
+          "notes": "From her Queue drawer, Alice enters a new song title and artist before saving the change.",
+          "shots": [
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/01-swap-song-sheet-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "pre-call-song-swap",
+          "title": "Pre-call swap updates the song while keeping #1 spot",
+          "notes": "Bohemian Rhapsody replaces Careless Whisper across Trent's board, the Stage TV, and Alice's phone without losing her place in line.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/02-pre-call-song-swap-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/show-policies/02-pre-call-song-swap-stage.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/02-pre-call-song-swap-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "called-to-stage-locks-swap",
+          "title": "Calling Alice to stage locks self-service swaps",
+          "notes": "Once Alice is On Stage, her phone shows the stage callout and hides the Swap button so the track stays fixed.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/03-called-to-stage-locks-swap-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/show-policies/03-called-to-stage-locks-swap-stage.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/03-called-to-stage-locks-swap-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "absent-singer-deferred",
+          "title": "Deferring an absent singer moves them down 3 spots",
+          "notes": "Alice stepped away, so Trent clicks Defer: Bob, Charlie, and Dave move up while Alice lands #4 without being marked sung.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/04-absent-singer-deferred-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/show-policies/04-absent-singer-deferred-stage.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/04-absent-singer-deferred-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "show-settings",
+          "title": "Turning off pre-call song swaps in Show Settings",
+          "notes": "Trent unchecks Allow Pre-Call Song Changes before saving the updated show rules.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/05-show-settings-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "song-replacement-disabled",
+          "title": "Disabling song changes hides Swap on singers' phones",
+          "notes": "After saving Show Settings, the Swap action disappears from Alice's Queue drawer.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/06-song-replacement-disabled-host.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/06-song-replacement-disabled-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "show-details-updated",
+          "title": "Updating venue name, show title, and join code live",
+          "notes": "Trent updates the venue, show title, and join code in Show Settings; the host desk, Stage TV, and Alice's phone all refresh automatically.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/show-policies/07-show-details-updated-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/show-policies/07-show-details-updated-stage.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON637",
+              "width": 390,
+              "height": 844,
+              "file": "shots/show-policies/07-show-details-updated-Alice.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "fair-priority-rotation",
+      "title": "Fair Priority Rotation, Stage Protection & Private Weights",
+      "category": "Queue & Rotation",
+      "order": 5,
+      "audience": "Hosts (KJs)",
+      "docsSection": "kj-guide",
+      "summary": "Watch Fair Priority interleave returning singers by who sang least recently, place newcomers Frank and Grace ahead of repeat singers while protecting the top 3 stage slots, and apply private host weights for Heidi.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer",
+          "description": "Regular singer with a saved MicUp account, cross-device favorites, and passkey."
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Walk-in or guest singer joining via show code or songbook link without an account."
+        },
+        {
+          "name": "Charlie",
+          "role": "Guest / Host",
+          "description": "Fellow karaoke singer in multi-singer nights (and host in account export/deletion)."
+        },
+        {
+          "name": "Dave",
+          "role": "Guest Singer",
+          "description": "Singer participating in multi-singer queue rotation and reordering scenarios."
+        },
+        {
+          "name": "Eve",
+          "role": "Guest / Invitee",
+          "description": "Singer in policy/rotation nights or invitee testing expired invitation links."
+        },
+        {
+          "name": "Frank",
+          "role": "Newcomer Singer",
+          "description": "Latecomer joining an active Fair Priority rotation mid-evening."
+        },
+        {
+          "name": "Grace",
+          "role": "Newcomer Singer",
+          "description": "Second newcomer arriving after Frank with equal initial priority."
+        },
+        {
+          "name": "Heidi",
+          "role": "VIP / Weighted Singer",
+          "description": "Singer given a private host rotation weight before submitting a request."
+        }
+      ],
+      "stepCount": 6,
+      "previewImage": "shots/fair-priority-rotation/01-first-turns-completed-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/fair-priority-rotation.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "first-turns-completed",
+          "title": "Alice sang earlier than Bob",
+          "notes": "Both Alice and Bob have finished their first songs of the night, with Alice finishing first.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/01-first-turns-completed-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/fair-priority-rotation/01-first-turns-completed-stage.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "least-recently-sung",
+          "title": "Fair Priority places Alice ahead of Bob",
+          "notes": "Even though Bob submitted his second song first, Alice sang longer ago so she moves ahead while Charlie, Dave, and Eve stay protected on stage and on deck.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/02-least-recently-sung-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/fair-priority-rotation/02-least-recently-sung-stage.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "newcomer-placement",
+          "title": "Newcomer Frank joins 4th behind the stage trio",
+          "notes": "First-time singer Frank weaves ahead of returning singers Alice and Bob without disturbing the top three stage spots.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/03-newcomer-placement-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/fair-priority-rotation/03-newcomer-placement-stage.webp"
+            },
+            {
+              "actorId": "Frank",
+              "label": "Frank · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/fair-priority-rotation/03-newcomer-placement-Frank.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "newcomer-tie",
+          "title": "Second newcomer Grace queues behind Frank",
+          "notes": "When two newcomers tie in priority, Fair Priority keeps them in arrival order.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/04-newcomer-tie-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/fair-priority-rotation/04-newcomer-tie-stage.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "weights-dialog",
+          "title": "Trent sets a private rotation weight for Heidi",
+          "notes": "Private Singer Weights lets the host boost or cool down a singer without exposing weights to the room.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/05-weights-dialog-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "private-weight-placement",
+          "title": "Heidi enters 4th while public views stay clean",
+          "notes": "Heidi's private boost places her after the protected stage trio and ahead of Frank, while Stage TV and phones show no weight badges.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/fair-priority-rotation/06-private-weight-placement-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/fair-priority-rotation/06-private-weight-placement-stage.webp"
+            },
+            {
+              "actorId": "Frank",
+              "label": "Frank · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/fair-priority-rotation/06-private-weight-placement-Frank.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "round-robin-and-admission",
+      "title": "Round Robin Rounds, Active Limits & Submission Cooldowns",
+      "category": "Queue & Rotation",
+      "order": 6,
+      "audience": "Hosts (KJs)",
+      "docsSection": "kj-guide",
+      "summary": "See how Round Robin stacks second requests into Round 2, how an active-request limit stops double-booking, and how submission cooldowns pace requests.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer",
+          "description": "Regular singer with a saved MicUp account, cross-device favorites, and passkey."
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Walk-in or guest singer joining via show code or songbook link without an account."
+        },
+        {
+          "name": "Alice (2nd Tab)",
+          "role": "Cooldown Check",
+          "description": "Submits a rapid back-to-back request as Alice to show the cooldown timer."
+        }
+      ],
+      "stepCount": 3,
+      "previewImage": "shots/round-robin-and-admission/01-round-two-reserve-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/round-robin-and-admission.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "round-two-reserve",
+          "title": "Repeat requests stack cleanly into Round 2",
+          "notes": "Alice and Bob keep their Round 1 order while their second songs queue into Round 2 on both Trent's board and the Stage TV.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/round-robin-and-admission/01-round-two-reserve-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/round-robin-and-admission/01-round-two-reserve-stage.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/round-robin-and-admission/01-round-two-reserve-Alice.webp"
+            },
+            {
+              "actorId": "Bob",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/round-robin-and-admission/01-round-two-reserve-Bob.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "active-request-limit",
+          "title": "Enforcing a per-singer active request limit",
+          "notes": "When Trent limits singers to 1 active song, Alice's second request shows a clear limit notice and leaves the queue unchanged.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/round-robin-and-admission/02-active-request-limit-host.webp"
+            },
+            {
+              "actorId": "Alice",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/round-robin-and-admission/02-active-request-limit-Alice.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "submission-cooldown",
+          "title": "Enforcing a cooldown delay between requests",
+          "notes": "With a 30-second cooldown configured, an immediate second request displays the remaining wait time.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/round-robin-and-admission/03-submission-cooldown-host.webp"
+            },
+            {
+              "actorId": "cooldown-probe",
+              "label": "Alice · Second Tab",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/round-robin-and-admission/03-submission-cooldown-cooldown-probe.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "host-reorder-and-reconnection",
+      "title": "Reordering the Queue, Offline Reconnection & Show Restart",
+      "category": "Queue & Rotation",
+      "order": 7,
+      "audience": "Hosts & Singers",
+      "docsSection": "kj-guide",
+      "summary": "Follow KJ Trent as he moves Charlie ahead of Bob without disturbing Alice on stage, watch Bob reconnect after a Wi-Fi drop to see his updated spot, and reopen an ended show with the queue intact.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer",
+          "description": "Regular singer with a saved MicUp account, cross-device favorites, and passkey."
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Walk-in or guest singer joining via show code or songbook link without an account."
+        },
+        {
+          "name": "Charlie",
+          "role": "Guest / Host",
+          "description": "Fellow karaoke singer in multi-singer nights (and host in account export/deletion)."
+        },
+        {
+          "name": "Dave",
+          "role": "Guest Singer",
+          "description": "Singer participating in multi-singer queue rotation and reordering scenarios."
+        }
+      ],
+      "stepCount": 6,
+      "previewImage": "shots/host-reorder-and-reconnection/01-host-reorders-around-stage-lock-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/host-reorder-and-reconnection.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "host-reorders-around-stage-lock",
+          "title": "Trent moves Charlie up while Alice stays on stage",
+          "notes": "Reordering updates the waiting lineup on both the host queue and Stage TV without bumping Alice from the mic.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/01-host-reorders-around-stage-lock-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/host-reorder-and-reconnection/01-host-reorders-around-stage-lock-stage.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "singer-reconnects-to-updated-queue",
+          "title": "Bob's phone reconnects and catches up with the queue",
+          "notes": "When Bob's phone comes back online, MicUp automatically refreshes his queue position from #2 to #3.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/02-singer-reconnects-to-updated-queue-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/host-reorder-and-reconnection/02-singer-reconnects-to-updated-queue-stage.webp"
+            },
+            {
+              "actorId": "Bob",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/host-reorder-and-reconnection/02-singer-reconnects-to-updated-queue-Bob.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "show-ended-for-singer",
+          "title": "Stage TV and phones reflect when a show ends",
+          "notes": "Ending the show clears the Stage TV join QR and shows Bob that the night has wrapped up.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/03-show-ended-for-singer-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/host-reorder-and-reconnection/03-show-ended-for-singer-stage.webp"
+            },
+            {
+              "actorId": "Bob",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/host-reorder-and-reconnection/03-show-ended-for-singer-Bob.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "legacy-queue-links",
+          "title": "Reopening a previous show directly from a queue link",
+          "notes": "Opening an earlier show's queue link switches straight back to it—even while another show is open—and offers Restart Show.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue/event/:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/04-legacy-queue-links-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "restart-show-dialog",
+          "title": "Choosing to keep the existing queue when restarting",
+          "notes": "Unchecking \"Start with a fresh queue\" lets Trent reopen an accidentally ended show without losing anyone's spot.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue/event/:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/05-restart-show-dialog-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "show-restarted-with-queue",
+          "title": "The reopened show restores the queue everywhere",
+          "notes": "Alice remains on stage, Charlie and Bob stay in order, and the Stage TV and Bob's phone immediately resume.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue/event/:id",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/host-reorder-and-reconnection/06-show-restarted-with-queue-host.webp"
+            },
+            {
+              "actorId": "stage",
+              "label": "Stage TV",
+              "role": "stage",
+              "authenticated": false,
+              "url": "/stage/event/:id",
+              "width": 1280,
+              "height": 720,
+              "file": "shots/host-reorder-and-reconnection/06-show-restarted-with-queue-stage.webp"
+            },
+            {
+              "actorId": "Bob",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/event/:id",
+              "width": 390,
+              "height": 844,
+              "file": "shots/host-reorder-and-reconnection/06-show-restarted-with-queue-Bob.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "kiosk-patron-session",
+      "title": "Venue Tablet Kiosk: Walk-Up Requests, Idle Reset & PIN Exit",
+      "category": "Venue Hardware",
+      "order": 8,
+      "audience": "Venues & Hosts",
+      "docsSection": "stage-kiosk",
+      "summary": "Walk through Alice submitting a song on a shared venue tablet, the 45-second privacy reset clearing Bob's abandoned form, and KJ Trent unlocking the kiosk with the host PIN.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Walk-Up Patron",
+          "description": "Submits a song request on the venue tablet without using a phone.",
+          "key": "alice"
+        },
+        {
+          "name": "Bob",
+          "role": "Walk-Up Patron",
+          "description": "Starts typing a request and walks away, triggering the 45-second idle reset.",
+          "key": "bob"
+        }
+      ],
+      "stepCount": 5,
+      "previewImage": "shots/kiosk-patron-session/01-kiosk-request-sheet-kiosk.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/kiosk-patron-session.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "kiosk-request-sheet",
+          "title": "Alice enters a request on the venue tablet",
+          "notes": "Tap a song on the kiosk to open the touchscreen Request Song sheet and enter the singer's name.",
+          "shots": [
+            {
+              "actorId": "kiosk",
+              "label": "Venue Tablet Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/kiosk/NEON974",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/01-kiosk-request-sheet-kiosk.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "patron-request-success",
+          "title": "Kiosk confirms Alice is in line",
+          "notes": "Sending the request displays a clear confirmation screen for Alice while routing her song straight to Trent's queue.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/02-patron-request-success-host.webp"
+            },
+            {
+              "actorId": "kiosk",
+              "label": "Venue Tablet Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/kiosk/NEON974",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/02-patron-request-success-kiosk.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "idle-session-reset",
+          "title": "45-second inactivity timer clears Bob's abandoned search",
+          "notes": "If a patron walks away mid-request, the kiosk automatically closes the sheet and clears the search bar after 45 seconds.",
+          "shots": [
+            {
+              "actorId": "kiosk",
+              "label": "Venue Tablet Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/kiosk/NEON974",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/03-idle-session-reset-kiosk.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "kiosk-exit-pin",
+          "title": "Trent enters the host PIN to exit Kiosk Mode",
+          "notes": "Leaving the locked kiosk screen requires the show's configured 4-digit host PIN.",
+          "shots": [
+            {
+              "actorId": "kiosk",
+              "label": "Venue Tablet Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/kiosk/NEON974",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/04-kiosk-exit-pin-kiosk.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "pin-unlocked",
+          "title": "Unlocking returns the tablet to standard navigation",
+          "notes": "Once the PIN is verified, the tablet exits kiosk lockdown.",
+          "shots": [
+            {
+              "actorId": "kiosk",
+              "label": "Venue Tablet Kiosk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/kiosk-patron-session/05-pin-unlocked-kiosk.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "favorites-and-edge-cases",
+      "title": "Cross-Device Favorites, Custom Write-Ins & Self-Cancellation",
+      "category": "Singer Features",
+      "order": 9,
+      "audience": "Singers & Hosts",
+      "docsSection": "singers",
+      "summary": "See how Alice stars a song on her phone and sees it sync to a second device and her Favorites page, how signing out clears shared-device storage, and how Bob submits and cancels a custom write-in.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Signed-In Singer (2 Devices)",
+          "description": "Stars a favorite on her phone, checks her second device, and signs out cleanly.",
+          "key": "alice"
+        },
+        {
+          "name": "Bob",
+          "role": "Guest Singer",
+          "description": "Submits a custom write-in for an unlisted song and later cancels it from his Queue drawer.",
+          "key": "bob"
+        }
+      ],
+      "stepCount": 10,
+      "previewImage": "shots/favorites-and-edge-cases/01-show-created-with-write-ins-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/favorites-and-edge-cases.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "show-created-with-write-ins",
+          "title": "Trent enables Write-In requests for the show",
+          "notes": "Saturday Request Night (NEON822) opens with custom write-in requests enabled so singers can ask for unlisted songs.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/favorites-and-edge-cases/01-show-created-with-write-ins-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "request-sheet-open",
+          "title": "Alice opens the song request sheet",
+          "notes": "Tapping Request opens the bottom sheet with singer name, pitch transposition buttons, quick notes, and submission action.",
+          "shots": [
+            {
+              "actorId": "singer-auth-a",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/02-request-sheet-open-singer-auth-a.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "singer-device-a-favorites",
+          "title": "Alice stars a favorite song on her phone",
+          "notes": "Alice stars \"Dancing Queen\" on her phone, saving it locally and syncing it to her account.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/favorites-and-edge-cases/03-singer-device-a-favorites-host.webp"
+            },
+            {
+              "actorId": "singer-auth-a",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/03-singer-device-a-favorites-singer-auth-a.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "device-b-cross-device-sync",
+          "title": "Favorites sync automatically to Alice's second device",
+          "notes": "Signing into a fresh browser on a second device loads \"Dancing Queen\" straight from Alice's account.",
+          "shots": [
+            {
+              "actorId": "singer-auth-a",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/04-device-b-cross-device-sync-singer-auth-a.webp"
+            },
+            {
+              "actorId": "singer-auth-b",
+              "label": "Alice · Second Device",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/04-device-b-cross-device-sync-singer-auth-b.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "favorites-page",
+          "title": "Viewing saved repertoire on the Favorites page",
+          "notes": "Alice can also review her starred songs—including \"Dancing Queen\"—at /favorites even when no show is open.",
+          "shots": [
+            {
+              "actorId": "singer-auth-b",
+              "label": "Alice · Second Device",
+              "role": "mobile",
+              "authenticated": true,
+              "url": "/favorites",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/05-favorites-page-singer-auth-b.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "device-a-logout-isolation",
+          "title": "Signing out clears saved favorites from the device",
+          "notes": "Signing out on a shared phone wipes local favorites so the next singer starts with a clean slate.",
+          "shots": [
+            {
+              "actorId": "singer-auth-a",
+              "label": "Alice · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/06-device-a-logout-isolation-singer-auth-a.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "custom-write-in-submitted",
+          "title": "Bob submits a custom Write-In request",
+          "notes": "When a song is missing from the catalog, Bob clicks Request as Write-In and fills in the title, artist, and his name.",
+          "shots": [
+            {
+              "actorId": "singer-guest",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/07-custom-write-in-submitted-singer-guest.webp"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "slug": "host-sees-write-in",
+          "title": "Trent spots Bob's Write-In in the Staging Inbox",
+          "notes": "Custom write-ins arrive in Staging clearly tagged with a Write-In badge and quick search link.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/favorites-and-edge-cases/08-host-sees-write-in-host.webp"
+            },
+            {
+              "actorId": "singer-guest",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/08-host-sees-write-in-singer-guest.webp"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "slug": "singer-self-cancellation",
+          "title": "Bob cancels his own pending request",
+          "notes": "Singers can change their mind anytime before singing by opening the Queue drawer and clicking Cancel.",
+          "shots": [
+            {
+              "actorId": "singer-guest",
+              "label": "Bob · Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/e/NEON822",
+              "width": 390,
+              "height": 844,
+              "file": "shots/favorites-and-edge-cases/09-singer-self-cancellation-singer-guest.webp"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "slug": "host-verified-cancellation",
+          "title": "Cancelled requests clear from Staging and appear in History",
+          "notes": "Trent's Staging Inbox stays tidy and the History tab records that Bob cancelled his request.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/favorites-and-edge-cases/10-host-verified-cancellation-host.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "songbook-catalog-management",
+      "title": "Creating, Editing, Publishing & Sharing a Songbook",
+      "category": "Host Operations",
+      "order": 10,
+      "audience": "Hosts (KJs)",
+      "docsSection": "catalogs",
+      "summary": "Follow KJ Trent as he builds a songbook, sets a custom share code, prints a QR poster, edits and exports tracks to CSV, shares with Alice, manages collaborator invites, and retires an old book.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        },
+        {
+          "name": "Alice",
+          "role": "Singer with Share Link",
+          "description": "Browses the public songbook via its custom share link before a show starts.",
+          "key": "alice"
+        },
+        {
+          "name": "Eve",
+          "role": "Invitee with Expired Link",
+          "description": "Opens a cancelled collaborator invitation link to see the clear error screen.",
+          "key": "eve"
+        }
+      ],
+      "stepCount": 10,
+      "previewImage": "shots/songbook-catalog-management/01-songbook-created-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/songbook-catalog-management.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "songbook-created",
+          "title": "Trent creates a new songbook",
+          "notes": "The new book appears in Your Songbooks ready for songs, details, and sharing settings.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/01-songbook-created-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "songbook-details-updated",
+          "title": "Renaming the book and setting a custom share code",
+          "notes": "Assigning a memorable code gives singers a short /book/neon-lounge-... link they can bookmark.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/02-songbook-details-updated-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "songbook-share-qr",
+          "title": "Downloading a printable QR code for the songbook",
+          "notes": "Public books include a share link, preview button, and downloadable QR code for table tents or flyers.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/03-songbook-share-qr-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "edit-song-dialog",
+          "title": "Editing a track's title and disc code",
+          "notes": "Trent opens Edit Song on Purple Rain to update its title and disc code before saving.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/04-edit-song-dialog-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "songbook-catalog-managed",
+          "title": "Adding, editing, deleting, and exporting songs to CSV",
+          "notes": "Manage Songs lets Trent maintain individual tracks and download a clean CSV backup at any time.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/05-songbook-catalog-managed-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "slug": "public-book-browsed",
+          "title": "Alice searches the public songbook from her phone",
+          "notes": "Anyone with the share link can search the published catalog anytime—no account or live show required.",
+          "shots": [
+            {
+              "actorId": "browser",
+              "label": "Alice · Share Link Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/book/neon-lounge-ab1u",
+              "width": 390,
+              "height": 844,
+              "file": "shots/songbook-catalog-management/06-public-book-browsed-browser.webp"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "slug": "songbook-privacy-managed",
+          "title": "Switching a songbook back to Private",
+          "notes": "Hosts can toggle a book between Public and Private whenever they want to control who sees the catalog.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/07-songbook-privacy-managed-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "slug": "songbook-collaborator-invited",
+          "title": "Inviting a co-host via Manage Access",
+          "notes": "Pending collaborator invitations show the invited email and granted permissions (Edit catalog and Host shows).",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/08-songbook-collaborator-invited-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "slug": "dead-invitation-link",
+          "title": "Opening a cancelled or expired invitation link",
+          "notes": "When Eve opens a cancelled invite link, MicUp explains clearly that the link is no longer valid.",
+          "shots": [
+            {
+              "actorId": "invitee",
+              "label": "Eve · Invitee Phone",
+              "role": "mobile",
+              "authenticated": false,
+              "url": "/invitations/accept?token=:token",
+              "width": 390,
+              "height": 844,
+              "file": "shots/songbook-catalog-management/09-dead-invitation-link-invitee.webp"
+            }
+          ]
+        },
+        {
+          "index": 10,
+          "slug": "songbook-deleted",
+          "title": "Retiring and deleting an unused songbook",
+          "notes": "After confirming deletion, the book is removed from Trent's library.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-catalog-management/10-songbook-deleted-host.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "songbook-import-management",
+      "title": "Importing, Topping Up & Replacing a Catalog from CSV",
+      "category": "Host Operations",
+      "order": 11,
+      "audience": "Hosts (KJs)",
+      "docsSection": "catalogs",
+      "summary": "Walk through KJ Trent previewing a CSV import, running an additive update that keeps existing songs, cancelling a risky replacement warning, and confirming a full catalog replacement.",
+      "cast": [
+        {
+          "name": "Trent",
+          "role": "Host (KJ)",
+          "description": "Runs the show, approves requests, manages rotation, and operates venue screens."
+        }
+      ],
+      "stepCount": 5,
+      "previewImage": "shots/songbook-import-management/01-import-preview-reviewed-host.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/songbook-import-management.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "import-preview-reviewed",
+          "title": "Previewing parsed CSV tracks before uploading",
+          "notes": "The Upload Assistant parses CSV columns in the browser and previews every row before anything is imported.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-import-management/01-import-preview-reviewed-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "additive-import-selected",
+          "title": "Topping up a catalog with additive import",
+          "notes": "Leaving \"Hide songs missing from this import\" unchecked merges new songs into your existing songbook.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-import-management/02-additive-import-selected-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "additive-import-preserves-catalog",
+          "title": "Additive import keeps all existing tracks",
+          "notes": "All three original tracks stay in the songbook alongside Take On Me from the second CSV.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-import-management/03-additive-import-preserves-catalog-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "slug": "replacement-import-cancelled",
+          "title": "Cancelling a replacement warning protects the catalog",
+          "notes": "When a replacement file is smaller than the current book, cancelling the confirmation prompt leaves the preview open and changes nothing.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-import-management/04-replacement-import-cancelled-host.webp"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "slug": "replacement-import-completed",
+          "title": "Confirming replacement publishes only the new catalog",
+          "notes": "Once confirmed, the replacement import publishes Piano Man as the active catalog.",
+          "shots": [
+            {
+              "actorId": "host",
+              "label": "Trent · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/songbooks",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/songbook-import-management/05-replacement-import-completed-host.webp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "account-privacy",
+      "title": "Exporting Account Data & Closing an Account",
+      "category": "Account & Privacy",
+      "order": 12,
+      "audience": "All Account Holders",
+      "docsSection": "faq",
+      "summary": "Follow Charlie as he downloads a portable JSON backup of his profile, songbooks, and shows, then permanently deletes his account with explicit DELETE confirmation.",
+      "cast": [
+        {
+          "name": "Charlie",
+          "role": "Host Closing Account",
+          "description": "Exports his profile, songbook, and show data as JSON, then confirms account deletion.",
+          "key": "charlie"
+        }
+      ],
+      "stepCount": 3,
+      "previewImage": "shots/account-privacy/01-account-data-exported-account.webp",
+      "previewWidth": 1440,
+      "previewHeight": 900,
+      "href": "/docs/help/account-privacy.html",
+      "steps": [
+        {
+          "index": 1,
+          "slug": "account-data-exported",
+          "title": "Charlie downloads his account data export",
+          "notes": "Clicking Export Data downloads a JSON archive of Charlie's profile, songbooks, and shows (never password material).",
+          "shots": [
+            {
+              "actorId": "account",
+              "label": "Charlie · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/account-privacy/01-account-data-exported-account.webp"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "slug": "account-deletion-confirmation",
+          "title": "Confirming permanent account deletion",
+          "notes": "Account deletion stays disabled until the user explicitly types DELETE to confirm.",
+          "shots": [
+            {
+              "actorId": "account",
+              "label": "Charlie · Host Desk",
+              "role": "host",
+              "authenticated": true,
+              "url": "/kj/queue",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/account-privacy/02-account-deletion-confirmation-account.webp"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "slug": "account-deleted",
+          "title": "Account deleted and signed out cleanly",
+          "notes": "After deletion, MicUp signs Charlie out, returns to the home screen, and removes his shows and login.",
+          "shots": [
+            {
+              "actorId": "account",
+              "label": "Charlie · Host Desk",
+              "role": "host",
+              "authenticated": false,
+              "url": "/",
+              "width": 1440,
+              "height": 900,
+              "file": "shots/account-privacy/03-account-deleted-account.webp"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

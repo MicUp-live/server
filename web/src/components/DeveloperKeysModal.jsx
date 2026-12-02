@@ -110,7 +110,7 @@ export function DeveloperKeysModal({ isOpen, onClose }) {
                 <div class="acct-footer-split">
                     <div class="acct-footer-links">
                         <a
-                            href="/docs#developer-api"
+                            href="/docs/help/developer-api.html"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="acct-link"

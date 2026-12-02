@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link active" href="./show-policies.html" aria-current="page">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link active" href="./show-policies.html" aria-current="page">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span class="badge badge-cyan">Host Operations</span>
+        <span class="badge">7 Steps</span>
+      </div>
+      <h1>Pre-Call Song Swaps, Absent Deferral &amp; Live Show Settings</h1>
+      <p class="hero-summary">See how Alice swaps her song before being called without losing #1, how calling her to stage locks the swap, how Trent defers an absent singer down 3 spots, and how Show Settings update venue details live.</p>
+      <div class="hero-actions">
+          <a class="nav-btn" href="./kj-guide.html">Related Reference Guide →</a>
+        </div>
+      <div class="cast-strip" aria-label="Cast of characters">
+<div class="cast-pill"><strong>Trent (Host (KJ))</strong><span>Runs the show, approves requests, manages rotation, and operates venue screens.</span></div>
+<div class="cast-pill"><strong>Alice (Signed-In Singer)</strong><span>Regular singer with a saved MicUp account, cross-device favorites, and passkey.</span></div>
+<div class="cast-pill"><strong>Bob (Guest Singer)</strong><span>Walk-in or guest singer joining via show code or songbook link without an account.</span></div>
+<div class="cast-pill"><strong>Charlie (Guest / Host)</strong><span>Fellow karaoke singer in multi-singer nights (and host in account export/deletion).</span></div>
+<div class="cast-pill"><strong>Dave (Guest Singer)</strong><span>Singer participating in multi-singer queue rotation and reordering scenarios.</span></div>
+<div class="cast-pill"><strong>Eve (Guest / Invitee)</strong><span>Singer in policy/rotation nights or invitee testing expired invitation links.</span></div>
+</div>
+      <nav class="toc" aria-label="Walkthrough steps">
+        <a class="toc-link" href="#step-1"><span class="toc-num">01</span><span>Alice opens the Swap Song sheet before being called</span></a>
+<a class="toc-link" href="#step-2"><span class="toc-num">02</span><span>Pre-call swap updates the song while keeping #1 spot</span></a>
+<a class="toc-link" href="#step-3"><span class="toc-num">03</span><span>Calling Alice to stage locks self-service swaps</span></a>
+<a class="toc-link" href="#step-4"><span class="toc-num">04</span><span>Deferring an absent singer moves them down 3 spots</span></a>
+<a class="toc-link" href="#step-5"><span class="toc-num">05</span><span>Turning off pre-call song swaps in Show Settings</span></a>
+<a class="toc-link" href="#step-6"><span class="toc-num">06</span><span>Disabling song changes hides Swap on singers&#39; phones</span></a>
+<a class="toc-link" href="#step-7"><span class="toc-num">07</span><span>Updating venue name, show title, and join code live</span></a>
+      </nav>
+    </section>
+
+    <section class="step" id="step-1">
+        <div class="step-header">
+          <span class="step-kicker">Step 1</span>
+          <h2>Alice opens the Swap Song sheet before being called</h2>
+          <p class="step-notes">From her Queue drawer, Alice enters a new song title and artist before saving the change.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/01-swap-song-sheet-Alice.webp">
+              <img src="shots/show-policies/01-swap-song-sheet-Alice.webp" alt="Alice opens the Swap Song sheet before being called — Alice · Phone" width="390" height="844" fetchpriority="high" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-2">
+        <div class="step-header">
+          <span class="step-kicker">Step 2</span>
+          <h2>Pre-call swap updates the song while keeping #1 spot</h2>
+          <p class="step-notes">Bohemian Rhapsody replaces Careless Whisper across Trent&#39;s board, the Stage TV, and Alice&#39;s phone without losing her place in line.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/02-pre-call-song-swap-host.webp">
+              <img src="shots/show-policies/02-pre-call-song-swap-host.webp" alt="Pre-call swap updates the song while keeping #1 spot — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/02-pre-call-song-swap-stage.webp">
+              <img src="shots/show-policies/02-pre-call-song-swap-stage.webp" alt="Pre-call swap updates the song while keeping #1 spot — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/02-pre-call-song-swap-Alice.webp">
+              <img src="shots/show-policies/02-pre-call-song-swap-Alice.webp" alt="Pre-call swap updates the song while keeping #1 spot — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-3">
+        <div class="step-header">
+          <span class="step-kicker">Step 3</span>
+          <h2>Calling Alice to stage locks self-service swaps</h2>
+          <p class="step-notes">Once Alice is On Stage, her phone shows the stage callout and hides the Swap button so the track stays fixed.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/03-called-to-stage-locks-swap-host.webp">
+              <img src="shots/show-policies/03-called-to-stage-locks-swap-host.webp" alt="Calling Alice to stage locks self-service swaps — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/03-called-to-stage-locks-swap-stage.webp">
+              <img src="shots/show-policies/03-called-to-stage-locks-swap-stage.webp" alt="Calling Alice to stage locks self-service swaps — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/03-called-to-stage-locks-swap-Alice.webp">
+              <img src="shots/show-policies/03-called-to-stage-locks-swap-Alice.webp" alt="Calling Alice to stage locks self-service swaps — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-4">
+        <div class="step-header">
+          <span class="step-kicker">Step 4</span>
+          <h2>Deferring an absent singer moves them down 3 spots</h2>
+          <p class="step-notes">Alice stepped away, so Trent clicks Defer: Bob, Charlie, and Dave move up while Alice lands #4 without being marked sung.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/04-absent-singer-deferred-host.webp">
+              <img src="shots/show-policies/04-absent-singer-deferred-host.webp" alt="Deferring an absent singer moves them down 3 spots — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/04-absent-singer-deferred-stage.webp">
+              <img src="shots/show-policies/04-absent-singer-deferred-stage.webp" alt="Deferring an absent singer moves them down 3 spots — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/04-absent-singer-deferred-Alice.webp">
+              <img src="shots/show-policies/04-absent-singer-deferred-Alice.webp" alt="Deferring an absent singer moves them down 3 spots — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-5">
+        <div class="step-header">
+          <span class="step-kicker">Step 5</span>
+          <h2>Turning off pre-call song swaps in Show Settings</h2>
+          <p class="step-notes">Trent unchecks Allow Pre-Call Song Changes before saving the updated show rules.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/05-show-settings-host.webp">
+              <img src="shots/show-policies/05-show-settings-host.webp" alt="Turning off pre-call song swaps in Show Settings — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-6">
+        <div class="step-header">
+          <span class="step-kicker">Step 6</span>
+          <h2>Disabling song changes hides Swap on singers&#39; phones</h2>
+          <p class="step-notes">After saving Show Settings, the Swap action disappears from Alice&#39;s Queue drawer.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/06-song-replacement-disabled-host.webp">
+              <img src="shots/show-policies/06-song-replacement-disabled-host.webp" alt="Disabling song changes hides Swap on singers&#39; phones — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/06-song-replacement-disabled-Alice.webp">
+              <img src="shots/show-policies/06-song-replacement-disabled-Alice.webp" alt="Disabling song changes hides Swap on singers&#39; phones — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-7">
+        <div class="step-header">
+          <span class="step-kicker">Step 7</span>
+          <h2>Updating venue name, show title, and join code live</h2>
+          <p class="step-notes">Trent updates the venue, show title, and join code in Show Settings; the host desk, Stage TV, and Alice&#39;s phone all refresh automatically.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/07-show-details-updated-host.webp">
+              <img src="shots/show-policies/07-show-details-updated-host.webp" alt="Updating venue name, show title, and join code live — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/07-show-details-updated-stage.webp">
+              <img src="shots/show-policies/07-show-details-updated-stage.webp" alt="Updating venue name, show title, and join code live — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON637</div>
+            </figcaption>
+            <a class="shot-link" href="shots/show-policies/07-show-details-updated-Alice.webp">
+              <img src="shots/show-policies/07-show-details-updated-Alice.webp" alt="Updating venue name, show title, and join code live — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+    <footer class="walkthrough-footer">
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./queue-lifecycle.html">← Running a Live Karaoke Night (Start to Last Call)</a>
+          <a class="nav-btn" href="./fair-priority-rotation.html">Fair Priority Rotation, Stage Protection &amp; Private Weights →</a>
+        </div>
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./index.html">Help Center Home</a>
+        </div>
+      </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

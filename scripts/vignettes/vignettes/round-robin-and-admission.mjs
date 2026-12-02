@@ -10,6 +10,7 @@
  * Users: the bootstrapped vignette host plus anonymous guests; the shows are deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { DEFAULT_VENUE, WRITE_IN_SONGS, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -20,6 +21,21 @@ import {
 } from '../lib/micup.mjs'
 
 export const name = 'round-robin-and-admission'
+export const meta = {
+  title: 'Round Robin Rounds, Active Limits & Submission Cooldowns',
+  category: 'Queue & Rotation',
+  order: 6,
+  audience: 'Hosts (KJs)',
+  docsSection: 'kj-guide',
+  summary:
+    'See how Round Robin stacks second requests into Round 2, how an active-request limit stops double-booking, and how submission cooldowns pace requests.',
+  cast: makeCast([
+    'trent',
+    'alice',
+    'bob',
+    { name: 'Alice (2nd Tab)', role: 'Cooldown Check', description: 'Submits a rapid back-to-back request as Alice to show the cooldown timer.' },
+  ]),
+}
 
 async function publicQueue(stage, eventId) {
   const response = await stage.page.request.get(`/api/v1/events/${eventId}/queue`)
@@ -29,24 +45,26 @@ async function publicQueue(stage, eventId) {
 
 export async function run(runner, config) {
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     storageStatePath: config.hostStorageState,
   })
   const stage = await runner.addActor('stage', { label: 'Stage TV', role: 'stage' })
   const singers = {
-    Avery: await runner.addActor('Avery', { role: 'mobile' }),
-    Blake: await runner.addActor('Blake', { role: 'mobile' }),
-    CooldownProbe: await runner.addActor('cooldown-probe', { label: 'Fresh cooldown probe', role: 'mobile' }),
+    Alice: await runner.addActor('Alice', { label: 'Alice · Phone', role: 'mobile' }),
+    Bob: await runner.addActor('Bob', { label: 'Bob · Phone', role: 'mobile' }),
+    CooldownProbe: await runner.addActor('cooldown-probe', { label: 'Alice · Second Tab', role: 'mobile' }),
   }
   const shows = []
   let songNumber = 0
 
   async function submit(singerName, singer) {
     await singerCloseQueueModal(singer)
+    const pick = WRITE_IN_SONGS[songNumber % WRITE_IN_SONGS.length]
+    songNumber++
     const result = await singerSubmitWriteInSong(singer, {
-      songTitle: `Vignette ${shows.at(-1).joinCode} Song ${++songNumber}`,
-      artistName: 'Vignette Round Robin',
+      songTitle: pick.title,
+      artistName: pick.artist,
       singerName,
     })
     assert.equal(result.status, 201, `${singerName} request is accepted`)
@@ -55,7 +73,8 @@ export async function run(runner, config) {
   try {
     await ensureHostLoggedIn(host, { email: config.hostEmail, password: config.hostPassword })
     let show = await createShowViaUI(host, {
-      venueName: 'Vignette Round Robin',
+      venueName: DEFAULT_VENUE,
+      showTitle: 'Round Robin Night',
       songbookName: config.songbookName,
       rotationMode: 'round_robin',
       autoAccept: true,
@@ -67,30 +86,31 @@ export async function run(runner, config) {
       ...Object.values(singers).map((singer) => singerOpenEvent(singer, show.eventId)),
     ])
 
-    await submit('Avery', singers.Avery)
-    await submit('Blake', singers.Blake)
+    await submit('Alice', singers.Alice)
+    await submit('Bob', singers.Bob)
     assert.deepEqual(
       (await publicQueue(stage, show.eventId)).map(({ singer_name, round }) => [singer_name, round]),
-      [['Avery', 1], ['Blake', 1]],
+      [['Alice', 1], ['Bob', 1]],
       'First submissions from each singer occupy round one in submission order'
     )
 
-    await submit('Avery', singers.Avery)
-    await submit('Blake', singers.Blake)
+    await submit('Alice', singers.Alice)
+    await submit('Bob', singers.Bob)
     assert.deepEqual(
       (await publicQueue(stage, show.eventId)).map(({ singer_name, round }) => [singer_name, round]),
-      [['Avery', 1], ['Blake', 1], ['Avery', 2], ['Blake', 2]],
+      [['Alice', 1], ['Bob', 1], ['Alice', 2], ['Bob', 2]],
       'Repeat submissions are assigned to the next round without displacing round one'
     )
     await runner.snap(
       'round-two-reserve',
-      'Repeat singers are placed into a second round',
-      'Public queue preserves round-one order and appends each repeat singer to round two.',
-      ['host', 'stage', 'Avery', 'Blake']
+      'Repeat requests stack cleanly into Round 2',
+      'Alice and Bob keep their Round 1 order while their second songs queue into Round 2 on both Trent\'s board and the Stage TV.',
+      ['host', 'stage', 'Alice', 'Bob']
     )
 
     show = await createShowViaUI(host, {
-      venueName: 'Vignette Admission Limit',
+      venueName: DEFAULT_VENUE,
+      showTitle: 'One-at-a-Time Night',
       songbookName: config.songbookName,
       autoAccept: true,
       allowWriteIns: true,
@@ -99,34 +119,35 @@ export async function run(runner, config) {
     shows.push(show)
     await Promise.all([
       stage.page.goto(`/stage/event/${show.eventId}`),
-      singerOpenEvent(singers.Avery, show.eventId),
+      singerOpenEvent(singers.Alice, show.eventId),
     ])
-    await submit('Avery', singers.Avery)
-    await singerCloseQueueModal(singers.Avery)
+    await submit('Alice', singers.Alice)
+    await singerCloseQueueModal(singers.Alice)
     const limitAlert = /already have 1 active request/i
     const clearLimit = runner.expectFailure({
-      actor: 'Avery', method: 'POST', status: 409,
+      actor: 'Alice', method: 'POST', status: 409,
       url: new RegExp(`/events/${show.eventId}/requests$`), alert: limitAlert,
     })
-    const limited = await singerSubmitWriteInSong(singers.Avery, {
-      songTitle: `Vignette ${show.joinCode} Limited`,
-      artistName: 'Vignette Admission',
-      singerName: 'Avery',
+    const limited = await singerSubmitWriteInSong(singers.Alice, {
+      songTitle: WRITE_IN_SONGS[8].title,
+      artistName: WRITE_IN_SONGS[8].artist,
+      singerName: 'Alice',
     })
     assert.equal(limited.status, 409)
     assert.equal(limited.payload?.error, 'max_active_limit')
     assert.equal((await publicQueue(stage, show.eventId)).length, 1, 'Rejected limit request is not admitted')
-    await singers.Avery.page.getByRole('alert').filter({ hasText: limitAlert }).waitFor()
+    await singers.Alice.page.getByRole('alert').filter({ hasText: limitAlert }).waitFor()
     await runner.snap(
       'active-request-limit',
-      'Singer active-request limit is enforced',
-      'With a one-request limit, a second active request is rejected without admission.',
-      ['host', 'Avery']
+      'Enforcing a per-singer active request limit',
+      'When Trent limits singers to 1 active song, Alice\'s second request shows a clear limit notice and leaves the queue unchanged.',
+      ['host', 'Alice']
     )
     clearLimit()
 
     show = await createShowViaUI(host, {
-      venueName: 'Vignette Admission Cooldown',
+      venueName: DEFAULT_VENUE,
+      showTitle: 'Cooldown Night',
       songbookName: config.songbookName,
       autoAccept: true,
       allowWriteIns: true,
@@ -135,9 +156,9 @@ export async function run(runner, config) {
     shows.push(show)
     await Promise.all([
       stage.page.goto(`/stage/event/${show.eventId}`),
-      singerOpenEvent(singers.Avery, show.eventId),
+      singerOpenEvent(singers.Alice, show.eventId),
     ])
-    await submit('Avery', singers.Avery)
+    await submit('Alice', singers.Alice)
     await singerOpenEvent(singers.CooldownProbe, show.eventId)
     const cooldownAlert = /please wait \d+ second\(s\) before submitting another request/i
     const clearCooldown = runner.expectFailure({
@@ -145,9 +166,9 @@ export async function run(runner, config) {
       url: new RegExp(`/events/${show.eventId}/requests$`), alert: cooldownAlert,
     })
     const cooledDown = await singerSubmitWriteInSong(singers.CooldownProbe, {
-      songTitle: `Vignette ${show.joinCode} Cooldown`,
-      artistName: 'Vignette Admission',
-      singerName: 'Avery',
+      songTitle: WRITE_IN_SONGS[9].title,
+      artistName: WRITE_IN_SONGS[9].artist,
+      singerName: 'Alice',
     })
     assert.equal(cooledDown.status, 429)
     assert.equal(cooledDown.payload?.error, 'submission_cooldown')
@@ -156,8 +177,8 @@ export async function run(runner, config) {
     await singers.CooldownProbe.page.getByRole('alert').filter({ hasText: cooldownAlert }).waitFor()
     await runner.snap(
       'submission-cooldown',
-      'Singer submission cooldown is enforced',
-      'A second immediate request receives the configured cooldown response and remaining time.',
+      'Enforcing a cooldown delay between requests',
+      'With a 30-second cooldown configured, an immediate second request displays the remaining wait time.',
       ['host', 'cooldown-probe']
     )
     clearCooldown()

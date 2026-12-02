@@ -12,9 +12,22 @@
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
+import { makeCast } from '../lib/cast.mjs'
 import { createShowViaUI, createSongbookViaUI } from '../lib/micup.mjs'
 
 export const name = 'account-privacy'
+export const meta = {
+  title: 'Exporting Account Data & Closing an Account',
+  category: 'Account & Privacy',
+  order: 12,
+  audience: 'All Account Holders',
+  docsSection: 'faq',
+  summary:
+    'Follow Charlie as he downloads a portable JSON backup of his profile, songbooks, and shows, then permanently deletes his account with explicit DELETE confirmation.',
+  cast: makeCast([
+    { key: 'charlie', role: 'Host Closing Account', description: 'Exports his profile, songbook, and show data as JSON, then confirms account deletion.' },
+  ]),
+}
 
 export async function blockNonLocalRequests(context, blockedOrigins) {
   await context.route('**/*', async (route) => {
@@ -55,14 +68,15 @@ export async function run(runner) {
   if (target.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)) {
     throw new Error('account-privacy requires a dedicated local test environment')
   }
-  const actor = await runner.addActor('account', { label: 'Temporary Host', role: 'host' })
+  const actor = await runner.addActor('account', { label: 'Charlie · Host Desk', role: 'host' })
   const { page } = actor
   const blockedOrigins = new Set()
   await blockNonLocalRequests(actor.context, blockedOrigins)
   const tag = crypto.randomBytes(8).toString('hex')
-  const email = `vignette-privacy-${tag}@example.test`
-  const password = `Vignette!${crypto.randomBytes(16).toString('base64url')}`
-  const bookName = `Vignette Privacy ${tag}`
+  const shortTag = tag.slice(0, 4)
+  const email = `charlie+demo-${shortTag}@example.test`
+  const password = `MicUp!${crypto.randomBytes(16).toString('base64url')}`
+  const bookName = `Charlie's Karaoke Book (${shortTag})`
   let created = false
   let deleted = false
   let recoveryToken = ''
@@ -80,7 +94,7 @@ export async function run(runner) {
 
   try {
     await page.goto('/login?mode=register&isHost=1&returnTo=%2Fkj%2Fsongbooks')
-    await page.locator('#display-name').fill('Vignette Privacy Host')
+    await page.locator('#display-name').fill('Charlie')
     await page.locator('#email').fill(email)
     await page.locator('#password').fill(password)
     const registration = page.waitForResponse(
@@ -96,7 +110,8 @@ export async function run(runner) {
     assert.ok(songbook.id)
     await page.goto('/kj/queue')
     const show = await createShowViaUI(actor, {
-      venueName: `Vignette Privacy ${tag}`,
+      venueName: "Charlie's Lounge",
+      showTitle: 'Farewell Karaoke Night',
       songbookName: bookName,
     })
     assert.equal(show.songbookId, songbook.id)
@@ -119,8 +134,8 @@ export async function run(runner) {
     assert.ok(!('password_hash' in data.user), 'Export does not expose a password hash')
     await runner.snap(
       'account-data-exported',
-      'The temporary host downloads account data',
-      'The JSON export contains the isolated account, songbook, and show without password material.',
+      'Charlie downloads his account data export',
+      'Clicking Export Data downloads a JSON archive of Charlie\'s profile, songbooks, and shows (never password material).',
       ['account']
     )
 
@@ -131,8 +146,8 @@ export async function run(runner) {
     await deletion.getByPlaceholder('Type DELETE to confirm').fill('DELETE')
     await runner.snap(
       'account-deletion-confirmation',
-      'The host explicitly confirms account deletion',
-      'Deletion is disabled until the irreversible-action confirmation is entered.',
+      'Confirming permanent account deletion',
+      'Account deletion stays disabled until the user explicitly types DELETE to confirm.',
       ['account']
     )
     const deletedResponse = page.waitForResponse(
@@ -151,8 +166,8 @@ export async function run(runner) {
     assert.equal(publicShow.status(), 404, 'The deleted account’s show is no longer available')
     await runner.snap(
       'account-deleted',
-      'The temporary account is deleted and signed out',
-      'The browser returns home and a fresh password login is denied.',
+      'Account deleted and signed out cleanly',
+      'After deletion, MicUp signs Charlie out, returns to the home screen, and removes his shows and login.',
       ['account']
     )
   } finally {

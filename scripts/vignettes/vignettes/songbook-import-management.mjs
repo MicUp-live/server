@@ -10,6 +10,7 @@
  * Users: the bootstrapped vignette host; the book is deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { makeCast } from '../lib/cast.mjs'
 import {
   createSongbookViaUI,
   ensureHostLoggedIn,
@@ -17,6 +18,16 @@ import {
 } from '../lib/micup.mjs'
 
 export const name = 'songbook-import-management'
+export const meta = {
+  title: 'Importing, Topping Up & Replacing a Catalog from CSV',
+  category: 'Host Operations',
+  order: 11,
+  audience: 'Hosts (KJs)',
+  docsSection: 'catalogs',
+  summary:
+    'Walk through KJ Trent previewing a CSV import, running an additive update that keeps existing songs, cancelling a risky replacement warning, and confirming a full catalog replacement.',
+  cast: makeCast(['trent']),
+}
 
 async function uploadCsv(page, card, filename, content, expectedRows) {
   await card.getByRole('button', { name: 'Assistant Sync' }).first().click()
@@ -34,11 +45,11 @@ async function uploadCsv(page, card, filename, content, expectedRows) {
 
 export async function run(runner, config) {
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     storageStatePath: config.hostStorageState,
   })
-  const bookName = `Vignette Import ${Date.now()}`
+  const bookName = `Imported House Catalog (${Date.now().toString(36).slice(-4)})`
   let songbook
   const { page } = host
 
@@ -55,23 +66,23 @@ export async function run(runner, config) {
     const basePreview = await uploadCsv(
       page,
       card,
-      'vignette-base-catalog.csv',
+      'house-catalog.csv',
       [
         'Artist,Title,Disc Code',
-        'Vignette Import Artist,Base Track One,VIG-BASE-001',
-        'Vignette Import Artist,Base Track Two,VIG-BASE-002',
-        'Vignette Import Artist,Base Track Three,VIG-BASE-003',
+        'Prince,Purple Rain,SC8100-01',
+        'Aretha Franklin,Respect,SC8100-02',
+        'Oasis,Wonderwall,SC8100-03',
       ].join('\n'),
       3
     )
     const noPriorJob = await firstJobLookup
     assert.equal(noPriorJob.status(), 404, 'A new songbook has no previous import job')
     assert.equal((await noPriorJob.text()).trim(), 'no import job')
-    await basePreview.getByText('Base Track One').waitFor()
+    await basePreview.getByText('Purple Rain').waitFor()
     await runner.snap(
       'import-preview-reviewed',
-      'Host reviews a parsed catalog file',
-      'A new book has no prior import job. Three locally generated CSV rows appear in the audit before submission.',
+      'Previewing parsed CSV tracks before uploading',
+      'The Upload Assistant parses CSV columns in the browser and previews every row before anything is imported.',
       ['host']
     )
     clearFirstJobLookup()
@@ -81,20 +92,20 @@ export async function run(runner, config) {
     const additivePreview = await uploadCsv(
       page,
       card,
-      'vignette-additive-update.csv',
+      'new-releases.csv',
       [
         'Artist,Title,Disc Code',
-        'Vignette Import Artist,Added by Second Import,VIG-ADD-001',
+        'a-ha,Take On Me,SC8200-01',
       ].join('\n'),
       1
     )
-    await additivePreview.getByText('Added by Second Import').waitFor()
+    await additivePreview.getByText('Take On Me').waitFor()
     const pruneMissing = page.getByRole('checkbox', { name: /Hide songs missing from this import/ })
     assert.equal(await pruneMissing.isChecked(), false, 'Additive sync is the default')
     await runner.snap(
       'additive-import-selected',
-      'Host leaves replacement pruning disabled',
-      'The default import intent is additive, so omitted tracks are retained.',
+      'Topping up a catalog with additive import',
+      'Leaving "Hide songs missing from this import" unchecked merges new songs into your existing songbook.',
       ['host']
     )
     await page.getByRole('button', { name: 'Import 1 Songs' }).click()
@@ -103,18 +114,18 @@ export async function run(runner, config) {
 
     await card.getByRole('button', { name: 'Manage Songs' }).click()
     for (const title of [
-      'Base Track One',
-      'Base Track Two',
-      'Base Track Three',
-      'Added by Second Import',
+      'Purple Rain',
+      'Respect',
+      'Wonderwall',
+      'Take On Me',
     ]) {
       await page.locator('.kj-sm-song-card').filter({ hasText: title }).waitFor()
     }
     assert.equal(await page.locator('.kj-sm-song-card').count(), 4)
     await runner.snap(
       'additive-import-preserves-catalog',
-      'Additive import keeps prior songs and adds the new track',
-      'All three original entries remain alongside the track from the second import.',
+      'Additive import keeps all existing tracks',
+      'All three original tracks stay in the songbook alongside Take On Me from the second CSV.',
       ['host']
     )
 
@@ -123,14 +134,14 @@ export async function run(runner, config) {
     const replacementPreview = await uploadCsv(
       page,
       card,
-      'vignette-replacement.csv',
+      'replacement-catalog.csv',
       [
         'Artist,Title,Disc Code',
-        'Vignette Replacement Artist,Replacement Track,VIG-REPLACE-001',
+        'Billy Joel,Piano Man,SC9000-01',
       ].join('\n'),
       1
     )
-    await replacementPreview.getByText('Replacement Track').waitFor()
+    await replacementPreview.getByText('Piano Man').waitFor()
     await page.getByRole('checkbox', { name: /Hide songs missing from this import/ }).check()
     let uploadsStarted = 0
     const countUploads = (request) => {
@@ -146,11 +157,11 @@ export async function run(runner, config) {
     await warning.dismiss()
     await cancelClick
     assert.equal(uploadsStarted, 0, 'Canceling the warning does not dispatch an import')
-    await replacementPreview.getByText('Replacement Track').waitFor()
+    await replacementPreview.getByText('Piano Man').waitFor()
     await runner.snap(
       'replacement-import-cancelled',
-      'Host reviews and cancels the replacement warning',
-      'A smaller replacement requires confirmation; cancel keeps the import preview open.',
+      'Cancelling a replacement warning protects the catalog',
+      'When a replacement file is smaller than the current book, cancelling the confirmation prompt leaves the preview open and changes nothing.',
       ['host']
     )
 
@@ -163,13 +174,13 @@ export async function run(runner, config) {
     page.off('request', countUploads)
     await card.getByText('1 song', { exact: true }).waitFor({ timeout: 60000 })
     await card.getByRole('button', { name: 'Manage Songs' }).click()
-    await page.locator('.kj-sm-song-card').filter({ hasText: 'Replacement Track' }).waitFor()
+    await page.locator('.kj-sm-song-card').filter({ hasText: 'Piano Man' }).waitFor()
     assert.equal(await page.locator('.kj-sm-song-card').count(), 1)
-    assert.equal(await page.locator('.kj-sm-song-card').filter({ hasText: 'Base Track One' }).count(), 0)
+    assert.equal(await page.locator('.kj-sm-song-card').filter({ hasText: 'Purple Rain' }).count(), 0)
     await runner.snap(
       'replacement-import-completed',
-      'Confirmed replacement publishes only the new catalog',
-      'The managed catalog contains the replacement track and no prior tracks.',
+      'Confirming replacement publishes only the new catalog',
+      'Once confirmed, the replacement import publishes Piano Man as the active catalog.',
       ['host']
     )
   } finally {

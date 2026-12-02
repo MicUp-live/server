@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run all Playwright vignettes and publish HTML workflow walkthroughs to web/public/docs/help"
+set -euo pipefail
+
+exec node scripts/vignettes/run.mjs --all --publish-docs "$@"

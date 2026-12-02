@@ -10,6 +10,7 @@
  * Users: the bootstrapped vignette host and an anonymous kiosk; the show is deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { DEFAULT_VENUE, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -17,10 +18,24 @@ import {
 } from '../lib/micup.mjs'
 
 export const name = 'kiosk-patron-session'
+export const meta = {
+  title: 'Venue Tablet Kiosk: Walk-Up Requests, Idle Reset & PIN Exit',
+  category: 'Venue Hardware',
+  order: 8,
+  audience: 'Venues & Hosts',
+  docsSection: 'stage-kiosk',
+  summary:
+    'Walk through Alice submitting a song on a shared venue tablet, the 45-second privacy reset clearing Bob\'s abandoned form, and KJ Trent unlocking the kiosk with the host PIN.',
+  cast: makeCast([
+    'trent',
+    { key: 'alice', role: 'Walk-Up Patron', description: 'Submits a song request on the venue tablet without using a phone.' },
+    { key: 'bob', role: 'Walk-Up Patron', description: 'Starts typing a request and walks away, triggering the 45-second idle reset.' },
+  ]),
+}
 
 export async function run(runner, config) {
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     storageStatePath: config.hostStorageState,
   })
@@ -30,7 +45,8 @@ export async function run(runner, config) {
   try {
     await ensureHostLoggedIn(host, { email: config.hostEmail, password: config.hostPassword })
     show = await createShowViaUI(host, {
-      venueName: 'Vignette Kiosk',
+      venueName: DEFAULT_VENUE,
+      showTitle: 'Walk-Up Kiosk Night',
       songbookName: config.songbookName,
       autoAccept: true,
       kioskPin: '2468',
@@ -46,11 +62,11 @@ export async function run(runner, config) {
 
     const request = kiosk.page.getByRole('dialog', { name: 'Request Song' })
     await request.waitFor({ state: 'visible' })
-    await request.locator('#kiosk-singer-name').fill('Patron One')
+    await request.locator('#kiosk-singer-name').fill('Alice')
     await runner.snap(
       'kiosk-request-sheet',
-      'A patron fills in the kiosk request',
-      'The kiosk Request Song sheet with the patron name entered.',
+      'Alice enters a request on the venue tablet',
+      'Tap a song on the kiosk to open the touchscreen Request Song sheet and enter the singer\'s name.',
       ['kiosk']
     )
     const submitResponse = kiosk.page.waitForResponse(
@@ -60,13 +76,13 @@ export async function run(runner, config) {
     const submitted = await submitResponse
     assert.equal(submitted.status(), 201, 'Kiosk request is accepted by the API')
     const payload = await submitted.json()
-    assert.equal(payload.singer_name, 'Patron One')
+    assert.equal(payload.singer_name, 'Alice')
     assert.equal(payload.song_title, 'Bohemian Rhapsody')
-    await kiosk.page.getByRole('heading', { name: "You're In Line, Patron One!" }).waitFor()
+    await kiosk.page.getByRole('heading', { name: "You're In Line, Alice!" }).waitFor()
     await runner.snap(
       'patron-request-success',
-      'Kiosk patron request shows success',
-      'Patron searched the catalog, submitted a song, and saw the success splash.',
+      'Kiosk confirms Alice is in line',
+      'Sending the request displays a clear confirmation screen for Alice while routing her song straight to Trent\'s queue.',
       ['host', 'kiosk']
     )
 
@@ -78,10 +94,10 @@ export async function run(runner, config) {
     await song.waitFor({ state: 'visible', timeout: 15000 })
     await song.click()
     const secondRequest = kiosk.page.getByRole('dialog', { name: 'Request Song' })
-    await secondRequest.locator('#kiosk-singer-name').fill('Patron Two')
+    await secondRequest.locator('#kiosk-singer-name').fill('Bob')
     await kiosk.page.waitForFunction(
       () => !document.querySelector('[aria-labelledby="kiosk-request-title"]') ||
-        document.querySelector('#kiosk-singer-name')?.value === 'Patron Two',
+        document.querySelector('#kiosk-singer-name')?.value === 'Bob',
       null,
       { timeout: 5000 }
     )
@@ -93,8 +109,8 @@ export async function run(runner, config) {
     )
     await runner.snap(
       'idle-session-reset',
-      'Kiosk resets after patron inactivity',
-      'The 45-second idle timeout cleared the second patron search and request form.',
+      '45-second inactivity timer clears Bob\'s abandoned search',
+      'If a patron walks away mid-request, the kiosk automatically closes the sheet and clears the search bar after 45 seconds.',
       ['kiosk']
     )
 
@@ -104,8 +120,8 @@ export async function run(runner, config) {
     await exitModal.locator('#kiosk-exit-pin').fill('2468')
     await runner.snap(
       'kiosk-exit-pin',
-      'The host enters the kiosk exit PIN',
-      'Exit Kiosk Mode asks for the host PIN before unlocking.',
+      'Trent enters the host PIN to exit Kiosk Mode',
+      'Leaving the locked kiosk screen requires the show\'s configured 4-digit host PIN.',
       ['kiosk']
     )
     const pinResponse = kiosk.page.waitForResponse(
@@ -115,7 +131,7 @@ export async function run(runner, config) {
     const verified = await pinResponse
     assert.equal(verified.status(), 204, 'Configured host PIN exits kiosk mode')
     await kiosk.page.waitForURL((url) => url.pathname === '/')
-    await runner.snap('pin-unlocked', 'Host PIN exits kiosk mode', 'The configured host PIN returned the tablet to navigation.', ['kiosk'])
+    await runner.snap('pin-unlocked', 'Unlocking returns the tablet to standard navigation', 'Once the PIN is verified, the tablet exits kiosk lockdown.', ['kiosk'])
   } finally {
     if (show && !config.keepEvent) {
       await hostDeleteEventViaApi(host, show.eventId, Array.from(runner.actors.values()))

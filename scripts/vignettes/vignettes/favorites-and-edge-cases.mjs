@@ -11,6 +11,7 @@
  *
  * Users: the bootstrapped vignette host and singer plus anonymous guests; the show is deleted at the end.
  */
+import { DEFAULT_VENUE, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -32,6 +33,20 @@ import {
 export const name = 'favorites-and-edge-cases'
 export const description =
   'Validates cross-device account-synced favorites, shared-device logout isolation, custom write-in requests, and singer self-cancellation.'
+export const meta = {
+  title: 'Cross-Device Favorites, Custom Write-Ins & Self-Cancellation',
+  category: 'Singer Features',
+  order: 9,
+  audience: 'Singers & Hosts',
+  docsSection: 'singers',
+  summary:
+    'See how Alice stars a song on her phone and sees it sync to a second device and her Favorites page, how signing out clears shared-device storage, and how Bob submits and cancels a custom write-in.',
+  cast: makeCast([
+    'trent',
+    { key: 'alice', role: 'Signed-In Singer (2 Devices)', description: 'Stars a favorite on her phone, checks her second device, and signs out cleanly.' },
+    { key: 'bob', role: 'Guest Singer', description: 'Submits a custom write-in for an unlisted song and later cancels it from his Queue drawer.' },
+  ]),
+}
 
 export async function run(runner, config) {
   const {
@@ -50,14 +65,14 @@ export async function run(runner, config) {
   }
 
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     authenticated: true,
     storageStatePath: hostStorageState,
   })
 
   const singerAuthA = await runner.addActor('singer-auth-a', {
-    label: 'Singer 1 Device A (Mobile)',
+    label: 'Alice · Phone',
     role: 'mobile',
     authenticated: Boolean(singerAuthStorageState || (singerAuthEmail && singerAuthPassword)),
     storageStatePath: singerAuthStorageState,
@@ -65,13 +80,13 @@ export async function run(runner, config) {
 
   // Device B starts as a brand-new isolated context with empty storage to test cross-device sync
   const singerAuthB = await runner.addActor('singer-auth-b', {
-    label: 'Singer 1 Device B (Isolated Mobile)',
+    label: 'Alice · Second Device',
     role: 'mobile',
     authenticated: false,
   })
 
   const singerGuest = await runner.addActor('singer-guest', {
-    label: 'Singer 2 (Guest Mobile)',
+    label: 'Bob · Phone',
     role: 'mobile',
     authenticated: false,
   })
@@ -100,7 +115,8 @@ export async function run(runner, config) {
 
     // 2. Host creates show with write-ins allowed and manual staging approval
     createdEvent = await createShowViaUI(host, {
-      venueName: 'Vignette Edge Lounge',
+      venueName: DEFAULT_VENUE,
+      showTitle: 'Saturday Request Night',
       songbookName,
       autoAccept: false,
       allowWriteIns: true,
@@ -108,20 +124,20 @@ export async function run(runner, config) {
 
     await runner.snap(
       'show-created-with-write-ins',
-      'Host launched show with write-ins enabled',
-      `Event ${createdEvent.eventId} (join code: ${createdEvent.joinCode}) launched with allow_write_ins=true.`,
+      'Trent enables Write-In requests for the show',
+      `Saturday Request Night (${createdEvent.joinCode}) opens with custom write-in requests enabled so singers can ask for unlisted songs.`,
       ['host']
     )
 
-    // 3. Singer 1 (Device A) joins show and favorites a song from the catalog
+    // 3. Alice (Device A) joins show and favorites a song from the catalog
     await singerJoinShow(singerAuthA, createdEvent.joinCode)
 
     // 3a. Open the request sheet for the first catalog song and capture it, then close without submitting
     const requestSheet = await singerOpenRequestSheet(singerAuthA, 0)
     await runner.snap(
       'request-sheet-open',
-      'Singer opened the song request sheet',
-      'Request sheet for the first catalog song: name, key, notes and the cyan submit action. Closed without submitting.',
+      'Alice opens the song request sheet',
+      'Tapping Request opens the bottom sheet with singer name, pitch transposition buttons, quick notes, and submission action.',
       ['singer-auth-a']
     )
     if (!(await requestSheet.locator('button[type="submit"]').first().isVisible().catch(() => false))) {
@@ -193,10 +209,10 @@ export async function run(runner, config) {
 
     await runner.snap(
       'singer-device-a-favorites',
-      'Singer 1 favorited track on Device A',
+      'Alice stars a favorite song on her phone',
       favorited.alreadyFavorite
-        ? `Singer 1 already had "${favorited.title}" saved; the vignette left favorites unchanged.`
-        : `Singer 1 favorited "${favorited.title}" on Device A; verified localStorage and account sync PUT 200 OK.`,
+        ? `Alice already has "${favorited.title}" saved to her favorites.`
+        : `Alice stars "${favorited.title}" on her phone, saving it locally and syncing it to her account.`,
       ['host', 'singer-auth-a']
     )
 
@@ -255,8 +271,8 @@ export async function run(runner, config) {
 
       await runner.snap(
         'device-b-cross-device-sync',
-        'Device B loaded account-synced favorites',
-        `Singer 1 logged into an isolated second device and verified "${favorited?.title || 'track'}" synced from cloud account.`,
+        'Favorites sync automatically to Alice\'s second device',
+        `Signing into a fresh browser on a second device loads "${favorited?.title || 'her saved track'}" straight from Alice's account.`,
         ['singer-auth-a', 'singer-auth-b']
       )
     }
@@ -268,13 +284,13 @@ export async function run(runner, config) {
       await singerAuthB.page.getByText(favorited.title).first().waitFor({ timeout: 15000 })
       await runner.snap(
         'favorites-page',
-        'Device B opens the Favorites page',
-        `The account's saved repertoire, including "${favorited.title}", is on /favorites with no show open.`,
+        'Viewing saved repertoire on the Favorites page',
+        `Alice can also review her starred songs—including "${favorited.title}"—at /favorites even when no show is open.`,
         ['singer-auth-b']
       )
     }
 
-    // 5. Singer 1 logs out on Device A — verify shared-device isolation (favorites cleared)
+    // 5. Alice logs out on Device A — shared-device isolation clears local favorites
     if (singerAuthA.authenticated) {
       await logoutViaUI(singerAuthA)
       // Check that local storage favorites were purged
@@ -296,8 +312,8 @@ export async function run(runner, config) {
 
       await runner.snap(
         'device-a-logout-isolation',
-        'Device A logged out with local favorites cleared',
-        'Verified shared-device security: logging out wipes device-local favorites store.',
+        'Signing out clears saved favorites from the device',
+        'Signing out on a shared phone wipes local favorites so the next singer starts with a clean slate.',
         ['singer-auth-a']
       )
     }
@@ -308,8 +324,8 @@ export async function run(runner, config) {
       searchQuery: 'Ziggy Stardust Unplugged',
       songTitle: 'Ziggy Stardust (Acoustic)',
       artistName: 'David Bowie',
-      singerName: 'Ziggy (Guest)',
-      note: 'Custom write-in request test',
+      singerName: 'Bob',
+      note: 'Acoustic version if you have it!',
     })
 
     if (!writeInResult.ok) {
@@ -323,8 +339,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'custom-write-in-submitted',
-      'Guest singer submitted custom write-in request',
-      'Searched unlisted track, clicked "Request as Write-In", and submitted with artist and screen name.',
+      'Bob submits a custom Write-In request',
+      'When a song is missing from the catalog, Bob clicks Request as Write-In and fills in the title, artist, and his name.',
       ['singer-guest']
     )
 
@@ -334,8 +350,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'host-sees-write-in',
-      'Host verifies write-in request in Staging Inbox',
-      'Host views Staging Inbox containing the custom write-in request with Write-In badge.',
+      'Trent spots Bob\'s Write-In in the Staging Inbox',
+      'Custom write-ins arrive in Staging clearly tagged with a Write-In badge and quick search link.',
       ['host', 'singer-guest']
     )
 
@@ -345,8 +361,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'singer-self-cancellation',
-      'Singer cancelled pending request from Queue modal',
-      'Guest singer clicked Cancel (✕) on pending request; verified client-side cancellation toast.',
+      'Bob cancels his own pending request',
+      'Singers can change their mind anytime before singing by opening the Queue drawer and clicking Cancel.',
       ['singer-guest']
     )
 
@@ -366,8 +382,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'host-verified-cancellation',
-      'Host verifies request cancelled and logged in History',
-      'Host views History tab displaying the singer-cancelled request with Cancelled badge.',
+      'Cancelled requests clear from Staging and appear in History',
+      'Trent\'s Staging Inbox stays tidy and the History tab records that Bob cancelled his request.',
       ['host']
     )
   } finally {

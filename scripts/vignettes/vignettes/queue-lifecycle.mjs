@@ -13,6 +13,7 @@
  * Users: the bootstrapped vignette host and singer plus anonymous guests; the show is deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { DEFAULT_SHOW_TITLE, DEFAULT_VENUE, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -34,6 +35,16 @@ import {
 export const name = 'queue-lifecycle'
 export const description =
   'Full show lifecycle with Desktop Host, TV Stage Display, 1 Logged-in Mobile Singer, and 2 Guest Mobile Singers.'
+export const meta = {
+  title: 'Running a Live Karaoke Night (Start to Last Call)',
+  category: 'Host Operations',
+  order: 3,
+  audience: 'Hosts (KJs)',
+  docsSection: 'kj-guide',
+  summary:
+    'Follow KJ Trent from launching Friday Night Karaoke with manual staging approval through triaging requests, calling Alice and Bob to stage, broadcasting a shout-out, pausing requests, and closing the show.',
+  cast: makeCast(['trent', 'alice', 'bob', 'charlie']),
+}
 
 export async function run(runner, config) {
   const {
@@ -48,33 +59,32 @@ export async function run(runner, config) {
   } = config
 
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     authenticated: true,
     storageStatePath: hostStorageState,
   })
 
   const singerAuth = await runner.addActor('singer-auth', {
-    label: 'Singer 1 (Logged-In Mobile)',
+    label: 'Alice · Phone',
     role: 'mobile',
     authenticated: Boolean(singerAuthStorageState || (singerAuthEmail && singerAuthPassword)),
     storageStatePath: singerAuthStorageState,
   })
 
   const singerGuest1 = await runner.addActor('singer-guest-1', {
-    label: 'Singer 2 (Guest Mobile)',
+    label: 'Bob · Phone',
     role: 'mobile',
     authenticated: false,
   })
 
   const singerGuest2 = await runner.addActor('singer-guest-2', {
-    label: 'Singer 3 (Guest Mobile)',
+    label: 'Charlie · Phone',
     role: 'mobile',
-    authenticated: false,
   })
 
   const stage = await runner.addActor('stage', {
-    label: 'Stage TV Display',
+    label: 'Stage TV',
     role: 'stage',
     authenticated: false,
   })
@@ -101,17 +111,18 @@ export async function run(runner, config) {
       })
     }
 
-    // 2. Host creates temporary show (manual staging approval to test Staging Inbox)
+    // 2. Host creates show (manual staging approval to review requests in Staging Inbox)
     createdEvent = await createShowViaUI(host, {
-      venueName: 'Vignette Test Lounge',
+      venueName: DEFAULT_VENUE,
+      showTitle: DEFAULT_SHOW_TITLE,
       songbookName,
       autoAccept: false,
     })
 
     await runner.snap(
       'show-created',
-      'Host launched temporary show',
-      `Event ${createdEvent.eventId} (join code: ${createdEvent.joinCode}) created with manual staging approval.`,
+      'Trent launches Friday Night Karaoke',
+      `Trent opens the live queue at ${DEFAULT_VENUE} with show code ${createdEvent.joinCode} and manual request approval enabled.`,
       ['host']
     )
 
@@ -127,17 +138,17 @@ export async function run(runner, config) {
 
     await runner.snap(
       'singers-joined',
-      'Mobile singers & Stage TV joined show',
-      'All 3 mobile singers loaded the public catalog via /e/<code>; Stage TV opened /stage/event/<id>.',
+      'Singers open the songbook and Stage TV comes online',
+      'Alice, Bob, and Charlie join with the show code while the Stage TV displays the join QR and live rotation board.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1', 'singer-guest-2']
     )
 
     // 4. Singers submit songs (spaced slightly to stay well under 12/min per-IP limit)
     const s1 = await singerSubmitSong(singerAuth, {
       searchQuery: 'Bohemian',
-      singerName: 'Alex Member',
+      singerName: 'Alice',
       songIndex: 0,
-      note: 'Logged-in singer request',
+      note: 'Birthday celebration!',
     })
     if (singerAuth.authenticated && !s1.prefilledName) {
       runner.recordFinding({
@@ -152,14 +163,14 @@ export async function run(runner, config) {
         severity: 'high',
         category: 'flow.submit_failed',
         actor: 'singer-auth',
-        message: `Singer 1 song submission failed with HTTP ${s1.status}`,
+        message: `Alice song submission failed with HTTP ${s1.status}`,
       })
     }
 
     await new Promise((r) => setTimeout(r, 1200))
     const s2 = await singerSubmitSong(singerGuest1, {
       searchQuery: 'Jolene',
-      singerName: 'Jordan (Guest)',
+      singerName: 'Bob',
       songIndex: 0,
       keyShift: '+1',
       useQuickNote: '1st time',
@@ -169,7 +180,7 @@ export async function run(runner, config) {
         severity: 'high',
         category: 'flow.submit_failed',
         actor: 'singer-guest-1',
-        message: `Singer 2 song submission failed with HTTP ${s2.status}`,
+        message: `Bob song submission failed with HTTP ${s2.status}`,
       })
     }
     assert.equal(s2.payload?.key_change, 1, 'Singer-selected pitch is persisted in the request')
@@ -177,16 +188,16 @@ export async function run(runner, config) {
     await new Promise((r) => setTimeout(r, 1200))
     const s3 = await singerSubmitSong(singerGuest2, {
       searchQuery: 'Africa',
-      singerName: 'Casey (Guest)',
+      singerName: 'Charlie',
       songIndex: 0,
-      note: 'Testing decline flow',
+      note: 'Crowd favorite!',
     })
     if (!s3.ok) {
       runner.recordFinding({
         severity: 'high',
         category: 'flow.submit_failed',
         actor: 'singer-guest-2',
-        message: `Singer 3 song submission failed with HTTP ${s3.status}`,
+        message: `Charlie song submission failed with HTTP ${s3.status}`,
       })
     }
 
@@ -194,7 +205,7 @@ export async function run(runner, config) {
     await waitForPollingSync(6800)
     await hostSelectTab(host, 'staging')
 
-    // Open queue modal on Singer 1 to inspect how pending status appears on mobile
+    // Open queue modal on Alice to inspect how pending status appears on mobile
     await singerOpenQueueModal(singerAuth).catch((err) => {
       runner.recordFinding({
         severity: 'medium',
@@ -206,22 +217,22 @@ export async function run(runner, config) {
 
     await runner.snap(
       'requests-in-staging',
-      '3 requests arrived in Host Staging Inbox',
-      'Host views Staging tab; Singer 1 has Queue modal open; Singers 2 & 3 view catalog header status.',
+      'Requests arrive in the Host Staging Inbox',
+      'All three requests appear in Staging for Trent to review while Alice checks her pending request status in the Queue drawer.',
       ['host', 'singer-auth', 'singer-guest-1', 'singer-guest-2']
     )
 
     await singerCloseQueueModal(singerAuth)
 
-    // 5. Host triages Staging: Accept Singer 1 & Singer 2, Decline Singer 3 with reason
-    const s1Label = s1.prefilledName || 'Alex (Member)'
+    // 5. Host triages Staging: Accept Alice & Bob, Decline Charlie with reason
+    const s1Label = s1.prefilledName || 'Alice'
     await hostActionOnSingerCard(host, s1Label, 'Accept')
-    await hostActionOnSingerCard(host, 'Jordan (Guest)', 'Accept')
-    await hostDeclineSingerCard(host, 'Casey (Guest)', 'Already sung recently — pick another!', {
+    await hostActionOnSingerCard(host, 'Bob', 'Accept')
+    await hostDeclineSingerCard(host, 'Charlie', 'Already sung recently — pick another!', {
       onFilled: () => runner.snap(
         'decline-reason',
-        'Host declines a request with a reason',
-        'The Decline dialog carries the reason the singer will see.',
+        'Declining a request with feedback for the singer',
+        'Trent enters a clear decline reason so Charlie sees why his request was skipped.',
         ['host']
       ),
     })
@@ -234,21 +245,21 @@ export async function run(runner, config) {
 
     await runner.snap(
       'after-triage',
-      'Host accepted 2 singers & declined 1 with reason',
-      'Host views Active Queue; Singer 3 (declined) opens Queue modal to check decline visibility.',
+      'Trent accepts Alice and Bob, and declines Charlie',
+      'Alice and Bob move into the Active Queue and onto the Stage TV while Charlie sees the decline note on his phone.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1', 'singer-guest-2']
     )
 
     await singerCloseQueueModal(singerGuest2)
 
-    // 6. Host calls Singer 1 to stage
+    // 6. Host calls Alice to stage
     await hostActionOnSingerCard(host, s1Label, 'Call to Stage')
     await waitForPollingSync(6800)
 
     await runner.snap(
       'called-to-stage',
-      'Singer 1 Called to Stage, Singer 2 On Deck',
-      'Verify Singer 1 sees ON STAGE, Singer 2 sees On Deck / #2, and Stage TV updates.',
+      'Alice is called to stage and Bob is On Deck',
+      'Alice gets an ON STAGE banner, Bob sees he is On Deck (#2 in line), and the Stage TV highlights Alice.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1']
     )
 
@@ -256,8 +267,8 @@ export async function run(runner, config) {
     await hostBroadcastAnnouncement(host, 'Last call for karaoke requests in 15 minutes!', {
       onFilled: () => runner.snap(
         'announcement-drafted',
-        'Host drafts a shout-out',
-        'The Shout Out modal holds the last-call message before it is broadcast.',
+        'Drafting a room-wide shout-out',
+        'Trent writes a last-call announcement in the Shout Out modal before broadcasting it.',
         ['host']
       ),
     })
@@ -265,8 +276,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'announcement-live',
-      'Host broadcast live announcement',
-      'Verify announcement banner renders cleanly without overflow on mobile and Stage TV.',
+      'Broadcasting a live announcement across all screens',
+      'The shout-out banner appears simultaneously on the Stage TV and every singer\'s phone.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1']
     )
 
@@ -276,21 +287,21 @@ export async function run(runner, config) {
 
     await runner.snap(
       'show-paused',
-      'Host paused incoming requests',
-      'Verify mobile singers see paused state and request buttons are clearly disabled.',
+      'Pausing incoming song requests',
+      'Trent pauses new requests near last call; singers can still browse the catalog while request buttons show the paused state.',
       ['host', 'stage', 'singer-guest-1', 'singer-guest-2']
     )
 
-    // 9. Host resumes, marks Singer 1 Done, calls Singer 2 to stage
+    // 9. Host resumes, marks Alice Done, calls Bob to stage
     await hostTogglePause(host, 'resume')
     await hostActionOnSingerCard(host, s1Label, 'Done')
-    await hostActionOnSingerCard(host, 'Jordan (Guest)', 'Call to Stage')
+    await hostActionOnSingerCard(host, 'Bob', 'Call to Stage')
     await waitForPollingSync(6800)
 
     await runner.snap(
       'rotation-advanced',
-      'Singer 1 completed, Singer 2 Called to Stage',
-      'Verify rotation advanced cleanly on Host, Stage TV, and both singers.',
+      'Completing Alice\'s turn and calling Bob to stage',
+      'Trent resumes the show, marks Alice Done, and calls Bob to the stage; all screens advance together.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1']
     )
 
@@ -298,8 +309,8 @@ export async function run(runner, config) {
     await hostSelectTab(host, 'history')
     await runner.snap(
       'host-history',
-      'Host History tab (completed + declined)',
-      'Verify completed and declined requests appear accurately in History.',
+      'Reviewing completed and declined songs in History',
+      'The History tab logs Alice\'s completed performance alongside Charlie\'s declined request.',
       ['host']
     )
 
@@ -316,8 +327,8 @@ export async function run(runner, config) {
       assert.equal(await close.evaluate(button => button === document.activeElement), true)
       await runner.snap(
         'end-show-confirmation',
-        'The host confirms closing the queue',
-        'End show opens a confirmation sheet with a Cancel action.',
+        'Confirming before closing the show',
+        'Ending a show opens a confirmation dialog so a host never closes the queue by accident.',
         ['host']
       )
       await confirmation.getByRole('button', { name: 'Cancel' }).click()
@@ -357,8 +368,8 @@ export async function run(runner, config) {
 
     await runner.snap(
       'show-ended',
-      'Host ended the show',
-      'Verify ended-show UX on Host, Stage TV, and mobile singers.',
+      'Closing the show for the night',
+      'Once confirmed, the host dashboard, Stage TV, and singer phones all transition to the ended state.',
       ['host', 'stage', 'singer-auth', 'singer-guest-1']
     )
   } finally {

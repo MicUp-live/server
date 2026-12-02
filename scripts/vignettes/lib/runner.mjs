@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { renderWalkthroughHtml } from './walkthrough-html.mjs'
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
@@ -71,18 +72,20 @@ async function settleAnimations(page) {
 }
 
 export class VignetteRunner {
-  constructor({ baseUrl, outDir, headed = false, slowMo = 0, vignetteName = 'vignette' }) {
+  constructor({ baseUrl, outDir, headed = false, slowMo = 0, vignetteName = 'vignette', vignetteMeta = null }) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
     this.outDir = outDir
     this.headed = headed
     this.slowMo = slowMo
     this.vignetteName = vignetteName
+    this.vignetteMeta = vignetteMeta
     this.browser = null
     this.actors = new Map()
     this.beats = []
     this.findings = []
     this.pendingResponses = new Set()
     this.expectedFailures = []
+    this.publicRequestTimestamps = []
     this.startedAt = new Date().toISOString()
     this.beatCounter = 0
   }
@@ -169,6 +172,14 @@ export class VignetteRunner {
     })
 
     page.on('response', (res) => {
+      try {
+        if (
+          res.request().method() === 'POST' &&
+          /\/events\/[^/]+\/requests$/.test(new URL(res.url()).pathname)
+        ) {
+          this.publicRequestTimestamps.push(Date.now())
+        }
+      } catch {}
       const pending = this._inspectResponse(actor, res)
       this.pendingResponses.add(pending)
       pending.finally(() => this.pendingResponses.delete(pending))
@@ -353,13 +364,21 @@ export class VignetteRunner {
       const fullPath = path.join(this.outDir, relPath)
       try {
         await settleAnimations(actor.page)
-        await actor.page.screenshot({ path: fullPath, fullPage: false })
+        await actor.page.screenshot({
+          path: fullPath,
+          fullPage: false,
+          animations: 'disabled',
+          timeout: 30000,
+        })
+        const preset = VIEWPORTS[actor.role] || VIEWPORTS.mobile
         shots.push({
           actorId: actor.id,
           label: actor.label,
           role: actor.role,
           authenticated: actor.authenticated,
           url: actor.page.url(),
+          width: preset.viewport.width,
+          height: preset.viewport.height,
           file: relPath,
         })
       } catch (err) {
@@ -387,6 +406,7 @@ export class VignetteRunner {
     while (this.pendingResponses.size) await Promise.all(this.pendingResponses)
     const report = {
       vignette: this.vignetteName,
+      meta: this.vignetteMeta,
       baseUrl: this.baseUrl,
       startedAt: this.startedAt,
       finishedAt: new Date().toISOString(),
@@ -411,7 +431,7 @@ export class VignetteRunner {
     fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2))
 
     const htmlPath = path.join(this.outDir, 'storyboard.html')
-    fs.writeFileSync(htmlPath, renderStoryboardHtml(report))
+    fs.writeFileSync(htmlPath, renderWalkthroughHtml(report, { mode: 'test', meta: this.vignetteMeta }))
 
     return { jsonPath, htmlPath, report }
   }
@@ -422,120 +442,4 @@ export class VignetteRunner {
       this.browser = null
     }
   }
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-function renderStoryboardHtml(report) {
-  const findingsRows = report.findings.length
-    ? report.findings
-        .map(
-          (f) => `<tr class="sev-${escapeHtml(f.severity)}">
-            <td><span class="pill pill-${escapeHtml(f.severity)}">${escapeHtml(f.severity)}</span></td>
-            <td>#${f.beat}</td>
-            <td><code>${escapeHtml(f.actor)}</code></td>
-            <td><code>${escapeHtml(f.category)}</code></td>
-            <td>${escapeHtml(f.message)}</td>
-          </tr>`
-        )
-        .join('\n')
-    : `<tr><td colspan="5" class="muted">No automated errors or layout overflows detected.</td></tr>`
-
-  const beatsHtml = report.beats
-    .map((beat) => {
-      const cards = beat.shots
-        .map(
-          (shot) => `<figure class="shot shot-${escapeHtml(shot.role)}">
-            <figcaption>
-              <strong>${escapeHtml(shot.label)}</strong>
-              <span class="meta">${escapeHtml(shot.role)} · ${shot.authenticated ? 'logged-in' : 'guest'}</span>
-              <div class="url">${escapeHtml(shot.url)}</div>
-            </figcaption>
-            <a href="${escapeHtml(shot.file)}" target="_blank">
-              <img src="${escapeHtml(shot.file)}" alt="${escapeHtml(beat.title)} - ${escapeHtml(shot.label)}" loading="lazy" />
-            </a>
-          </figure>`
-        )
-        .join('\n')
-
-      return `<section class="beat" id="beat-${beat.index}">
-        <div class="beat-header">
-          <h2>Beat ${String(beat.index).padStart(2, '0')}: ${escapeHtml(beat.title)}</h2>
-          ${beat.notes ? `<p class="notes">${escapeHtml(beat.notes)}</p>` : ''}
-        </div>
-        <div class="shot-grid">${cards}</div>
-      </section>`
-    })
-    .join('\n')
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MicUp Vignette: ${escapeHtml(report.vignette)}</title>
-  <style>
-    :root { color-scheme: dark; --bg: #0f1117; --card: #171a24; --border: #2a2f3f; --text: #e8ecf4; --muted: #9aa4b8; }
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    header { margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
-    h1 { margin: 0 0 8px; font-size: 1.5rem; }
-    .meta-bar { color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 16px; }
-    .summary { display: flex; gap: 12px; margin: 16px 0 24px; flex-wrap: wrap; }
-    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; }
-    .stat strong { font-size: 1.25rem; display: block; }
-    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 32px; font-size: 0.88rem; }
-    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { background: #1e2230; color: var(--muted); font-weight: 600; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
-    .pill-high { background: rgba(239,68,68,.2); color: #f87171; }
-    .pill-medium { background: rgba(245,158,11,.2); color: #fbbf24; }
-    .pill-info { background: rgba(99,102,241,.2); color: #a5b4fc; }
-    .beat { margin-bottom: 36px; border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: var(--card); }
-    .beat-header h2 { margin: 0 0 6px; font-size: 1.15rem; }
-    .notes { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
-    .shot-grid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-    .shot { margin: 0; background: #0b0d12; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-    .shot-host, .shot-stage { flex: 1 1 540px; max-width: 680px; }
-    .shot-mobile { flex: 0 1 250px; max-width: 260px; }
-    .shot figcaption { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
-    .shot .meta { color: var(--muted); margin-left: 6px; font-size: 0.75rem; }
-    .shot .url { color: var(--muted); font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-    .shot img { display: block; width: 100%; height: auto; }
-    .muted { color: var(--muted); }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>MicUp.live Vignette Storyboard: ${escapeHtml(report.vignette)}</h1>
-    <div class="meta-bar">
-      <span>Target: <strong>${escapeHtml(report.baseUrl)}</strong></span>
-      <span>Started: ${escapeHtml(report.startedAt)}</span>
-      <span>Finished: ${escapeHtml(report.finishedAt)}</span>
-    </div>
-  </header>
-
-  <div class="summary">
-    <div class="stat"><strong>${report.summary.beats}</strong>Beats</div>
-    <div class="stat"><strong>${report.summary.high}</strong>High Findings</div>
-    <div class="stat"><strong>${report.summary.medium}</strong>Medium Findings</div>
-    <div class="stat"><strong>${report.summary.info}</strong>Info Notes</div>
-  </div>
-
-  <h2>Automated Findings &amp; Pain Points</h2>
-  <table>
-    <thead><tr><th>Severity</th><th>Beat</th><th>Actor</th><th>Category</th><th>Detail</th></tr></thead>
-    <tbody>${findingsRows}</tbody>
-  </table>
-
-  <h2>Beat-by-Beat Storyboard</h2>
-  ${beatsHtml}
-</body>
-</html>`
 }

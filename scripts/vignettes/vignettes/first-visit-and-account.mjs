@@ -22,11 +22,25 @@
  */
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
+import { makeCast } from '../lib/cast.mjs'
 import { blockNonLocalRequests, cleanupTemporaryAccount } from './account-privacy.mjs'
 
 export const name = 'first-visit-and-account'
 export const description =
   'Landing, Why MicUp, Docs and 404 for a visitor; registration, email verification states, profile menu, passkeys, favorites, the host-mode gate, empty songbook library and developer keys for a new account; forgot and reset password.'
+export const meta = {
+  title: 'First Visit, Account Setup, Passkeys & Password Recovery',
+  category: 'Getting Started',
+  order: 1,
+  audience: 'New Singers & Hosts',
+  docsSection: 'quickstart',
+  summary:
+    'Follow Bob as a first-time visitor exploring MicUp, and Alice as she creates an account, registers a passkey, switches into Host Mode, and checks password recovery.',
+  cast: makeCast([
+    { key: 'alice', role: 'New Account (Desktop)', description: 'Creates a singer account, adds a passkey, and turns on Host Mode.' },
+    { key: 'bob', role: 'Visitor (Phone)', description: 'Explores the landing page, docs, and password reset flow while signed out.' },
+  ]),
+}
 
 async function openProfileItem(actor, itemId) {
   const { page } = actor
@@ -59,22 +73,22 @@ async function registerPasskey(runner, actor) {
     })
     const dialog = page.getByRole('dialog', { name: /Passkeys/ })
     await dialog.getByRole('button', { name: 'Add Passkey for This Device' }).click()
-    await dialog.getByPlaceholder('Device or key name').fill('Vignette Passkey')
+    await dialog.getByPlaceholder('Device or key name').fill("Alice's Laptop")
     const registration = page.waitForResponse((res) =>
       new URL(res.url()).pathname.endsWith('/api/v1/auth/passkey/register-verify') && res.request().method() === 'POST'
     )
     await dialog.getByRole('button', { name: 'Register Passkey' }).click()
     const result = await registration
     assert.ok(result.ok(), `Passkey registration succeeds (${result.status()})`)
-    await dialog.getByText('Vignette Passkey', { exact: true }).waitFor()
+    await dialog.getByText("Alice's Laptop", { exact: true }).waitFor()
 
     await closeDialog(page, 'passkey-modal-title')
     await openProfileItem(actor, 'btn-profile-passkeys')
-    await dialog.getByText('Vignette Passkey', { exact: true }).waitFor()
+    await dialog.getByText("Alice's Laptop", { exact: true }).waitFor()
     await runner.snap(
       'passkey-registered',
-      'The singer registers a passkey',
-      'The browser authenticator creates a passkey and the saved name is visible after reopening the manager.',
+      'Alice saves a passkey on her device',
+      'Her browser creates a passkey and the saved device name appears when reopening Passkeys & Biometrics.',
       [actor.id]
     )
   } finally {
@@ -88,15 +102,16 @@ export async function run(runner) {
     throw new Error('first-visit-and-account registers a disposable account and runs only against a local stack')
   }
 
-  const visitor = await runner.addActor('visitor', { label: 'Visitor (Mobile, signed out)', role: 'mobile' })
-  const newcomer = await runner.addActor('newcomer', { label: 'New account (Desktop)', role: 'host' })
+  const visitor = await runner.addActor('visitor', { label: 'Bob · Visitor Phone', role: 'mobile' })
+  const newcomer = await runner.addActor('newcomer', { label: 'Alice · Desktop', role: 'host' })
   const blockedOrigins = new Set()
   await blockNonLocalRequests(visitor.context, blockedOrigins)
   await blockNonLocalRequests(newcomer.context, blockedOrigins)
 
   const tag = crypto.randomBytes(6).toString('hex')
-  const email = `vignette-newcomer-${tag}@example.test`
-  const password = `Vignette!${crypto.randomBytes(16).toString('base64url')}`
+  const shortTag = tag.slice(0, 4)
+  const email = `alice+demo-${shortTag}@example.test`
+  const password = `MicUp!${crypto.randomBytes(16).toString('base64url')}`
   let created = false
 
   try {
@@ -107,46 +122,44 @@ export async function run(runner) {
     await newcomer.page.getByTestId('home-entry-card').waitFor()
     await runner.snap(
       'landing',
-      'A visitor lands on MicUp',
-      'Phone and desktop landing: one show-code field and the solid Open Songbook action.',
+      'Bob and Alice open the MicUp home page',
+      'Both phone and desktop views center on a single show-code box so singers can jump straight into a songbook.',
       ['visitor', 'newcomer']
     )
 
     await newcomer.page.goto('/why', { waitUntil: 'domcontentloaded' })
     await newcomer.page.locator('#why-title').waitFor()
     await visitor.page.goto('/docs/singers', { waitUntil: 'domcontentloaded' })
+    await visitor.page.waitForURL(/\/docs\/help\/singers\.html/, { timeout: 10000 })
     await visitor.page.getByRole('heading', { name: /Singer Experience/ }).first().waitFor()
-    await visitor.page.waitForFunction(() => {
-      const section = document.getElementById('singers')
-      return section && Math.abs(section.getBoundingClientRect().top) < 320
-    }, null, { timeout: 10000 })
     await runner.snap(
       'why-and-docs',
-      'The visitor reads Why MicUp and the singer docs',
-      'Desktop: the Why MicUp page. Phone: /docs/singers opens straight to the Singer Experience section.',
+      'Reading Why MicUp and the singer documentation',
+      'Alice reads the Why MicUp overview on desktop while Bob opens the Singer Experience guide on mobile.',
       ['newcomer', 'visitor']
     )
 
     await visitor.page.goto('/docs', { waitUntil: 'domcontentloaded' })
-    await visitor.page.getByRole('heading', { name: /Quick Start/ }).first().waitFor()
+    await visitor.page.waitForURL(/\/docs\/help\/index\.html/, { timeout: 10000 })
+    await visitor.page.getByRole('heading', { name: /MicUp\.live Help Center/ }).first().waitFor()
     await newcomer.page.goto(`/no-such-page-${tag}`, { waitUntil: 'domcontentloaded' })
     await newcomer.page.getByRole('heading', { name: 'Page Not Found' }).waitFor()
     await runner.snap(
       'docs-home-and-not-found',
-      'Docs start page, and a mistyped link',
-      'Phone: /docs defaults to Quick Start. Desktop: an unknown URL shows Page Not Found with a way home.',
+      'Help Center home and handling a mistyped link',
+      'Opening /docs opens the multi-page Help Center hub; visiting an unknown route displays a friendly Page Not Found screen with a button back home.',
       ['visitor', 'newcomer']
     )
 
     // 2. Newcomer creates a singer account and sees the verification states
     await newcomer.page.goto('/login?mode=register', { waitUntil: 'domcontentloaded' })
-    await newcomer.page.locator('#display-name').fill('Riley Newcomer')
+    await newcomer.page.locator('#display-name').fill('Alice')
     await newcomer.page.locator('#email').fill(email)
     await newcomer.page.locator('#password').fill(password)
     await runner.snap(
       'register-form',
-      'The newcomer fills in the register form',
-      'Create Account: name, email and password, with the passkey option when the browser supports it.',
+      'Alice fills out the account registration form',
+      'She enters her display name, email, and password (with passkey signup available on supported browsers).',
       ['newcomer']
     )
     const registration = newcomer.page.waitForResponse(
@@ -164,8 +177,8 @@ export async function run(runner) {
     await newcomer.page.waitForTimeout(500)
     await runner.snap(
       'verify-email-prompt',
-      'The new account is asked to verify its email',
-      '/verify-email with no link shows the check-your-inbox prompt and a resend action.',
+      'Alice sees the email verification prompt',
+      'After registering, /verify-email reminds her to check her inbox and offers a one-click resend button.',
       ['newcomer']
     )
 
@@ -176,8 +189,8 @@ export async function run(runner) {
     await newcomer.page.getByText(/invalid|expired/i).first().waitFor({ timeout: 10000 })
     await runner.snap(
       'verify-email-bad-link',
-      'A broken verification link explains itself',
-      'An invalid token shows the error state and a way to send a fresh link. The 400 is provoked on purpose.',
+      'Expired or invalid verification links explain what to do next',
+      'Opening an invalid verification link shows a clear error message and an option to request a fresh link.',
       ['newcomer']
     )
     clearVerify()
@@ -188,8 +201,8 @@ export async function run(runner) {
     await newcomer.page.locator('#btn-profile-edit').waitFor()
     await runner.snap(
       'profile-menu',
-      'The singer opens the profile menu',
-      'Account menu: switch to host mode, profile, passkeys, and sign out.',
+      'Alice opens her account menu',
+      'From the top-right avatar menu, Alice can switch to Host Mode, edit her profile, manage passkeys, or sign out.',
       ['newcomer']
     )
     await newcomer.page.keyboard.press('Escape')
@@ -200,8 +213,8 @@ export async function run(runner) {
     await profile.waitFor()
     await runner.snap(
       'edit-profile',
-      'The singer reviews their profile',
-      'Edit Profile: screen name, email, data export and account deletion.',
+      'Alice reviews her profile settings',
+      'Edit Profile holds her display name, email, JSON data export, and account deletion.',
       ['newcomer']
     )
     await closeDialog(newcomer.page, 'edit-profile-modal-title')
@@ -211,8 +224,8 @@ export async function run(runner) {
     await newcomer.page.waitForTimeout(400)
     await runner.snap(
       'passkeys',
-      'The singer opens Passkeys & Biometrics',
-      'The passkey manager starts empty and offers to add the first passkey.',
+      'Alice opens Passkeys & Biometrics',
+      'Before adding a credential, the passkey dialog offers to register the current device.',
       ['newcomer']
     )
     if (target.hostname === 'localhost' && ['3000', '8080'].includes(target.port)) {
@@ -225,8 +238,8 @@ export async function run(runner) {
     await newcomer.page.getByText('Your repertoire is empty').waitFor({ timeout: 10000 })
     await runner.snap(
       'favorites-empty',
-      'The singer opens Favorites before saving any songs',
-      'The Favorites page empty state points back to a songbook.',
+      'Alice visits Favorites before starring any songs',
+      'An empty Favorites page gives a clear prompt guiding singers back to a songbook.',
       ['newcomer']
     )
 
@@ -235,16 +248,16 @@ export async function run(runner) {
     await newcomer.page.getByRole('heading', { name: 'Host Mode Not Enabled' }).waitFor()
     await runner.snap(
       'host-mode-gate',
-      'A singer opens a host page',
-      'The host gate offers Switch to Host Mode instead of an error.',
+      'Enabling Host Mode from a singer account',
+      'Opening a KJ page as a singer offers a one-click Switch to Host Mode prompt instead of a dead end.',
       ['newcomer']
     )
     await newcomer.page.getByRole('button', { name: /Switch to Host Mode Now/ }).click()
     await newcomer.page.getByText(/No songbooks yet/).waitFor({ timeout: 15000 })
     await runner.snap(
       'songbooks-empty',
-      'The new host sees an empty songbook library',
-      'Your Songbooks with no books: the create field and the first-step hint.',
+      'A new host starts with an empty songbook library',
+      'Switching to Host Mode opens Your Songbooks with a quick form to create the first catalog.',
       ['newcomer']
     )
 
@@ -252,8 +265,8 @@ export async function run(runner) {
     await newcomer.page.locator('[aria-labelledby="developer-keys-modal-title"]').waitFor()
     await runner.snap(
       'developer-keys',
-      'The host opens Developer API Keys',
-      'Hosts get a Developer API Keys dialog for OpenKJ and other integrations; no key is created.',
+      'Opening Developer API Keys as a host',
+      'Hosts can generate scoped personal access tokens here for desktop players and custom integrations.',
       ['newcomer']
     )
     await closeDialog(newcomer.page, 'developer-keys-modal-title')
@@ -264,8 +277,8 @@ export async function run(runner) {
     await visitor.page.locator('input[type="email"]').waitFor()
     await runner.snap(
       'signed-out-host-redirect',
-      'Signed out, a host page sends you to sign in',
-      'Opening /kj/queue signed out redirects to Sign In with a return path.',
+      'Signed-out host links redirect to Sign In',
+      'Opening /kj/queue while signed out sends Bob to Sign In and preserves the destination return path.',
       ['visitor']
     )
 
@@ -280,8 +293,8 @@ export async function run(runner) {
     await visitor.page.getByText(/reset link|check your inbox/i).first().waitFor()
     await runner.snap(
       'forgot-password-sent',
-      'A signed-out singer asks for a password reset',
-      'Forgot password: the link is sent and the page says to check the inbox.',
+      'Requesting a password reset link',
+      'Submitting an email on Forgot Password displays confirmation to check the inbox.',
       ['visitor']
     )
 
@@ -291,7 +304,7 @@ export async function run(runner) {
     await visitor.page.goto('/reset-password', { waitUntil: 'domcontentloaded' })
     await visitor.page.locator('#reset-token').fill(`not-a-real-token-${tag}`)
     assert.ok(await visitor.page.locator('#reset-token').isVisible(), 'The pasted-token field stays visible while typing')
-    const newPassword = `Vignette!${crypto.randomBytes(12).toString('base64url')}`
+    const newPassword = `MicUp!${crypto.randomBytes(12).toString('base64url')}`
     const pwInputs = visitor.page.locator('input[type="password"]')
     await pwInputs.nth(0).fill(newPassword)
     await pwInputs.nth(1).fill(newPassword)
@@ -303,8 +316,8 @@ export async function run(runner) {
     await visitor.page.getByText(/invalid|expired/i).first().waitFor()
     await runner.snap(
       'reset-password-bad-link',
-      'A bad reset link is rejected clearly',
-      'Set New Password with the pasted token field still showing: a fake token gets "invalid or expired". The 400 is provoked on purpose.',
+      'Invalid password reset tokens are rejected clearly',
+      'Entering an expired or invalid reset token displays a clear error without losing the form.',
       ['visitor']
     )
     clearReset()

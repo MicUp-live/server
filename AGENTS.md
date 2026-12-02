@@ -127,17 +127,31 @@ These requirements remain applicable regardless of code organization:
 
 ## Verification
 
-Use the affected boundaries to select checks. For bugs, add a focused regression
-that demonstrates the old failure through meaningful behavior. Existing passing
-suites need not be repeated without new edits or unresolved evidence.
+### Test longevity: temporary TDD unit tests vs. persistent contract tests
+
+- **Only contract tests should survive in the repository.** Persistent tests
+  are those that verify observable behavior we promise to a user (KJ host,
+  singer, or API consumer)—for example, Playwright browser vignettes, HTTP/router/API
+  contract tests, and real PostgreSQL persistence/concurrency contract tests.
+- **Unit tests can be temporary.** Fine-grained unit tests (such as mock-DOM
+  component tests or internal helper tests) are useful during test-driven
+  development or debugging, and may be removed (`rm`) once the work is complete
+  and the user-facing contract checks pass. Do not commit temporary TDD unit
+  tests that mirror internal implementation details instead of user promises.
+
+Use the affected boundaries to select checks. For bugs, add a focused
+contract-level regression that demonstrates the old failure through meaningful
+user-visible behavior, and remove any temporary TDD unit tests before
+committing. Existing passing suites need not be repeated without new edits or
+unresolved evidence.
 
 | Change | Required evidence |
 | --- | --- |
 | Documentation | Verify referenced paths/commands, reconcile conflicting claims, and run `git diff --check`; no application suite needed |
-| Go behavior | Focused regression coverage, `mise run test` (or `mise run test:postgres` for store tests), and fitness checks |
+| Go behavior | Focused contract-level regression coverage, `mise run test` (or `mise run test:postgres` for store tests), and fitness checks |
 | PostgreSQL / Aurora DSQL or concurrency | Real PostgreSQL 16 tests with `-count=1` against `DATABASE_URL` (use `mise run test:postgres` or focused `go test -count=1 ./internal/store/postgres -run ...`), including applicable conflicts, `SQLSTATE 40001` retries, `FOR UPDATE` fencing, and rollback; fakes alone do not prove persistence guarantees |
 | Authentication/authorization | Tests through the real router/middleware for applicable credentials, tenant boundaries, and denied actions |
-| Frontend behavior | `npm --prefix web test`, `npm --prefix web run build`, token checks for styles, and browser verification of changed interactions when available |
+| Frontend behavior | `npm --prefix web test`, `npm --prefix web run build`, token checks for styles, and browser/vignette verification of user-promised interactions when available |
 | API or headers | Update canonical OpenAPI, run `mise run openapi:sync` and then `mise run openapi:check`; verify adapters and applicable CORS preflight/exposed headers |
 | Workers or local/cloud wiring | `mise run ci:verify` for full local integration readiness |
 

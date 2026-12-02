@@ -900,3 +900,76 @@
         min-width: 40px;
     }
 }
+
+/* --- OBS Custom Browser Dock Mode (?dock=1, 350px-wide panels) --- */
+
+.kj-live-shell--dock {
+    padding: var(--space-2) var(--space-3) var(--space-6);
+}
+
+.kj-live-shell--dock .kj-queue-header {
+    position: static;
+    top: 0;
+    padding-top: var(--space-1);
+    margin-bottom: var(--space-2);
+    gap: var(--space-2);
+}
+
+.kj-live-shell--dock .kj-qh-title {
+    font-size: var(--text-lg);
+}
+
+.kj-live-shell--dock .kj-qh-switcher,
+.kj-live-shell--dock .kj-next-singer {
+    width: 100%;
+}
+
+.kj-live-shell--dock .kj-qh-select {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+}
+
+.kj-live-shell--dock .kj-stats-inline {
+    display: none;
+}
+
+.kj-live-shell--dock .kj-tabs-row .kj-queue-tabs {
+    width: 100%;
+}
+
+.kj-live-shell--dock .kj-queue-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+    font-size: var(--text-xs);
+}
+
+.kj-live-shell--dock .kj-row--head {
+    display: none;
+}
+
+.kj-live-shell--dock .kj-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+        "pos singer status"
+        "pos song wait"
+        "pos notes notes"
+        "actions actions actions";
+    row-gap: var(--space-1);
+    padding: var(--space-2);
+}
+
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(1) { grid-area: pos; align-self: start; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(2) { grid-area: singer; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(3) { grid-area: song; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(4) { grid-area: notes; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(5) { grid-area: wait; justify-self: end; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(6) { grid-area: status; justify-self: end; }
+.kj-live-shell--dock .kj-row > .kj-cell:nth-child(7) { grid-area: actions; padding-top: var(--space-1); }
+
+.kj-live-shell--dock .kj-request-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}

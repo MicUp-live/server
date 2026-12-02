@@ -19,6 +19,7 @@ const REFERENCE_SLUGS = [
     'virtualdj',
     'developer-api',
     'stage-kiosk',
+    'obs-studio',
     'singers',
     'faq',
 ]
@@ -359,7 +360,7 @@ describe('Developer API Documentation Contract Verification', () => {
 })
 
 describe('Published Multi-Page Help Center Documentation Contract', () => {
-    it('publishes all 23 Help Center HTML pages with valid assets, sidebar nav, and sanitized copy', () => {
+    it('publishes all 24 Help Center HTML pages with valid assets, sidebar nav, and sanitized copy', () => {
         for (const requiredFile of ['index.html', 'walkthrough.css', 'walkthrough.js', 'manifest.json']) {
             assert.equal(
                 fs.existsSync(path.join(HELP_DOCS_DIR, requiredFile)),
@@ -382,7 +383,7 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
             htmlFiles.push(filename)
             assert.equal(entry.href, `/docs/help/${filename}`, 'Walkthrough href must point to static .html asset')
         }
-        assert.equal(htmlFiles.length, 23, 'Help Center must publish index + 10 reference + 12 walkthrough HTML pages')
+        assert.equal(htmlFiles.length, 24, 'Help Center must publish index + 11 reference + 12 walkthrough HTML pages')
 
         for (const slug of [...REFERENCE_SLUGS, ...walkthroughs.map((w) => w.slug)]) {
             assert.ok(indexHtml.includes(`./${slug}.html`), `index.html must link to ./${slug}.html`)
@@ -395,8 +396,11 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
 
             assert.match(html, /<aside class="help-sidebar"/, `${htmlFile} must include persistent sidebar`)
             assert.match(html, /aria-current="page"/, `${htmlFile} must mark active page in sidebar`)
+            const sanitizedHtml = htmlFile === 'obs-studio.html'
+                ? html.replaceAll('ws://127.0.0.1:4455', '')
+                : html
             assert.equal(
-                forbiddenLeakPattern.test(html),
+                forbiddenLeakPattern.test(sanitizedHtml),
                 false,
                 `Published Help page ${htmlFile} leaked internal test strings or local URLs`
             )
@@ -437,5 +441,11 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
                 `developer-api.html must document endpoint ${ep.path}`
             )
         }
+
+        const obsHtml = fs.readFileSync(path.join(HELP_DOCS_DIR, 'obs-studio.html'), 'utf-8')
+        assert.match(obsHtml, /Studio Mode/)
+        assert.match(obsHtml, /ws:\/\/127\.0\.0\.1:4455/)
+        assert.match(obsHtml, /Write-In Submissions for Online Videos/i)
+        assert.match(obsHtml, /Do NOT log into YouTube inside an OBS Browser Source/i)
     })
 })

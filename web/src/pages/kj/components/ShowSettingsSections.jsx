@@ -1,6 +1,7 @@
 import { useId } from 'preact/hooks'
 import { showToast } from '../../../components/Toast.jsx'
 import { Button, Badge, Icon } from '../../../components/ui/index.js'
+import { copyText } from '../../../utils/clipboard.js'
 import './QueueDialogs.css'
 
 export const DEFAULT_SETTINGS_FORM = {
@@ -224,15 +225,15 @@ function getOpenKJEndpointUrl() {
 export function OpenKJSyncSection({ openkjKey, rotatingKey, onRotateOpenKJKey }) {
     const endpointUrl = getOpenKJEndpointUrl()
 
-    const handleCopyEndpoint = () => {
-        void navigator.clipboard.writeText(endpointUrl)
-        showToast('Copied OpenKJ Endpoint URL!')
+    const handleCopyEndpoint = async () => {
+        const ok = await copyText(endpointUrl)
+        showToast(ok ? 'Copied OpenKJ Endpoint URL!' : 'Failed to copy URL', ok ? 'success' : 'error')
     }
 
-    const handleCopyKey = () => {
+    const handleCopyKey = async () => {
         if (!openkjKey) return
-        void navigator.clipboard.writeText(openkjKey)
-        showToast('Copied Venue Key!')
+        const ok = await copyText(openkjKey)
+        showToast(ok ? 'Copied Venue Key!' : 'Failed to copy key', ok ? 'success' : 'error')
     }
 
     return (

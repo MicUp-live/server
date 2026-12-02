@@ -50,6 +50,7 @@ export function ShowSettingsModal({
     onEndShow,
     onDeleteEvent,
     deletingEvent = false,
+    onOpenObsUrls,
 }) {
     const formId = useId()
     const cooldownId = useId()
@@ -296,6 +297,31 @@ export function ShowSettingsModal({
                         rotatingKey={rotatingKey}
                         onRotateOpenKJKey={onRotateOpenKJKey}
                     />
+
+                    {onOpenObsUrls && (
+                        <div class="kj-dialog-panel kj-modal-row">
+                            <div>
+                                <div class="kj-dialog-panel__title">
+                                    <Icon name="sliders" size={15} />
+                                    OBS Studio Overlays &amp; Dock
+                                </div>
+                                <p class="kj-dialog-panel__sub kj-dialog-panel__sub--flush">
+                                    Copy transparent overlay URLs and the Custom Browser Dock link for OBS Studio.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                    onClose()
+                                    onOpenObsUrls()
+                                }}
+                            >
+                                Open OBS URLs →
+                            </Button>
+                        </div>
+                    )}
 
                     <div class="kj-dialog-panel kj-modal-row">
                         <div>

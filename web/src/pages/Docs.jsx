@@ -11,6 +11,7 @@ const HELP_PAGES = new Set([
     'virtualdj',
     'developer-api',
     'stage-kiosk',
+    'obs-studio',
     'singers',
     'faq',
     'first-visit-and-account',

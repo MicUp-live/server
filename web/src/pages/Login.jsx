@@ -53,6 +53,18 @@ function getRedirectTarget(returnTo) {
     return (dest.startsWith('/login') || dest === '') ? '/' : dest
 }
 
+function isObsDockContext(returnTo) {
+    if (typeof window === 'undefined') return false
+    if (window.obsstudio) return true
+    const search = (window.location.search || '').replace(/^\?/, '')
+    if (/(?:^|&)dock=1(?:&|$)/.test(search)) return true
+    try {
+        return /(?:\?|&)dock=1(?:&|$)/.test(decodeURIComponent(getRedirectTarget(returnTo) || ''))
+    } catch {
+        return false
+    }
+}
+
 function validatePasswordAuth({ mode, cleanName, cleanEmail, password }) {
     if (mode === 'register' && !cleanName) return 'Name is required to create an account'
     if (!cleanEmail?.includes('@')) return 'A valid email address is required'
@@ -379,7 +391,8 @@ export function Login({ returnTo }) {
     const [passkeyLoading, setPasskeyLoading] = useState(false)
     const [mode, setMode] = useState(getInitialMode)  // 'signin' | 'register' | 'forgot'
     const [forgotSuccess, setForgotSuccess] = useState('')
-    const supported = isPasskeySupported()
+    const inObsDock = isObsDockContext(returnTo)
+    const supported = !inObsDock && isPasskeySupported()
 
     useEffect(() => {
         if (isLoggedIn.value) route(getRedirectTarget(returnTo), true)
@@ -462,6 +475,15 @@ export function Login({ returnTo }) {
                     <span>{copy.title}</span>
                 </h2>
                 <p class="auth-subtitle">{copy.subtitle}</p>
+
+                {inObsDock && mode === 'signin' && (
+                    <div class="acct-alert acct-alert--warning" role="status">
+                        <Icon name="info" size={16} />
+                        <span>
+                            Running in OBS Browser Dock: sign in with email and password (OBS&apos;s built-in browser does not support passkeys). If your account uses passkeys only, set a password in Account Settings from your regular browser first.
+                        </span>
+                    </div>
+                )}
 
                 {error && <ErrorBanner message={error} />}
                 {forgotSuccess && (

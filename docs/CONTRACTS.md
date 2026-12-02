@@ -43,14 +43,14 @@ including cross-tenant access, denied key management, public projections, and
 OpenKJ destructive actions with public identifiers. Starting evidence:
 [router tests](../internal/app/router_test.go),
 [TestRouterDeveloperKeyManagementRequiresHostSession](../internal/app/developer_keys_test.go),
-and [handler tests](../internal/handlers).
+and [router contract tests](../internal/app).
 Passkey login records the verified assertion against the existing credential
 before issuing a session. Removing a passkey while an assertion is being
 verified must prevent a later login metadata write from restoring it.
 `RecordPasskeyUse` conditions on the observed credential (id, user, public key,
 sign count) and a non-deleting owner. See `TestPasskeysAndWebAuthnSessions` in
 [PostgreSQL store tests](../internal/store/postgres/postgres_test.go) and
-[passkey handler tests](../internal/handlers/passkey_test.go).
+[auth and passkey router contract tests](../internal/app/auth_contract_test.go).
 Password-reset authorization is consumed with password replacement in one
 conditional user update. Success invalidates earlier reset links and bearer
 access/refresh sessions, including tokens without an epoch on legacy accounts.
@@ -58,10 +58,8 @@ Passkeys and integration credentials retain their separate authority. Replay
 returns 400; storage failure returns 500. The PostgreSQL commit is `ResetPassword`
 (one `UPDATE users … WHERE id, email, auth_epoch match AND deleting = FALSE`).
 See M10, `TestAuthLifecycleAndDeletion` in [PostgreSQL store tests](../internal/store/postgres/postgres_test.go),
-and `TestPasswordResetFlow` / `TestPasswordResetRevokesOptionalAndPasskeyIdentity` in
-[auth handler tests](../internal/handlers/auth_test.go). *Evidence gap:* the retired
-DynamoDB suite had a dedicated HTTP replay/commit-boundary test; no PostgreSQL-backed
-router test yet injects a failure at the reset commit boundary.
+and `TestRouterAuthVerificationPasswordResetAndPasskeys_Postgres` in
+[auth and passkey router contract tests](../internal/app/auth_contract_test.go).
 
 Account deletion (`DELETE /api/v1/auth/me`) immediately fences the account in
 `deleting = true` with an assign-once allocated `deletion_epoch`, captures `deletion_auth_epoch`,
@@ -80,8 +78,8 @@ authority (`claims.AuthEpoch == user.DeletionAuthEpoch`), strictly rejecting tok
 before deletion (`401`). Dedicated retry uses the scoped deletion-recovery token (HMAC-signed, `act: "delete-account-recovery"`)
 (`X-Deletion-Token` or `Bearer`) bound to the account's `user_id` and `deletion_epoch`; cross-account
 token combinations return `403`. See M7, `TestAuthLifecycleAndDeletion` in
-[PostgreSQL store tests](../internal/store/postgres/postgres_test.go), and `TestPrivacyDeleteAccount_*` in
-[privacy handler tests](../internal/handlers/privacy_test.go).
+[PostgreSQL store tests](../internal/store/postgres/postgres_test.go), and `TestRouterPrivacyDeleteAccountAndRecovery_Postgres` in
+[privacy router contract tests](../internal/app/privacy_contract_test.go).
 
 ## C02 — Admission is one decision at commit time
 
@@ -118,7 +116,7 @@ and alias inputs. Verify rollback when displacement fails and transaction-size
 rejection without partial writes. See [domain tests](../internal/queue/domain_test.go),
 `TestRequestsAndVersionedMutations` and `TestOver100RequestsAtomicReorderAndRotation`
 in [PostgreSQL queue tests](../internal/store/postgres/queue_idempotency_test.go), and
-[queue adapter tests](../internal/handlers/queue_test.go). Do not replace
+[queue router contract tests](../internal/app/queue_contract_test.go). Do not replace
 operation-specific transaction limits with an arbitrary larger batch size.
 
 ## C04 — Synchronization and retry identity
@@ -142,7 +140,7 @@ HTTP success alone is insufficient if the browser cannot read it.
 retry, changed-payload/tenant reuse, expiry, repeated delete, and compatibility
 writers. See `TestRequestsAndVersionedMutations` and `TestIdempotencyMutationsAndConflicts`
 in [PostgreSQL queue tests](../internal/store/postgres/queue_idempotency_test.go),
-[queue adapter tests](../internal/handlers/queue_test.go),
+[queue router contract tests](../internal/app/queue_contract_test.go),
 [CORS tests](../internal/app/http_test.go), and canonical P2 contract fixture tests
 in [contract_fixtures_test.go](../internal/app/contract_fixtures_test.go) consuming
 [testdata/contracts/](../testdata/contracts/README.md). Cross-repository P2 closure
@@ -177,10 +175,10 @@ and current queue versions. Event-mutation read/commit failures remain errors.
 M11's local evidence maps these guarantees to `TestEventsAndHostFencing`
 (stale `queue_version` and stale `metadata_version` both return
 `QueueVersionConflictError`) in [PostgreSQL queue tests](../internal/store/postgres/queue_idempotency_test.go),
-`TestQueueHandler_ConditionalEventMutation` in
-[queue adapter tests](../internal/handlers/queue_test.go),
-`TestUpdateEvent_RotationModeTransitionConcurrentConflict` in
-[event handler tests](../internal/handlers/event_test.go),
+`TestRouterQueuePendingAcceptanceEditAndConditionalMutations_Postgres` in
+[queue router contract tests](../internal/app/queue_contract_test.go),
+`TestRouterEventSingerWeightsAndRotationTransition_Postgres` in
+[event router contract tests](../internal/app/event_contract_test.go),
 and `TestEventMutationConflictDoesNotApplyRetention` /
 `TestEventMutationReadFailurePropagates` in the event service tests.
 
@@ -270,7 +268,7 @@ next deletion attempt in that client sends the token.
 **Acceptance:** every required export-source failure and successful aggregation;
 see `TestExportData_FailurePropagation` and `TestExportData_FullSuccessCoverage`
 in [account tests](../internal/account/service_test.go) and
-[privacy adapter tests](../internal/handlers/privacy_test.go).
+[privacy router contract tests](../internal/app/privacy_contract_test.go).
 
 **Account deletion & credential-revocation recovery guarantees (M7 & M14):**
 - **Durable tombstone, assign-once initialization, and commit-time fencing (`BeginAccountDeletion`):** Assign-once initialization converges concurrent requests on one `deletion_epoch`. Atomically sets `deleting = true`, captures `deletion_auth_epoch`, rotates `auth_epoch`, and clears `password_hash`. Profile/email updates (`UpdateUser`, `ChangeUserEmail`), password resets (`ResetPassword`), auth sessions (`CreateAuthSession`), passkeys (`SavePasskeyCredential`), developer keys (`CreateDeveloperKey`), songbooks (`CreateSongbook`), and events (`CreateEvent`) check the owner row (`deleting = FALSE`, row-locked where a separate read is needed) inside PostgreSQL transactions, rejecting concurrent mutations with `store.ErrAccountDeleting`. `CreateSongbook` and `CreateEvent` require an existing non-deleting owner. Parent deletion barriers (`BeginSongbookDeletion`, `BeginEventDeletion`) are durably committed before child enumeration, marking `deleting = true` (and `status = ended` on events); all applicable child writers (`PutCatalogChange`, `CreateImportJob`, `CreateSong`, `UpdateSongbook`, `NextCatalogGeneration`, `CreateRequest`, `UpdateRequestWithQueueVersion`, `UpdateRequestAndReorder`, `BumpQueueVersion`, `BeginQueueRestart`, `TransitionQueueRotation`) enforce parent existence and non-deleting conditions at commit time, fencing delayed writes while parents still exist (`store.ErrEventDeleting` / `store.ErrSongbookDeleting` wrapping `store.ErrAccountDeleting`) and after parent/user deletion (`os.ErrNotExist`). In songbook deletion, `BeginSongbookDeletion` establishes the deletion barrier before capturing the authoritative catalog pointer (`catalog_version_id`), returning the atomic non-nil frozen state (treating nil as an explicit error before deleting children with no stale-snapshot fallback), which is durably persisted to `user.pending_catalog_versions` via `BeginAccountDeletion` (`record_catalog_versions`) before deleting children or the songbook, with failures propagated; subsequent publication commits after the barrier are rejected (`store.ErrAccountDeleting`).
@@ -278,7 +276,7 @@ in [account tests](../internal/account/service_test.go) and
 - **Strict initiating authority validation on retry (`RequireAccountDeletionAuth`):** Fallback access tokens must validate explicitly captured initiating authority (`claims.AuthEpoch == user.DeletionAuthEpoch`), strictly rejecting tokens revoked before deletion (`401`). When a cascade step fails after `BeginAccountDeletion`, `DELETE /api/v1/auth/me` returns HTTP 500 with `X-Deletion-Token` (and JSON `{detail, step, deleting: true, deletion_token}`). The token is an HMAC-SHA256-signed claims token (same format as access tokens, not a JWT) with `act: "delete-account-recovery"`, `sub: userID`, `del_epoch: deletionEpoch`, and a 24-hour `exp`. `RequireAuth` rejects any token with a non-empty `act` on all other routes (`401`), and rejected (`403`) if paired with a different user's bearer token. Both password-backed and passkey-only accounts can retry `DELETE /api/v1/auth/me` using `X-Deletion-Token` after their sessions and passkeys are gone; repeated calls after user deletion return `204 No Content`.
 - **Crash-safe catalog version tracking, unique lease tokens, and authoritative finalization:** Owned songbook `catalog_version_id`s are tracked via CAS retry loops in `pending_catalog_versions` (set-union on discover, set-difference on resolve, never lost updates). Durable progress writes (`RecordAccountDeletionProgress`) propagate failures immediately. Deterministic lease-token reuse is eliminated: every catalog deletion reservation allocates a unique UUID lease token and time-bounded lease (`LeaseExpiresAt`). Concurrent retries or stale cleanup attempts never share execution authority. M14's fencing across reclamation and catalog recreation is preserved; stale workers with expired leases cannot commit metadata deletions. Finalization (`DeleteUser`) is conditioned on the authoritative deletion workflow state (`deleting = true`, matching `deletion_epoch`, and zero `pending_catalog_versions`). Finalization retry exhaustion returns an explicit error; success requires confirmed user deletion.
 - **Runnable operator recovery entry point (`cmd/catalog-gc`):** Accounts stuck in `deleting = true` (discoverable via `ListDeletingUsers`) are recorded with `deletion_step` and `deletion_error` via `RecordAccountDeletionProgress` and can be inspected or resumed without user credentials via `cmd/catalog-gc` CLI flags (`-list-deleting-accounts`, `-recover-deleting-accounts`, `-recover-account <user-id>`) and `Service.RecoverDeletingAccounts` / `Service.ResumeAccountDeletion` without adding a scheduled Lambda service.
-See `TestAuthLifecycleAndDeletion` (deletion tombstone, `ErrAccountDeleting` on sessions and profile writes) in [PostgreSQL store tests](../internal/store/postgres/postgres_test.go), `TestDeleteAccount_RecoveryAfterSongbookDeletedAndCatalogPurgeFails` and `TestDeleteAccount_BeginSongbookDeletionNilReturnsExplicitErrorAndBlocksChildren` in [account service tests](../internal/account/service_test.go), `TestPrivacyDeleteAccount_CompleteCascade` / `_PreservesSharedCatalog` / `_FailsLoudlyOnError` in [privacy handler tests](../internal/handlers/privacy_test.go), [auth handler tests](../internal/handlers/auth_test.go), [cmd/catalog-gc tests](../cmd/catalog-gc/main_test.go), and [frontend API client tests](../web/src/api/client.test.js). *Evidence gap:* the retired DynamoDB suite covered concurrent initialization, in-flight writer commit-time fencing, delayed child commits after parent deletion, lost-response operator recovery, finalization retry exhaustion, and publication racing the barrier; none of these interleavings has a PostgreSQL-backed test yet.
+See `TestAuthLifecycleAndDeletion` (deletion tombstone, `ErrAccountDeleting` on sessions and profile writes) in [PostgreSQL store tests](../internal/store/postgres/postgres_test.go), `TestDeleteAccount_RecoveryAfterSongbookDeletedAndCatalogPurgeFails` and `TestDeleteAccount_BeginSongbookDeletionNilReturnsExplicitErrorAndBlocksChildren` in [account service tests](../internal/account/service_test.go), `TestRouterPrivacyDeleteAccountAndRecovery_Postgres` in [privacy router contract tests](../internal/app/privacy_contract_test.go), [auth and passkey router contract tests](../internal/app/auth_contract_test.go), [cmd/catalog-gc tests](../cmd/catalog-gc/main_test.go), and [frontend API client tests](../web/src/api/client.test.js). *Evidence gap:* the retired DynamoDB suite covered concurrent initialization, in-flight writer commit-time fencing, delayed child commits after parent deletion, lost-response operator recovery, finalization retry exhaustion, and publication racing the barrier; none of these interleavings has a PostgreSQL-backed test yet.
 
 **Songbook collaboration boundaries (SC1):** A songbook has one permanent owner (`songbook.owner_id`) and each event is owned by its initiating host (`event.owner_id`). Accepted grants (`songbook_grants` keyed by `(songbook_id, user_id)`) and single-use invitations (`songbook_invitations` storing SHA-256 token digests) are managed exclusively via authenticated host sessions. Protected catalog writes, import upload completion, OpenKJ catalog actions, and event create/reassign/reactivate operations check current authority and fence against grant revocation and `songbook.deleting` at PostgreSQL commit time (row-locked checks in `checkSongbookWriteFence` and event writers). Owner deletion preserves `409` for owner events, requires an explicit dependency-bound confirmation token (`confirm_detach_token`) re-verified after the deletion barrier to end and detach collaborator shows while preserving their event and queue history under retention, and supports resumable cleanup. See `TestSongbookGrantsAndInvitations`, `TestCatalogChangesAndEditActorFence`, and `TestEventsAndHostFencing` in the [PostgreSQL store tests](../internal/store/postgres/collaboration_catalog_test.go), plus `TestContract_CrossAdapter_TenantIsolationAndAuthorization_PostgresRouter` in [cross-adapter tests](../internal/app/cross_adapter_contract_test.go).
 

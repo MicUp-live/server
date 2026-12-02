@@ -15,7 +15,7 @@ type catalogSnapshotContractCase struct {
 	private           bool
 }
 
-func assertCatalogSnapshotRouteCase(t *testing.T, h *crossAdapterTestHarness, songID, privatePath string, tc catalogSnapshotContractCase) {
+func assertCatalogSnapshotRouteCase(t *testing.T, h *crossAdapterHarness, songID, privatePath string, tc catalogSnapshotContractCase) {
 	t.Helper()
 	headers := map[string]string{}
 	if tc.token != "" {
@@ -47,7 +47,7 @@ func assertCatalogSnapshotRouteCase(t *testing.T, h *crossAdapterTestHarness, so
 	}
 }
 
-func assertCatalogSnapshotContinuationConflict(t *testing.T, h *crossAdapterTestHarness, managed, songID string) {
+func assertCatalogSnapshotContinuationConflict(t *testing.T, h *crossAdapterHarness, managed, songID string) {
 	t.Helper()
 	ownerHeaders := map[string]string{"Authorization": "Bearer " + h.sessionTokenA}
 	first := executeContractRequest(t, h.router, contractRequestSpec{Method: http.MethodGet, Path: managed, Headers: ownerHeaders})

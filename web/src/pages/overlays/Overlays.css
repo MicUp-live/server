@@ -1,0 +1,395 @@
+/* =========================================================================
+   Transparent OBS Browser Source Overlays (Stage Obsidian Tokens Only)
+   ========================================================================= */
+
+.obs-overlay-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    color: var(--color-text);
+    overflow: hidden;
+}
+
+/* --- Now Playing Lower-Third (/overlay/:eventId/now-playing) --- */
+
+.obs-lower-third {
+    position: fixed;
+    left: var(--space-8);
+    bottom: var(--space-8);
+    max-width: min(680px, calc(100vw - var(--space-12)));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-accent);
+    border-left-width: var(--stripe-onstage);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker-accent);
+    opacity: 1;
+    translate: 0 0;
+    transition:
+        display,
+        opacity ease-out,
+        translate ease-out;
+    transition-duration: 0.3s;
+    transition-behavior: allow-discrete;
+}
+
+@starting-style {
+    .obs-lower-third {
+        opacity: 0;
+        translate: -18px 12px;
+    }
+}
+
+.obs-lower-third:where([hidden], [data-closing]) {
+    opacity: 0;
+    translate: -18px 12px;
+}
+
+.obs-lower-third[hidden] {
+    display: none;
+}
+
+.obs-lt-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.obs-lt-badge {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border: 1px solid var(--color-ink-dark);
+}
+
+.obs-lt-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-semibold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border-strong);
+}
+
+.obs-lt-key {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-chorus-tint);
+    color: var(--color-chorus-light);
+    border: 1px solid var(--color-chorus-border);
+}
+
+.obs-lt-singer {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+    font-weight: var(--font-extrabold);
+    line-height: 1.05;
+    color: var(--color-text-bright);
+    overflow-wrap: anywhere;
+}
+
+.obs-lt-song {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    font-size: clamp(1rem, 1.6vw, 1.35rem);
+    line-height: 1.25;
+}
+
+.obs-lt-title {
+    font-weight: var(--font-bold);
+    color: var(--color-text);
+}
+
+.obs-lt-artist {
+    color: var(--color-text-muted);
+}
+
+/* --- Rotation Ticker Strip (/overlay/:eventId/ticker) --- */
+
+.obs-ticker {
+    position: fixed;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-5);
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    border-style: solid;
+    border-width: 0;
+}
+
+.obs-ticker--bottom {
+    bottom: 0;
+    border-top-width: var(--border-width);
+}
+
+.obs-ticker--top {
+    top: 0;
+    border-bottom-width: var(--border-width);
+}
+
+.obs-ticker-join {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-right: var(--space-4);
+    border-right: 1px solid var(--color-border-subtle);
+    flex-shrink: 0;
+}
+
+.obs-ticker-qr {
+    width: 44px;
+    height: 44px;
+    padding: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--color-qr-bg);
+    border: 1px solid var(--color-ink-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.obs-ticker-qr img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.obs-ticker-code-wrap {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.obs-ticker-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+}
+
+.obs-ticker-code {
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    color: var(--color-accent);
+    letter-spacing: var(--letter-micro);
+}
+
+.obs-ticker-track {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.obs-ticker-heading {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+    margin-right: var(--space-1);
+    flex-shrink: 0;
+}
+
+.obs-ticker-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 280px;
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-left-width: var(--stripe-width);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+}
+
+.obs-ticker-chip.is-ondeck {
+    border-color: var(--color-chorus-border);
+    border-left-color: var(--color-chorus);
+    background: var(--color-surface-elevated);
+}
+
+.obs-ticker-pos {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    color: var(--color-text-dim);
+}
+
+.obs-ticker-chip.is-ondeck .obs-ticker-pos {
+    color: var(--color-chorus-light);
+}
+
+.obs-ticker-singer {
+    font-weight: var(--font-bold);
+    font-size: var(--text-sm);
+    color: var(--color-text-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.obs-ticker-song {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.obs-ticker-more,
+.obs-ticker-paused {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-semibold);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+}
+
+.obs-ticker-more {
+    color: var(--color-text-dim);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+}
+
+.obs-ticker-paused {
+    color: var(--color-warning);
+    background: var(--color-warning-tint);
+    border: 1px solid var(--color-warning-border);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-micro);
+}
+
+.obs-ticker-empty {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+/* --- Alerts Toast (/overlay/:eventId/alerts) --- */
+
+.obs-alert-card {
+    position: fixed;
+    top: var(--space-6);
+    right: var(--space-6);
+    max-width: min(420px, calc(100vw - var(--space-8)));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-chorus);
+    border-left-width: var(--stripe-onstage);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker);
+    opacity: 1;
+    translate: 0 0;
+    transition:
+        display,
+        opacity ease-out,
+        translate ease-out;
+    transition-duration: 0.28s;
+    transition-behavior: allow-discrete;
+}
+
+.obs-alert-card--joined {
+    border-color: var(--color-border-strong);
+    border-left-color: var(--color-live);
+}
+
+@starting-style {
+    .obs-alert-card {
+        opacity: 0;
+        translate: 20px 0;
+    }
+}
+
+.obs-alert-card:where([hidden], [data-closing]) {
+    opacity: 0;
+    translate: 20px 0;
+}
+
+.obs-alert-card[hidden] {
+    display: none;
+}
+
+.obs-alert-eyebrow {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-chorus-light);
+}
+
+.obs-alert-card--joined .obs-alert-eyebrow {
+    color: var(--color-live);
+}
+
+.obs-alert-singer {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--font-extrabold);
+    color: var(--color-text-bright);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.obs-alert-song {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .obs-lower-third,
+    .obs-alert-card {
+        translate: none;
+        transition-duration: 0.1s;
+    }
+
+    @starting-style {
+        .obs-lower-third,
+        .obs-alert-card {
+            translate: none;
+        }
+    }
+
+    .obs-lower-third:where([hidden], [data-closing]),
+    .obs-alert-card:where([hidden], [data-closing]) {
+        translate: none;
+    }
+}

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OBS Studio Integration (Experimental) — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link active" href="./obs-studio.html" aria-current="page">OBS Studio Integration (Experimental)</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link active" href="./obs-studio.html" aria-current="page">OBS Studio Integration (Experimental)</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    <article id="obs-studio" class="ref-article">
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge badge-cyan">Venue Hardware</span>
+          <span class="badge">Hosts</span>
+        </div>
+        <h1>OBS Studio Integration (Experimental)</h1>
+        <p class="hero-summary">Experimental: run a 3-scene Studio Mode show with Stage background music, transparent overlays, and the Custom Browser Dock.</p>
+      </section>
+      
+      <div class="docs-callout note">
+        <div>
+          <strong>Experimental:</strong> MicUp&apos;s OBS Studio overlays, Custom Browser Dock, and WebSocket Studio Mode controls are in early testing. Keep a backup Stage TV tab handy until you&apos;ve tested your scene layout in rehearsal.
+        </div>
+      </div>
+
+      <p>
+        Pair MicUp.live with <strong>OBS Studio</strong> (v28+) to run your venue TV or projector from a single laptop—combining MicUp&apos;s Stage Display, background intermission music, transparent live overlays, and a built-in host queue dock.
+      </p>
+
+      <h3>1. Recommended 3-Scene Studio Mode Layout</h3>
+      <p>
+        Enable <strong>Studio Mode</strong> in OBS so you can queue the next singer&apos;s track silently in <strong>Preview</strong> while the room watches <strong>Program</strong>.
+      </p>
+      <div class="docs-grid">
+        <div class="docs-card">
+          <div class="docs-card-title">Stage (Intermission &amp; Walk-Up)</div>
+          <p class="docs-card-desc">
+            Full-screen Browser Source pointed at <code>/stage/event/:id</code> (1920&times;1080) plus your background music. MicUp&apos;s Stage view already covers Waiting/Welcome, On Stage, Up Next rotation, Requests Paused, Host Announcements, and Show Ended states—filling the 15&ndash;30 second walk-up gap with zero dead air.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Deck A (Primary Playback)</div>
+          <p class="docs-card-desc">
+            Window Capture or Display Capture of your karaoke player or browser tab, layered with transparent MicUp overlays (<code>/now-playing</code>, <code>/ticker</code>, <code>/alerts</code>) on top.
+          </p>
+        </div>
+        <div class="docs-card">
+          <div class="docs-card-title">Deck B (Optional Second Deck)</div>
+          <p class="docs-card-desc">
+            Optional second playback scene so you can cue back-to-back singers without interruption. Leave <strong>Deck B</strong> blank in MicUp&apos;s OBS bar if you prefer a simpler 2-scene <code>Stage</code> &harr; <code>Deck A</code> workflow.
+          </p>
+        </div>
+      </div>
+
+      <h3>2. Background Music Without Dead Air</h3>
+      <ul>
+        <li><strong>Scope audio to Stage only:</strong> Place your background music source inside the <strong>Stage</strong> scene—never as a Global Audio Device in OBS Settings—so it fades out automatically when you transition to <code>Deck A</code> or <code>Deck B</code>.</li>
+        <li><strong>VLC Video Source (local playlist):</strong> Add a VLC Video Source to <code>Stage</code> and set Visibility Behavior to <em>Pause when not visible, unpause when visible</em>.</li>
+        <li><strong>Spotify / Apple Music:</strong> Add an <strong>Application Audio Capture (BETA)</strong> source inside <code>Stage</code> targeting your music player app.</li>
+        <li><strong>Smooth 1000&ndash;1500ms Fade:</strong> Set your OBS Scene Transition to <strong>Fade</strong> with a <strong>1000&ndash;1500ms</strong> duration so background music crossfades cleanly during walk-ups and applause.</li>
+      </ul>
+
+      <h3>3. Custom Browser Dock &amp; WebSocket Control</h3>
+      <div class="docs-steps">
+        <div class="docs-step-card">
+          <div class="docs-step-number">1</div>
+          <div class="docs-step-body">
+            <h4>Copy Your OBS URLs from Live Queue</h4>
+            <p>Open your show in <code>/kj/queue</code>, open the <strong>Show tools (&hellip;)</strong> menu (or <strong>Show Settings</strong>), and click <strong>OBS Studio URLs</strong> to copy your Dock, Stage, and Overlay links.</p>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">2</div>
+          <div class="docs-step-body">
+            <h4>Add the Custom Browser Dock</h4>
+            <p>In OBS, go to <strong>Docks &rarr; Custom Browser Docks&hellip;</strong>, name it <code>MicUp Queue</code>, and paste your <code>/kj/queue/event/:id?dock=1</code> URL. Every queue row includes a 1-click Copy button for fast player searches.</p>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">3</div>
+          <div class="docs-step-body">
+            <h4>Enable OBS WebSocket Server (OBS 28+)</h4>
+            <p>Open <strong>Tools &rarr; WebSocket Server Settings</strong>, check <strong>Enable WebSocket server</strong> (default port <code>4455</code>, <code>ws://127.0.0.1:4455</code>), and connect from the collapsible <strong>OBS Studio</strong> bar inside the dock.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="docs-callout note">
+        <div>
+          <strong>OBS Dock Sign-In (No Passkeys in OBS CEF):</strong> OBS&apos;s built-in browser (CEF) does not support biometric passkeys. Sign into the dock using your email and password. If your host account was created with a passkey only, open <strong>Account Settings</strong> in a regular browser first and set a password.
+        </div>
+      </div>
+
+      <h3>4. Transparent Overlays for Deck Scenes</h3>
+      <ul>
+        <li><strong>Now Playing Lower-Third (<code>/overlay/:eventId/now-playing</code>):</strong> Slides in when a singer is called to stage or when the deck scene goes live, then fades out after 12 seconds. Add <code>?duration=0</code> to keep it visible the entire song.</li>
+        <li><strong>Rotation Ticker (<code>/overlay/:eventId/ticker?pos=bottom</code>):</strong> Compact strip showing the join code, scannable QR, and upcoming singers (supports <code>?pos=top</code> and <code>?limit=4</code>).</li>
+        <li><strong>On-Deck Alerts (<code>/overlay/:eventId/alerts</code>):</strong> Brief top-right toast whenever a singer moves into <code>ON DECK</code>. Add <code>?joined=1</code> to also announce newly accepted queue joins.</li>
+      </ul>
+
+      <div class="docs-callout tip">
+        <div>
+          <strong>Keep &ldquo;Shutdown source when not visible&rdquo; UNCHECKED</strong> on <code>/now-playing</code> and <code>/alerts</code> Browser Sources so their timers and queue state stay warm across scene transitions.
+        </div>
+      </div>
+
+      <h3>5. Write-In Submissions &amp; Playback Workarounds</h3>
+      <div class="docs-callout tip">
+        <div>
+          <strong>Use Write-In Submissions for Online Videos:</strong> Enable <strong>Allow Write-In Requests</strong> in Show Settings so singers can request songs outside your local library. Write-ins appear with a <code>Write-in</code> badge and a 1-click <strong>Find track</strong> YouTube search link in your host queue.
+        </div>
+      </div>
+      <ul>
+        <li><strong>Local CDG+MP3 &amp; Pitch Control:</strong> OBS has no native CDG+MP3 decoder or semitone pitch shifter. Play local tracks in <strong>OpenKJ</strong>, <strong>KaraFun</strong>, or <strong>VLC</strong> and capture that window in <code>Deck A</code> / <code>Deck B</code>.</li>
+        <li><strong>Do NOT log into YouTube inside an OBS Browser Source:</strong> Google blocks sign-in inside OBS&apos;s embedded CEF browser. Instead, sign into your YouTube Premium account in a normal <strong>Chrome, Edge, or Firefox</strong> window and capture that window in OBS (on Windows, set Window Capture Method to <strong>Windows 10 (1903 and up)</strong> to avoid black frames). That keeps playback ad-free, preserves browser pitch-shift extensions, and lets you use MicUp&apos;s 1-click YouTube search links cleanly.</li>
+        <li><strong>Manual vs. Auto Return to Stage:</strong> When capturing Chrome, KaraFun, or OpenKJ via Window Capture, OBS cannot tell when a song ends—click <strong>Back to Stage</strong> in the dock when the singer finishes (which also lets you ride applause). Only OBS-native Media/VLC Sources emit a playback-ended event, which you can opt into in the OBS bar settings.</li>
+      </ul>
+    
+    </article>
+    <section class="category-section" aria-labelledby="related-walkthroughs-heading">
+        <h2 id="related-walkthroughs-heading" class="category-title">See It in Action — Related Walkthroughs</h2>
+        <div class="card-grid">
+          <article class="guide-card">
+        <a class="guide-thumb" href="./doors-open.html" aria-label="Opening Night: Publishing a Songbook &amp; Welcoming Singers screenshot preview">
+            <img src="shots/doors-open/01-book-published-host.webp" alt="Opening Night: Publishing a Songbook &amp; Welcoming Singers preview" width="1440" height="900" fetchpriority="high" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Getting Started</span>
+            <span>10 steps</span>
+          </div>
+          <h3><a href="./doors-open.html">Opening Night: Publishing a Songbook &amp; Welcoming Singers</a></h3>
+          <p>KJ Trent stocks and publishes a songbook, launches the show straight from the book, sets up the TV and venue kiosk, and welcomes Alice and Bob through two different join paths.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span></div>
+          <div>
+            <a class="nav-btn" href="./doors-open.html">Read Walkthrough<span class="sr-only">: Opening Night: Publishing a Songbook &amp; Welcoming Singers</span> <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./queue-lifecycle.html" aria-label="Running a Live Karaoke Night (Start to Last Call) screenshot preview">
+            <img src="shots/queue-lifecycle/01-show-created-host.webp" alt="Running a Live Karaoke Night (Start to Last Call) preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Host Operations</span>
+            <span>13 steps</span>
+          </div>
+          <h3><a href="./queue-lifecycle.html">Running a Live Karaoke Night (Start to Last Call)</a></h3>
+          <p>Follow KJ Trent from launching Friday Night Karaoke with manual staging approval through triaging requests, calling Alice and Bob to stage, broadcasting a shout-out, pausing requests, and closing the show.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span><span class="chip">Charlie</span></div>
+          <div>
+            <a class="nav-btn" href="./queue-lifecycle.html">Read Walkthrough<span class="sr-only">: Running a Live Karaoke Night (Start to Last Call)</span> <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </article>
+<article class="guide-card">
+        <a class="guide-thumb" href="./favorites-and-edge-cases.html" aria-label="Cross-Device Favorites, Custom Write-Ins &amp; Self-Cancellation screenshot preview">
+            <img src="shots/favorites-and-edge-cases/01-show-created-with-write-ins-host.webp" alt="Cross-Device Favorites, Custom Write-Ins &amp; Self-Cancellation preview" width="1440" height="900" loading="lazy" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Singer Features</span>
+            <span>10 steps</span>
+          </div>
+          <h3><a href="./favorites-and-edge-cases.html">Cross-Device Favorites, Custom Write-Ins &amp; Self-Cancellation</a></h3>
+          <p>See how Alice stars a song on her phone and sees it sync to a second device and her Favorites page, how signing out clears shared-device storage, and how Bob submits and cancels a custom write-in.</p>
+          <div class="chip-row"><span class="chip">Trent</span><span class="chip">Alice</span><span class="chip">Bob</span></div>
+          <div>
+            <a class="nav-btn" href="./favorites-and-edge-cases.html">Read Walkthrough<span class="sr-only">: Cross-Device Favorites, Custom Write-Ins &amp; Self-Cancellation</span> <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </article>
+        </div>
+      </section>
+    <footer class="walkthrough-footer">
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./stage-kiosk.html">← TV Stage Display &amp; Kiosk Mode</a>
+      <a class="nav-btn" href="./singers.html">Singer Experience &amp; Repertoire Memory →</a>
+    </div>
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./index.html">Help Center Home</a>
+    </div>
+  </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

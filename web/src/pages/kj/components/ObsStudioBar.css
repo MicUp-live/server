@@ -1,0 +1,295 @@
+/* =========================================================================
+   OBS Studio Dock Bar & URLs Sheet (Stage Obsidian Tokens Only)
+   ========================================================================= */
+
+.obs-dock-bar {
+    margin-bottom: var(--space-3);
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-sticker-sm);
+}
+
+.obs-dock-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+    user-select: none;
+}
+
+.obs-dock-summary::-webkit-details-marker {
+    display: none;
+}
+
+.obs-dock-summary-left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.obs-dock-chevron {
+    color: var(--color-text-dim);
+    transition: transform var(--transition-fast);
+    flex-shrink: 0;
+}
+
+.obs-dock-bar[open] .obs-dock-chevron {
+    transform: rotate(90deg);
+}
+
+.obs-dock-led {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-text-dim);
+    flex-shrink: 0;
+}
+
+.obs-dock-led--connected {
+    background: var(--color-live);
+    box-shadow: 0 0 6px var(--color-live-glow);
+}
+
+.obs-dock-led--connecting {
+    background: var(--color-warning);
+}
+
+.obs-dock-led--error {
+    background: var(--color-error);
+}
+
+.obs-dock-title {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-text);
+}
+
+.obs-dock-summary-pills {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.obs-dock-body {
+    padding: var(--space-3);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.obs-dock-scenes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.obs-dock-scene-pill {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    min-width: 0;
+}
+
+.obs-dock-scene-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--letter-micro);
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+}
+
+.obs-dock-scene-name {
+    font-size: var(--text-sm);
+    font-weight: var(--font-bold);
+    color: var(--color-text-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.obs-dock-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.obs-dock-actions > .ui-btn {
+    flex: 1 1 130px;
+}
+
+.obs-dock-cue-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.obs-dock-cue-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    text-transform: uppercase;
+    letter-spacing: var(--letter-micro);
+}
+
+.obs-dock-footer-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.obs-dock-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.obs-dock-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: var(--space-2);
+}
+
+.obs-dock-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.obs-dock-field label {
+    font-size: var(--text-xs);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-muted);
+}
+
+.obs-dock-field input {
+    padding: var(--space-2);
+    font-size: var(--text-xs);
+    background: var(--color-surface-alt);
+    border-width: 1px;
+}
+
+.obs-dock-check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.obs-dock-alert {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+}
+
+.obs-dock-alert--error {
+    background: var(--color-error-tint);
+    border: 1px solid var(--color-error-border);
+    color: var(--color-error);
+}
+
+.obs-dock-alert--warning {
+    background: var(--color-warning-tint);
+    border: 1px solid var(--color-warning-border);
+    color: var(--color-warning);
+}
+
+.obs-dock-help-link {
+    font-size: var(--text-xs);
+    color: var(--color-chorus-light);
+    text-decoration: underline;
+}
+
+/* --- OBS URLs Sheet --- */
+
+.obs-urls-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.obs-url-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+}
+
+.obs-url-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.obs-url-title {
+    font-weight: var(--font-bold);
+    font-size: var(--text-sm);
+    color: var(--color-text-bright);
+}
+
+.obs-url-desc {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.obs-url-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.obs-url-code {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: var(--space-2);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.obs-url-options {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .obs-dock-chevron {
+        transition: none;
+    }
+}

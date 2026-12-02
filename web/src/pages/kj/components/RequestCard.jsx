@@ -171,6 +171,7 @@ export function RequestCard({
     index,
     group = null,
     tab = 'active',
+    dockMode = false,
     activeRequests = [],
     singerPerformanceCounts = {},
     currentEvent,
@@ -227,6 +228,16 @@ export function RequestCard({
             </div>
             <div class="kj-cell kj-cell-status" role="cell"><RowStatus status={status} /></div>
             <div class="kj-cell kj-request-actions" role="cell">
+                {dockMode && tab !== 'history' && onCopySongInfo && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={copiedId === req.id ? 'check' : 'copy'}
+                        onClick={() => onCopySongInfo(req)}
+                        title="Copy song info"
+                        aria-label={`Copy song info for ${req.singer_name}`}
+                    />
+                )}
                 <RowActions
                     req={req}
                     tab={tab}

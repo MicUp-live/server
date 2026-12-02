@@ -716,3 +716,9 @@ input::placeholder {
     vertical-align: middle;
     flex-shrink: 0;
 }
+
+html.obs-transparent,
+html.obs-transparent body {
+    background: transparent !important;
+    overflow: hidden;
+}

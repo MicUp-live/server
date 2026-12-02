@@ -99,7 +99,16 @@ function EventStatusAction({ status, onUpdateEventStatus, onOpenRestartModal }) 
     )
 }
 
-function HostToolsMenu({ currentEvent, soundEnabled, onToggleSound, onCopySingerLink }) {
+function HostToolsMenu({
+    currentEvent,
+    soundEnabled,
+    onToggleSound,
+    onCopySingerLink,
+    dockMode = false,
+    showObsBar = false,
+    onToggleObsBar,
+    onOpenObsUrls,
+}) {
     return (
         <ActionPopover
             label="More show tools"
@@ -110,6 +119,12 @@ function HostToolsMenu({ currentEvent, soundEnabled, onToggleSound, onCopySinger
             {(close) => (
                 <>
                     <div class="kj-action-section-label">Open views</div>
+                    {dockMode && (
+                        <a href={`/stage/event/${currentEvent.id}`} target="_blank" rel="noopener noreferrer" class="kj-action-item" onClick={close}>
+                            <Icon name="tv" size={16} />
+                            <span>Stage TV</span>
+                        </a>
+                    )}
                     <a href={`/kiosk/event/${currentEvent.id}`} target="_blank" rel="noopener noreferrer" class="kj-action-item" onClick={close}>
                         <Icon name="list" size={16} />
                         <span>Venue kiosk</span>
@@ -127,6 +142,18 @@ function HostToolsMenu({ currentEvent, soundEnabled, onToggleSound, onCopySinger
                         <Icon name={soundEnabled ? 'bell' : 'bellOff'} size={16} />
                         <span>{soundEnabled ? 'Request chime: on' : 'Request chime: off'}</span>
                     </button>
+                    {onOpenObsUrls && (
+                        <button type="button" class="kj-action-item" onClick={() => { close(); onOpenObsUrls() }}>
+                            <Icon name="link" size={16} />
+                            <span>OBS Studio URLs</span>
+                        </button>
+                    )}
+                    {!dockMode && onToggleObsBar && (
+                        <button type="button" class="kj-action-item" onClick={() => { onToggleObsBar(); close() }}>
+                            <Icon name="sliders" size={16} />
+                            <span>{showObsBar ? 'Hide OBS controls' : 'Show OBS controls'}</span>
+                        </button>
+                    )}
                 </>
             )}
         </ActionPopover>
@@ -143,6 +170,10 @@ function QueueToolbar({
     soundEnabled,
     onToggleSound,
     nextSinger,
+    dockMode,
+    showObsBar,
+    onToggleObsBar,
+    onOpenObsUrls,
 }) {
     const hasAnnouncement = Boolean(currentEvent.announcement)
     return (
@@ -175,17 +206,19 @@ function QueueToolbar({
                 >
                     Shout Out
                 </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="tv"
-                    href={`/stage/event/${currentEvent.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open the TV stage view for the bar monitor"
-                >
-                    Stage TV
-                </Button>
+                {!dockMode && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon="tv"
+                        href={`/stage/event/${currentEvent.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open the TV stage view for the bar monitor"
+                    >
+                        Stage TV
+                    </Button>
+                )}
                 <Button
                     variant="ghost"
                     size="sm"
@@ -200,6 +233,10 @@ function QueueToolbar({
                     soundEnabled={soundEnabled}
                     onToggleSound={onToggleSound}
                     onCopySingerLink={onCopySingerLink}
+                    dockMode={dockMode}
+                    showObsBar={showObsBar}
+                    onToggleObsBar={onToggleObsBar}
+                    onOpenObsUrls={onOpenObsUrls}
                 />
             </div>
 
@@ -237,6 +274,10 @@ export function QueueHeader({
     soundEnabled = true,
     onToggleSound,
     nextSinger,
+    dockMode = false,
+    showObsBar = false,
+    onToggleObsBar,
+    onOpenObsUrls,
 }) {
     const showSongbook = Boolean(currentSongbook && currentEvent)
 
@@ -272,6 +313,10 @@ export function QueueHeader({
                     soundEnabled={soundEnabled}
                     onToggleSound={onToggleSound}
                     nextSinger={nextSinger}
+                    dockMode={dockMode}
+                    showObsBar={showObsBar}
+                    onToggleObsBar={onToggleObsBar}
+                    onOpenObsUrls={onOpenObsUrls}
                 />
             )}
         </header>

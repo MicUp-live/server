@@ -18,7 +18,7 @@ export function KjAuthGate({ children }) {
     const [enabling, setEnabling] = useState(false)
 
     if (!isLoggedIn.value) {
-        const returnTo = encodeURIComponent(window.location.pathname)
+        const returnTo = encodeURIComponent(`${window.location.pathname || ''}${window.location.search || ''}`)
         setTimeout(() => route(`/login?returnTo=${returnTo}`, true), 0)
 
         return <Spinner label="Redirecting to sign in..." />

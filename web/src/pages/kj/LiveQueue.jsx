@@ -15,10 +15,12 @@ import { RestartShowModal } from './components/RestartShowModal.jsx'
 import { DeclineRequestModal } from './components/DeclineRequestModal.jsx'
 import { EditRequestModal } from './components/EditRequestModal.jsx'
 import { SingerWeightsModal } from './components/SingerWeightsModal.jsx'
+import { ObsStudioBar } from './components/ObsStudioBar.jsx'
+import { ObsUrlsSheet } from './components/ObsUrlsSheet.jsx'
 import { playChime } from './queueChime.js'
 import './kj.css'
 
-export function LiveQueue({ id }) {
+export function LiveQueue({ id, dockMode = false }) {
     const {
         events,
         setEvents,
@@ -79,10 +81,11 @@ export function LiveQueue({ id }) {
     }
 
     return (
-        <div class="kj-page-shell kj-live-shell">
+        <div class={`kj-page-shell kj-live-shell${dockMode ? ' kj-live-shell--dock' : ''}`}>
             {/* Keep the queue, poller, and dialogs tied to the selected show. */}
             <SelectedShowQueue
                 key={selectedEventId}
+                dockMode={dockMode}
                 selectedEventId={selectedEventId}
                 currentEvent={currentEvent}
                 currentSongbook={currentSongbook}
@@ -123,7 +126,7 @@ export function LiveQueue({ id }) {
 const EMPTY_REQUESTS = []
 
 function SelectedShowQueue({
-    selectedEventId, currentEvent, currentSongbook, songbooks, events, setEvents, onSelectEventId,
+    dockMode, selectedEventId, currentEvent, currentSongbook, songbooks, events, setEvents, onSelectEventId,
     onDeletedEvent, showSwitcherRef, onOpenCreateModal, loading, loadError, loadHostData,
     tab, setTab, soundEnabled, onToggleSound,
 }) {
@@ -132,6 +135,8 @@ function SelectedShowQueue({
     const [showSettingsModal, setShowSettingsModal] = useState(false)
     const [showAnnouncementModal, setShowAnnouncementModal] = useState(false)
     const [showRestartModal, setShowRestartModal] = useState(false)
+    const [showObsUrlsModal, setShowObsUrlsModal] = useState(false)
+    const [showObsBar, setShowObsBar] = useState(false)
     const [declineModalTarget, setDeclineModalTarget] = useState(null)
     const [editModalTarget, setEditModalTarget] = useState(null)
     const [weightsModal, setWeightsModal] = useState({ open: false, singer: '' })
@@ -246,7 +251,14 @@ function SelectedShowQueue({
                 soundEnabled={soundEnabled}
                 onToggleSound={onToggleSound}
                 nextSinger={queue ? nextSinger : null}
+                dockMode={dockMode}
+                showObsBar={showObsBar}
+                onToggleObsBar={() => setShowObsBar(prev => !prev)}
+                onOpenObsUrls={() => setShowObsUrlsModal(true)}
             />
+            {(dockMode || showObsBar) && (
+                <ObsStudioBar defaultOpen={dockMode} onOpenObsUrls={currentEvent ? () => setShowObsUrlsModal(true) : null} />
+            )}
 
             {loadError && (
                 <div class="kj-inline-alert" role="alert">
@@ -281,6 +293,7 @@ function SelectedShowQueue({
                 <RequestList
                     tab={tab}
                     setTab={setTab}
+                    dockMode={dockMode}
                     tabsAside={currentEvent && queue ? (
                         <QueueStats
                             currentEvent={currentEvent}
@@ -334,7 +347,9 @@ function SelectedShowQueue({
                     }
                 }}
                 deletingEvent={mutations.deletingEvent}
+                onOpenObsUrls={() => setShowObsUrlsModal(true)}
             />
+            <ObsUrlsSheet isOpen={showObsUrlsModal} onClose={() => setShowObsUrlsModal(false)} currentEvent={currentEvent} />
 
             <AnnouncementModal
                 isOpen={showAnnouncementModal}

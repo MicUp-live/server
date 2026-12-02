@@ -137,6 +137,7 @@ function QueueContent({ loading, displayedRequests, tab, currentEvent, ...cardPr
 export function RequestList({
     tab = 'active',
     setTab,
+    dockMode = false,
     loading = false,
     loadError = null,
     onRetry,
@@ -192,6 +193,7 @@ export function RequestList({
                 loading={loading}
                 displayedRequests={displayedRequests}
                 tab={tab}
+                dockMode={dockMode}
                 currentEvent={currentEvent}
                 activeRequests={activeRequests}
                 singerPerformanceCounts={singerPerformanceCounts}

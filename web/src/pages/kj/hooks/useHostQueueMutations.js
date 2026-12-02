@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'preact/hooks'
 import { api } from '../../../api/client.js'
 import { showToast } from '../../../components/Toast.jsx'
+import { copyText } from '../../../utils/clipboard.js'
 
 export function useHostQueueMutations({
     selectedEventId,
@@ -330,12 +331,12 @@ export function useHostQueueMutations({
         const text = request.song_artist 
             ? `${request.song_artist} - ${request.song_title}` 
             : request.song_title
-        try {
-            await navigator.clipboard.writeText(text)
+        const copied = await copyText(text)
+        if (copied) {
             setCopiedId(request.id)
             setTimeout(() => setCopiedId(null), 2000)
             showToast(`Copied to clipboard: "${text}"`)
-        } catch {
+        } else {
             showToast('Failed to copy', 'error')
         }
     }, [])
@@ -343,10 +344,10 @@ export function useHostQueueMutations({
     const copySingerLink = useCallback(async (joinCode) => {
         const origin = typeof window !== 'undefined' ? window.location.origin : 'https://micup.live'
         const link = `${origin}/e/${joinCode}`
-        try {
-            await navigator.clipboard.writeText(link)
+        const copied = await copyText(link)
+        if (copied) {
             showToast(`Singer link copied: ${link}`)
-        } catch {
+        } else {
             showToast(`Join URL: ${link}`)
         }
     }, [])

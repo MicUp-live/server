@@ -5,6 +5,7 @@ import { showToast } from '../components/toastState.js'
 import { loadCatalogShard } from '../api/catalogAssets.js'
 import { useQueuePolling } from '../hooks/useQueuePolling.js'
 import { getShowStatusInfo } from '../utils/showStatus.js'
+import { mergeEventQueueUpdate } from './singer/publicBookHelpers.js'
 import { useKioskSession } from './kiosk/hooks/useKioskSession.js'
 import { fetchKioskEvent, resolveKioskCatalog, initKioskSearchWorker } from './kiosk/utils/kioskCatalogLoader.js'
 import { KioskHeader } from './kiosk/components/KioskHeader.jsx'
@@ -96,20 +97,7 @@ export function Kiosk({ id, code }) {
         stopOn404: true,
         onData: (data) => {
             if (!data) return
-            setEvent(prev => {
-                if (!prev) return prev
-                const songbookChanged = data.songbook_id !== undefined && data.songbook_id !== prev.songbook_id
-                return {
-                    ...prev,
-                    status: data.event_status || prev.status,
-                    name: data.event_name !== undefined ? data.event_name : prev.name,
-                    venue_name: data.venue_name !== undefined ? data.venue_name : prev.venue_name,
-                    join_code: data.join_code !== undefined ? data.join_code : prev.join_code,
-                    songbook_id: data.songbook_id !== undefined ? data.songbook_id : prev.songbook_id,
-                    public_songbook_id: songbookChanged ? '' : prev.public_songbook_id,
-                    announcement: data.announcement !== undefined ? data.announcement : prev.announcement,
-                }
-            })
+            setEvent(prev => mergeEventQueueUpdate(prev, data))
         },
     })
 

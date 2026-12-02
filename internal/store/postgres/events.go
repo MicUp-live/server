@@ -367,21 +367,22 @@ func updateEventSnapshotTx(ctx context.Context, tx pgx.Tx, ev *models.Event, bum
 	if bumpVersion {
 		qvInc = 1
 	}
+	joinCode := strings.ToUpper(strings.TrimSpace(ev.JoinCode))
 
 	var newQV, newMV int64
 	var updatedAt time.Time
 	err = tx.QueryRow(ctx, `
 		UPDATE events SET
-			name = $1, venue_name = $2, songbook_id = $3, status = $4, recurring = $5,
-			tip_url = $6, announcement = $7, kiosk_pin = $8, rotation_mode = $9, current_round = $10,
-			auto_accept = $11, submission_delay = $12, max_active_per_singer = $13, allow_key_change = $14,
-			allow_write_ins = $15, allow_song_replacement = $16, openkj_key = $17, updated_at = $18,
-			expires_at = $19, ended_at = $20, detached_songbook_name = $21, singer_weights = $22,
-			metadata_version = metadata_version + 1, queue_version = queue_version + $23
-		WHERE id = $24 AND restarting = FALSE AND detaching = FALSE AND deleting = FALSE
-			AND queue_version = $25 AND metadata_version = $26
+			name = $1, venue_name = $2, join_code = COALESCE(NULLIF($3, ''), join_code), songbook_id = $4, status = $5, recurring = $6,
+			tip_url = $7, announcement = $8, kiosk_pin = $9, rotation_mode = $10, current_round = $11,
+			auto_accept = $12, submission_delay = $13, max_active_per_singer = $14, allow_key_change = $15,
+			allow_write_ins = $16, allow_song_replacement = $17, openkj_key = $18, updated_at = $19,
+			expires_at = $20, ended_at = $21, detached_songbook_name = $22, singer_weights = $23,
+			metadata_version = metadata_version + 1, queue_version = queue_version + $24
+		WHERE id = $25 AND restarting = FALSE AND detaching = FALSE AND deleting = FALSE
+			AND queue_version = $26 AND metadata_version = $27
 		RETURNING queue_version, metadata_version, updated_at`,
-		ev.Name, ev.VenueName, nullString(ev.SongbookID), string(ev.Status), ev.Recurring,
+		ev.Name, ev.VenueName, joinCode, nullString(ev.SongbookID), string(ev.Status), ev.Recurring,
 		ev.TipURL, ev.Announcement, ev.KioskPIN, ev.RotationMode, currentRound,
 		ev.AutoAccept, ev.SubmissionDelay, maxActive, ev.AllowKeyChange,
 		ev.AllowWriteIns, ev.AllowSongReplacement, ev.OpenKJKey, now,
@@ -391,6 +392,9 @@ func updateEventSnapshotTx(ctx context.Context, tx pgx.Tx, ev *models.Event, bum
 	if err != nil {
 		if isNotFound(err) {
 			return 0, 0, time.Time{}, classifyEventSnapshotError(ctx, tx, ev)
+		}
+		if isUniqueViolation(err) {
+			return 0, 0, time.Time{}, fmt.Errorf("commit event snapshot %s: join code conflict: %w", ev.ID, os.ErrExist)
 		}
 		if isForeignKeyViolation(err) {
 			return 0, 0, time.Time{}, fmt.Errorf("commit event snapshot %s: %w", ev.ID, os.ErrNotExist)
@@ -421,6 +425,9 @@ func (s *Store) UpdateEventWithVersion(ctx context.Context, ev *models.Event, bu
 		return err
 	}
 
+	if joinCode := strings.ToUpper(strings.TrimSpace(ev.JoinCode)); joinCode != "" {
+		ev.JoinCode = joinCode
+	}
 	ev.MetadataVersion = newMV
 	if bumpVersion {
 		ev.QueueVersion = newQV
@@ -474,6 +481,9 @@ func (s *Store) TransitionQueueRotation(ctx context.Context, ev *models.Event, r
 		return err
 	}
 
+	if joinCode := strings.ToUpper(strings.TrimSpace(ev.JoinCode)); joinCode != "" {
+		ev.JoinCode = joinCode
+	}
 	ev.QueueVersion = newQV
 	ev.MetadataVersion = newMV
 	ev.UpdatedAt = updatedAt

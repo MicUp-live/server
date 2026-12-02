@@ -3,20 +3,12 @@ import { useState, useEffect, useId } from 'preact/hooks'
 import { Spinner } from '../../../components/Spinner.jsx'
 import { filterHostableSongbooks } from '../../../utils/songbookPermissions.js'
 import { generateRandomKioskPin } from './KioskPinSection.jsx'
+import { generateRandomJoinCode } from './ShowDetailsSection.jsx'
 import { Sheet } from '../../../components/ui/Sheet.jsx'
 import { Button } from '../../../components/ui/Button.jsx'
 import { Badge } from '../../../components/ui/Badge.jsx'
 import { Icon } from '../../../components/ui/Icon.jsx'
 import './QueueDialogs.css'
-
-function generateRandomCode(prefix = '') {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    let code = prefix ? prefix.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : ''
-    while (code.length < 6) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length))
-    }
-    return code
-}
 
 export function CreateShowModal({
     isOpen,
@@ -55,7 +47,7 @@ export function CreateShowModal({
             const validInitial = initialSongbookId && hostableSongbooks.some(s => s.id === initialSongbookId) ? initialSongbookId : ''
             setCreateForm(prev => ({
                 ...prev,
-                join_code: prev.join_code || generateRandomCode(),
+                join_code: prev.join_code || generateRandomJoinCode(),
                 songbook_id: validInitial || (hostableSongbooks.some(s => s.id === prev.songbook_id) ? prev.songbook_id : (hostableSongbooks[0]?.id || '')),
             }))
         }
@@ -149,7 +141,7 @@ export function CreateShowModal({
                         <button
                             type="button"
                             class="kj-dialog-link-btn"
-                            onClick={() => setCreateForm(prev => ({ ...prev, join_code: generateRandomCode(prev.venue_name) }))}
+                            onClick={() => setCreateForm(prev => ({ ...prev, join_code: generateRandomJoinCode(prev.venue_name) }))}
                         >
                             <Icon name="shuffle" size={13} />
                             Random Code

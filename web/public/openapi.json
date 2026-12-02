@@ -2148,7 +2148,7 @@
           "Events"
         ],
         "summary": "Update event settings",
-        "description": "The server loads the current event and conditionally commits the supplied\nfields. A concurrent queue or event-metadata change returns 409 without\napplying this update; reload event/queue state before resubmitting the\nintended fields. Unrelated fields from an older server snapshot cannot\noverwrite newer lifecycle, rotation, retention, or integration-key state.\n",
+        "description": "The server loads the current event and conditionally commits the supplied\nfields. A concurrent queue or event-metadata change (or a duplicate\njoin_code already in use by another event) returns 409 without applying\nthis update; reload event/queue state before resubmitting the intended\nfields. Unrelated fields from an older server snapshot cannot overwrite\nnewer lifecycle, rotation, retention, or integration-key state.\n",
         "security": [
           {
             "DeveloperKeyAuth": []
@@ -2167,6 +2167,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Event updated",
@@ -2177,6 +2187,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid event update payload"
           },
           "409": {
             "$ref": "#/components/responses/EventMutationConflict"
@@ -4155,6 +4168,88 @@
           "kiosk_pin": {
             "type": "string",
             "default": "1234"
+          }
+        }
+      },
+      "UpdateEventRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Friday Night Live Karaoke"
+          },
+          "venue_name": {
+            "type": "string",
+            "example": "The Dubliner"
+          },
+          "join_code": {
+            "type": "string",
+            "example": "DUBLIN"
+          },
+          "songbook_id": {
+            "type": "string",
+            "example": "sb_01h891ab3"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ]
+          },
+          "recurring": {
+            "type": "boolean"
+          },
+          "tip_url": {
+            "type": "string",
+            "example": "https://venmo.com/kjdave"
+          },
+          "announcement": {
+            "type": "string",
+            "example": "Welcome to Friday Night Karaoke!"
+          },
+          "kiosk_pin": {
+            "type": "string",
+            "example": "1234"
+          },
+          "rotation_mode": {
+            "type": "string",
+            "enum": [
+              "fair_priority",
+              "round_robin",
+              "fcfs",
+              "manual"
+            ]
+          },
+          "auto_accept": {
+            "type": "boolean"
+          },
+          "submission_delay": {
+            "type": "integer"
+          },
+          "max_active_per_singer": {
+            "type": "integer"
+          },
+          "allow_key_change": {
+            "type": "boolean"
+          },
+          "allow_write_ins": {
+            "type": "boolean"
+          },
+          "allow_song_replacement": {
+            "type": "boolean"
+          },
+          "current_round": {
+            "type": "integer"
+          },
+          "singer_weights": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -10,
+              "maximum": 10
+            }
           }
         }
       },

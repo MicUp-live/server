@@ -6,6 +6,7 @@
  * - As a host, I want swaps locked once a singer is called so that the stage isn't disrupted.
  * - As a host, I want to defer an absent singer a few spots without marking them done so that they don't lose their turn.
  * - As a host, I want to turn song swaps off in Show Settings so that I can run a stricter night.
+ * - As a host, I want to edit the venue name, show title, and join code in Show Settings so that live room displays update together.
  *
  * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
  */
@@ -199,6 +200,63 @@ export async function run(runner, config) {
       'Disabling song changes hides Swap for singers',
       'Host turned off Allow Pre-Call Song Changes; Swap button is hidden on Avery’s phone.',
       ['host', 'Avery']
+    )
+
+    // Beat 5: Host edits Venue Name, Show Title, and Join Code in Show Settings -> all views update live.
+    await singerCloseQueueModal(singers.Avery)
+    await settingsBtn.click()
+    await settingsDialog.waitFor({ state: 'visible', timeout: 10000 })
+
+    const venueInput = settingsDialog.locator('input[name="venue_name"]')
+    const titleInput = settingsDialog.locator('input[name="name"]')
+    const joinCodeInput = settingsDialog.locator('input[name="join_code"]')
+    assert.equal(await venueInput.inputValue(), 'Vignette Show Policies', 'Show Settings hydrates current venue_name')
+
+    const updatedVenueName = 'Updated Vignette Lounge'
+    const updatedShowTitle = 'Late Night Showcase'
+    const updatedJoinCode = `EDIT${String(Date.now()).slice(-4)}`
+
+    await venueInput.fill(updatedVenueName)
+    await titleInput.fill(updatedShowTitle)
+    await joinCodeInput.fill(updatedJoinCode)
+
+    const saveDetailsResp = host.page.waitForResponse((res) =>
+      new URL(res.url()).pathname === `/api/v1/events/${show.eventId}` && res.request().method() === 'PATCH'
+    )
+    await settingsDialog.getByRole('button', { name: /Save/i }).click()
+    const savedDetails = await saveDetailsResp
+    assert.equal(savedDetails.ok(), true, `Host saved show details (HTTP ${savedDetails.status()})`)
+    const updatedPayload = await savedDetails.json()
+    assert.equal(updatedPayload.venue_name, updatedVenueName, 'PATCH response returns updated venue_name')
+    assert.equal(updatedPayload.name, updatedShowTitle, 'PATCH response returns updated name')
+    assert.equal(updatedPayload.join_code, updatedJoinCode, 'PATCH response returns updated join_code')
+    await settingsDialog.waitFor({ state: 'hidden', timeout: 10000 })
+
+    const expectedHeaderTitle = `${updatedVenueName} — ${updatedShowTitle}`
+    await host.page.locator('.kj-qh-title').filter({ hasText: expectedHeaderTitle }).waitFor({ state: 'visible', timeout: 10000 })
+    await host.page.getByTestId('host-join-code').filter({ hasText: updatedJoinCode }).waitFor({ state: 'visible', timeout: 10000 })
+
+    await stage.page.locator('.stage-subtitle').filter({ hasText: expectedHeaderTitle }).waitFor({ state: 'visible', timeout: 15000 })
+    await stage.page.getByTestId('stage-qr').filter({ hasText: updatedJoinCode }).waitFor({ state: 'visible', timeout: 15000 })
+
+    await singers.Avery.page.locator('.singer-header-title').filter({ hasText: updatedShowTitle }).waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Avery.page.locator('.singer-header-meta').filter({ hasText: updatedVenueName }).waitFor({ state: 'visible', timeout: 15000 })
+
+    const newJoinResp = await stage.page.request.get(`/api/v1/join/${updatedJoinCode}`)
+    assert.equal(newJoinResp.status(), 200, 'New join code resolves the updated show')
+    const newJoinBody = await newJoinResp.json()
+    assert.equal(newJoinBody.id, show.eventId, 'New join code resolves to the same event ID')
+    assert.equal(newJoinBody.name, updatedShowTitle, 'New join code exposes updated title')
+    assert.equal(newJoinBody.venue_name, updatedVenueName, 'New join code exposes updated venue_name')
+
+    const oldJoinResp = await stage.page.request.get(`/api/v1/join/${show.joinCode}`)
+    assert.equal(oldJoinResp.status(), 404, 'Old join code no longer resolves after update')
+
+    await runner.snap(
+      'show-details-updated',
+      'Show details updated live across Host, Stage TV, and Singer',
+      'Host edited Venue Name, Title, and Join Code in Show Settings; all views updated without reload.',
+      ['host', 'stage', 'Avery']
     )
   } finally {
     if (show && !config.keepEvent) {

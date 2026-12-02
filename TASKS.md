@@ -298,7 +298,7 @@ screen covered elsewhere.
 | Decline with a reason | `DeclineRequestModal` | `queue-lifecycle#decline-reason`, `queue-lifecycle#after-triage` | Shot |
 | Edit a request | `EditRequestModal` | `doors-open#host-edits-request`, `doors-open#edited-request-everywhere` | Shot |
 | Shout-out announcement | `AnnouncementModal` | `queue-lifecycle#announcement-drafted`, `queue-lifecycle#announcement-live` | Shot |
-| Show settings: policies, pause, end | `ShowSettingsModal` `ShowPolicyToggles` | `show-policies#show-settings`, `show-policies#song-replacement-disabled`, `queue-lifecycle#show-paused`, `queue-lifecycle#show-ended` | Shot |
+| Show settings: details, policies, pause, end | `ShowSettingsModal` `ShowDetailsSection` `ShowPolicyToggles` | `show-policies#show-settings`, `show-policies#song-replacement-disabled`, `show-policies#show-details-updated`, `queue-lifecycle#show-paused`, `queue-lifecycle#show-ended` | Shot |
 | End show confirmation | `ShowSettingsModal` | `queue-lifecycle#end-show-confirmation` | Shot |
 | Restart an ended show | `RestartShowModal` | `host-reorder-and-reconnection#restart-show-dialog`, `host-reorder-and-reconnection#show-restarted-with-queue` | Shot |
 | Private singer weights | `SingerWeightsModal` | `fair-priority-rotation#weights-dialog`, `fair-priority-rotation#private-weight-placement` | Shot |

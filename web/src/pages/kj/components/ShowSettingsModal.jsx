@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useId } from 'preact/hooks'
+import { ShowDetailsSection } from './ShowDetailsSection.jsx'
 import { ShowPolicyToggles } from './ShowPolicyToggles'
 import { KioskPinSection } from './KioskPinSection'
 import { Spinner } from '../../../components/Spinner.jsx'
@@ -21,10 +22,27 @@ function openAccountSettings(onClose) {
     if (btn) btn.click()
 }
 
+function validateShowName(value) {
+    return (value || '').trim() ? '' : 'Please enter a show title.'
+}
+
+function validateShowJoinCode(value, currentEvent) {
+    const code = (value || '').trim().toUpperCase()
+    const requireJoinCode = Boolean(currentEvent?.join_code)
+    if (!code) {
+        return requireJoinCode ? 'Please enter a 1–16 character join code.' : ''
+    }
+    if (!/^[A-Z0-9]{1,16}$/.test(code)) {
+        return 'Join code must be 1–16 letters or numbers.'
+    }
+    return ''
+}
+
 export function ShowSettingsModal({
     isOpen,
     onClose,
     currentEvent,
+    songbooks = [],
     onSaveSettings,
     savingSettings = false,
     onRotateOpenKJKey,
@@ -36,11 +54,17 @@ export function ShowSettingsModal({
     const formId = useId()
     const cooldownId = useId()
     const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS_FORM)
+    const [nameError, setNameError] = useState('')
+    const [joinCodeError, setJoinCodeError] = useState('')
     const [confirmEnd, setConfirmEnd] = useState(false)
     const [ending, setEnding] = useState(false)
     const [endError, setEndError] = useState('')
     const endPending = useRef(false)
     const endTrigger = useRef(null)
+    const titleEditedRef = useRef(false)
+    const joinCodeEditedRef = useRef(false)
+    const titleInputRef = useRef(null)
+    const joinCodeInputRef = useRef(null)
 
     const cancelEnd = useCallback(() => {
         if (!endPending.current) setConfirmEnd(false)
@@ -49,8 +73,12 @@ export function ShowSettingsModal({
     useEffect(() => {
         if (isOpen && currentEvent) {
             setSettingsForm(buildSettingsForm(currentEvent))
+            setNameError('')
+            setJoinCodeError('')
+            titleEditedRef.current = false
+            joinCodeEditedRef.current = false
         }
-    }, [isOpen, currentEvent])
+    }, [isOpen, currentEvent?.id])
 
     useEffect(() => {
         if (!isOpen) setConfirmEnd(false)
@@ -65,9 +93,50 @@ export function ShowSettingsModal({
 
     if (!isOpen || !currentEvent) return null
 
+    const handleNameInput = (val) => {
+        titleEditedRef.current = true
+        setSettingsForm(prev => ({ ...prev, name: val }))
+        if (nameError && !validateShowName(val)) {
+            setNameError('')
+        }
+    }
+
+    const handleNameBlur = (val = settingsForm.name) => {
+        if (titleEditedRef.current) {
+            setNameError(validateShowName(val))
+        }
+    }
+
+    const handleJoinCodeInput = (val) => {
+        joinCodeEditedRef.current = true
+        const normalized = val.toUpperCase().replace(/[^A-Z0-9]/g, '')
+        setSettingsForm(prev => ({ ...prev, join_code: normalized }))
+        if (joinCodeError && !validateShowJoinCode(normalized, currentEvent)) {
+            setJoinCodeError('')
+        }
+    }
+
+    const handleJoinCodeBlur = (val = settingsForm.join_code) => {
+        if (joinCodeEditedRef.current) {
+            setJoinCodeError(validateShowJoinCode(val, currentEvent))
+        }
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
-        const ok = await onSaveSettings(buildSettingsPayload(settingsForm))
+        const nextNameErr = validateShowName(settingsForm.name)
+        const nextJoinCodeErr = validateShowJoinCode(settingsForm.join_code, currentEvent)
+        setNameError(nextNameErr)
+        setJoinCodeError(nextJoinCodeErr)
+        if (nextNameErr) {
+            titleInputRef.current?.focus()
+            return
+        }
+        if (nextJoinCodeErr) {
+            joinCodeInputRef.current?.focus()
+            return
+        }
+        const ok = await onSaveSettings(buildSettingsPayload(settingsForm, currentEvent))
         if (ok) {
             onClose()
         }
@@ -91,14 +160,14 @@ export function ShowSettingsModal({
         }
     }
 
-    const subtitle = `Show Settings · ${currentEvent.venue_name ? `${currentEvent.venue_name} — ` : ''}${currentEvent.name}`
+    const subtitle = `${currentEvent.venue_name ? `${currentEvent.venue_name} — ` : ''}${currentEvent.name}`
 
     return (
         <>
             <Sheet
                 open
                 size="lg"
-                title="Queue & Staging Rules"
+                title="Show Settings"
                 subtitle={subtitle}
                 labelledBy="settings-modal-title"
                 closeLabel="Close show settings"
@@ -120,12 +189,27 @@ export function ShowSettingsModal({
                             variant="main"
                             disabled={savingSettings}
                         >
-                            {savingSettings ? <Spinner size="sm" label="Saving..." inline /> : 'Save Rules'}
+                            {savingSettings ? <Spinner size="sm" label="Saving..." inline /> : 'Save Changes'}
                         </Button>
                     </>
                 }
             >
-                <form id={formId} class="kj-dialog-stack" onSubmit={handleSubmit}>
+                <form id={formId} class="kj-dialog-stack" onSubmit={handleSubmit} noValidate>
+                    <ShowDetailsSection
+                        currentEvent={currentEvent}
+                        songbooks={songbooks}
+                        settingsForm={settingsForm}
+                        setSettingsForm={setSettingsForm}
+                        nameError={nameError}
+                        joinCodeError={joinCodeError}
+                        onNameInput={handleNameInput}
+                        onNameBlur={handleNameBlur}
+                        onJoinCodeInput={handleJoinCodeInput}
+                        onJoinCodeBlur={handleJoinCodeBlur}
+                        titleInputRef={titleInputRef}
+                        joinCodeInputRef={joinCodeInputRef}
+                    />
+
                     <RotationModeSection
                         rotationMode={settingsForm.rotation_mode}
                         onSelectMode={mode => setSettingsForm(prev => ({ ...prev, rotation_mode: mode }))}

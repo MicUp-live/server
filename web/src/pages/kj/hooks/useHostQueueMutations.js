@@ -285,7 +285,7 @@ export function useHostQueueMutations({
         try {
             const updated = await api.patch(`/events/${currentEvent.id}`, settingsPayload)
             setEvents(prev => prev.map(e => e.id === currentEvent.id ? updated : e))
-            showToast('Queue settings updated!')
+            showToast('Show settings updated!')
             refreshQueue?.(true)
             return true
         } catch (err) {

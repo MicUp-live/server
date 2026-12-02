@@ -4,6 +4,10 @@ import { Button, Badge, Icon } from '../../../components/ui/index.js'
 import './QueueDialogs.css'
 
 export const DEFAULT_SETTINGS_FORM = {
+    name: '',
+    venue_name: '',
+    join_code: '',
+    songbook_id: '',
     rotation_mode: 'round_robin',
     auto_accept: false,
     submission_delay: 0,
@@ -17,6 +21,10 @@ export const DEFAULT_SETTINGS_FORM = {
 
 export function buildSettingsForm(event) {
     return {
+        name: event.name || '',
+        venue_name: event.venue_name || '',
+        join_code: (event.join_code || '').toUpperCase(),
+        songbook_id: event.songbook_id || '',
         rotation_mode: event.rotation_mode || 'round_robin',
         auto_accept: !!event.auto_accept,
         submission_delay: event.submission_delay || 0,
@@ -29,8 +37,27 @@ export function buildSettingsForm(event) {
     }
 }
 
-export function buildSettingsPayload(settingsForm) {
+export function buildSettingsPayload(settingsForm, currentEvent = null) {
     const payload = { ...settingsForm }
+    payload.name = (payload.name || '').trim()
+    payload.venue_name = (payload.venue_name || '').trim()
+
+    const normalizedJoinCode = (payload.join_code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+    const currentJoinCode = (currentEvent?.join_code || '').trim().toUpperCase()
+    if (normalizedJoinCode && (!currentEvent || normalizedJoinCode !== currentJoinCode)) {
+        payload.join_code = normalizedJoinCode
+    } else {
+        delete payload.join_code
+    }
+
+    const trimmedSongbookId = (payload.songbook_id || '').trim()
+    const currentSongbookId = (currentEvent?.songbook_id || '').trim()
+    if (trimmedSongbookId && (!currentEvent || trimmedSongbookId !== currentSongbookId)) {
+        payload.songbook_id = trimmedSongbookId
+    } else {
+        delete payload.songbook_id
+    }
+
     const trimmedPin = (payload.kiosk_pin || '').trim()
     if (trimmedPin) {
         payload.kiosk_pin = trimmedPin

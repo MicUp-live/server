@@ -191,7 +191,7 @@ function QueueToolbar({
                     size="sm"
                     icon="settings"
                     onClick={onOpenSettingsModal}
-                    title="Queue rules, residency options, and show settings"
+                    title="Queue rules, show details, and residency settings"
                 >
                     Settings
                 </Button>

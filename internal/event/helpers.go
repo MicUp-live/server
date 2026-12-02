@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
+	"os"
 	"strings"
 
 	"micup.live/server/internal/models"
@@ -41,9 +42,43 @@ func HashKioskPIN(pin string) string {
 	return fmt.Sprintf("%x", sum[:])
 }
 
+func isValidJoinCode(code string) bool {
+	if len(code) < 1 || len(code) > 16 {
+		return false
+	}
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return true
+}
+
+func validateEventUpdate(update models.EventUpdate) error {
+	if update.Name != nil && strings.TrimSpace(*update.Name) == "" {
+		return fmt.Errorf("event name is required: %w", os.ErrInvalid)
+	}
+	if update.JoinCode != nil {
+		code := strings.ToUpper(strings.TrimSpace(*update.JoinCode))
+		if !isValidJoinCode(code) {
+			return fmt.Errorf("join code must be 1 to 16 letters or digits: %w", os.ErrInvalid)
+		}
+	}
+	if update.SingerWeights != nil {
+		if err := models.ValidateSingerWeights(*update.SingerWeights); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func applyEventSettingsUpdate(event *models.Event, update models.EventUpdate) {
 	applyTrimmedString(&event.Name, update.Name)
 	applyTrimmedString(&event.VenueName, update.VenueName)
+	if update.JoinCode != nil {
+		event.JoinCode = strings.ToUpper(strings.TrimSpace(*update.JoinCode))
+	}
 	applyTrimmedString(&event.TipURL, update.TipURL)
 	applyTrimmedString(&event.Announcement, update.Announcement)
 	applyKioskPINUpdate(event, update.KioskPIN)

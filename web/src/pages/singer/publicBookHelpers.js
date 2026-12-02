@@ -60,6 +60,10 @@ export function formatLoadError(err, code) {
 export function hasEventMetadataUpdate(data) {
     return Boolean(
         data.event_status ||
+        data.event_name !== undefined ||
+        data.venue_name !== undefined ||
+        data.join_code !== undefined ||
+        data.songbook_id !== undefined ||
         data.announcement !== undefined ||
         data.tip_url !== undefined ||
         data.rotation_mode !== undefined
@@ -68,9 +72,15 @@ export function hasEventMetadataUpdate(data) {
 
 export function mergeEventQueueUpdate(prev, data) {
     if (!prev) return prev
+    const songbookChanged = data.songbook_id !== undefined && data.songbook_id !== prev.songbook_id
     return {
         ...prev,
         status: data.event_status || prev.status,
+        name: data.event_name !== undefined ? data.event_name : prev.name,
+        venue_name: data.venue_name !== undefined ? data.venue_name : prev.venue_name,
+        join_code: data.join_code !== undefined ? data.join_code : prev.join_code,
+        songbook_id: data.songbook_id !== undefined ? data.songbook_id : prev.songbook_id,
+        public_songbook_id: songbookChanged ? '' : prev.public_songbook_id,
         announcement: data.announcement !== undefined ? data.announcement : prev.announcement,
         tip_url: data.tip_url !== undefined ? data.tip_url : prev.tip_url,
         rotation_mode: data.rotation_mode !== undefined ? data.rotation_mode : prev.rotation_mode,

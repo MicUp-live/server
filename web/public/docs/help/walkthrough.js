@@ -69,7 +69,7 @@
   // 3. Copy-to-clipboard buttons for endpoints & code snippets
   document.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const text = btn.getAttribute('data-copy') || '';
+      const text = btn.dataset.copy || '';
       if (!navigator.clipboard || !text) return;
       navigator.clipboard.writeText(text).then(() => {
         const prev = btn.textContent;
@@ -85,7 +85,7 @@
     const panels = tabs.querySelectorAll('[role="tabpanel"]');
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const targetId = btn.getAttribute('data-tab-target');
+        const targetId = btn.dataset.tabTarget;
         buttons.forEach((b) => {
           const active = b === btn;
           b.classList.toggle('active', active);

@@ -555,7 +555,7 @@ code {
   line-height: 1.55;
   color: var(--chorus);
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .docs-code code { background: none; padding: 0; color: inherit; }
@@ -1007,6 +1007,23 @@ dialog.lightbox::backdrop {
   .container { padding: 18px 14px 42px; }
   .shot-host, .shot-stage, .shot-mobile { flex: 1 1 100%; max-width: 100%; }
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-card { transition: none; }
+  .guide-card:hover { transform: none; }
+}
 `
 }
 
@@ -1082,7 +1099,7 @@ export function getWalkthroughJs() {
   // 3. Copy-to-clipboard buttons for endpoints & code snippets
   document.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const text = btn.getAttribute('data-copy') || '';
+      const text = btn.dataset.copy || '';
       if (!navigator.clipboard || !text) return;
       navigator.clipboard.writeText(text).then(() => {
         const prev = btn.textContent;
@@ -1098,7 +1115,7 @@ export function getWalkthroughJs() {
     const panels = tabs.querySelectorAll('[role="tabpanel"]');
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const targetId = btn.getAttribute('data-tab-target');
+        const targetId = btn.dataset.tabTarget;
         buttons.forEach((b) => {
           const active = b === btn;
           b.classList.toggle('active', active);
@@ -1278,7 +1295,7 @@ function renderWalkthroughCardsGrid(items = [], { markFirstPriority = false } = 
           <p>${escapeHtml(item.summary)}</p>
           <div class="chip-row">${castChips}</div>
           <div>
-            <a class="nav-btn" href="./${escapeHtml(item.slug)}.html" aria-label="Read Walkthrough: ${escapeHtml(item.title)}">Read Walkthrough →</a>
+            <a class="nav-btn" href="./${escapeHtml(item.slug)}.html">Read Walkthrough<span class="sr-only">: ${escapeHtml(item.title)}</span> <span aria-hidden="true">→</span></a>
           </div>
         </div>
       </article>`

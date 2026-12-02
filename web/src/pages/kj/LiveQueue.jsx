@@ -320,6 +320,7 @@ function SelectedShowQueue({
                 isOpen={showSettingsModal}
                 onClose={() => setShowSettingsModal(false)}
                 currentEvent={currentEvent}
+                songbooks={songbooks}
                 onSaveSettings={mutations.saveQueueSettings}
                 savingSettings={mutations.savingSettings}
                 onRotateOpenKJKey={mutations.rotateOpenKJKey}

@@ -96,11 +96,20 @@ export function Kiosk({ id, code }) {
         stopOn404: true,
         onData: (data) => {
             if (!data) return
-            setEvent(prev => prev ? {
-                ...prev,
-                status: data.event_status || prev.status,
-                announcement: data.announcement !== undefined ? data.announcement : prev.announcement,
-            } : prev)
+            setEvent(prev => {
+                if (!prev) return prev
+                const songbookChanged = data.songbook_id !== undefined && data.songbook_id !== prev.songbook_id
+                return {
+                    ...prev,
+                    status: data.event_status || prev.status,
+                    name: data.event_name !== undefined ? data.event_name : prev.name,
+                    venue_name: data.venue_name !== undefined ? data.venue_name : prev.venue_name,
+                    join_code: data.join_code !== undefined ? data.join_code : prev.join_code,
+                    songbook_id: data.songbook_id !== undefined ? data.songbook_id : prev.songbook_id,
+                    public_songbook_id: songbookChanged ? '' : prev.public_songbook_id,
+                    announcement: data.announcement !== undefined ? data.announcement : prev.announcement,
+                }
+            })
         },
     })
 
@@ -113,8 +122,37 @@ export function Kiosk({ id, code }) {
         setSelectedSong(song)
     }, [event, setSelectedSong])
 
-    // Load Event and full catalog manifest + first letter shard
+    // Load Event metadata
     useEffect(() => {
+        let cancelled = false
+        setLoading(true)
+        setError('')
+        setEvent(null)
+
+        const loadEvent = async () => {
+            try {
+                const ev = await fetchKioskEvent(api, { id, code })
+                if (!cancelled) {
+                    setEvent(ev)
+                    if (!ev?.id || (!ev?.songbook_id && !ev?.public_songbook_id)) {
+                        setLoading(false)
+                    }
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(err.message || 'Failed to load kiosk catalog')
+                    setLoading(false)
+                }
+            }
+        }
+
+        void loadEvent()
+        return () => { cancelled = true }
+    }, [id, code])
+
+    // Load full catalog manifest + first letter shard whenever event or songbook changes
+    useEffect(() => {
+        if (!event?.id || (!event?.songbook_id && !event?.public_songbook_id)) return
         let cancelled = false
         setLoading(true)
         setStaticManifest(null)
@@ -128,13 +166,9 @@ export function Kiosk({ id, code }) {
         workerRef.current?.terminate()
         workerRef.current = null
 
-        const load = async () => {
+        const loadCatalog = async () => {
             try {
-                const ev = await fetchKioskEvent(api, { id, code })
-                if (cancelled) return
-                setEvent(ev)
-
-                const result = await resolveKioskCatalog(api, ev)
+                const result = await resolveKioskCatalog(api, event)
                 if (cancelled) return
 
                 if (result.mode === 'overlay') {
@@ -176,9 +210,9 @@ export function Kiosk({ id, code }) {
             }
         }
 
-        void load()
+        void loadCatalog()
         return () => { cancelled = true }
-    }, [id, code])
+    }, [event?.id, event?.songbook_id])
 
     // Load shard when letter changes in songs view
     useEffect(() => {

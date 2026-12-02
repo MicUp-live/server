@@ -249,10 +249,8 @@ func (s *Service) UpdateEvent(ctx context.Context, id string, update models.Even
 	if err != nil {
 		return nil, err
 	}
-	if update.SingerWeights != nil {
-		if err := models.ValidateSingerWeights(*update.SingerWeights); err != nil {
-			return nil, err
-		}
+	if err := validateEventUpdate(update); err != nil {
+		return nil, err
 	}
 	applyEventSettingsUpdate(event, update)
 

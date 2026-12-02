@@ -177,6 +177,9 @@ export function PublicBook({ id, code, eventId, eventMode }) {
         setQueueCount(q.length)
 
         if (event && hasEventMetadataUpdate(data)) {
+            if (data.songbook_id && data.songbook_id !== event.songbook_id) {
+                setResolvedSongbookId(data.songbook_id)
+            }
             setEvent(prev => mergeEventQueueUpdate(prev, data))
         }
 
@@ -194,7 +197,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
             releaseScreenWakeLock()
         }
         setMyActiveStatus(nextStatus)
-    }, [event?.id, event?.status])
+    }, [event?.id, event?.status, event?.songbook_id])
 
     useQueuePolling({
         endpoint: queueEndpoint,
@@ -240,7 +243,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
         isRepertoireEmpty,
     } = useCatalogSearch({
         resolvedSongbookId,
-        eventCode: event?.join_code || code,
+        eventCode: event?.id ? '' : code,
         eventId: event?.id || eventId,
         favSongs,
         favArtists,

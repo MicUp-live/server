@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -142,4 +143,100 @@ func TestPostgresReplaceRequestSongAtomic_PreservesPositionAndFencesCallToStage(
 	assertPolicyPersistedAndWriteInRejected(t, s, ev, req)
 	updated := assertPreCallReplacementPreservesPlacement(t, s, ev, req)
 	assertDisabledPolicyAndUpNextFenced(t, s, ownerCtx, ev, updated)
+}
+
+func TestPostgresUpdateEventDetailsAndJoinCodeUniqueness(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+	owner := createTestUser(t, s, "edit-details-host@example.com", true, true)
+	sb1 := createTestSongbook(t, s, owner.ID, "edit-book-1", true)
+	sb2 := createTestSongbook(t, s, owner.ID, "edit-book-2", true)
+	ownerCtx1 := store.WithSongbookHostFence(ctx, store.SongbookHostFence{
+		SongbookID: sb1.ID, ActorID: owner.ID, IsOwner: true,
+	})
+	ownerCtx2 := store.WithSongbookHostFence(ctx, store.SongbookHostFence{
+		SongbookID: sb2.ID, ActorID: owner.ID, IsOwner: true,
+	})
+
+	ev1 := &models.Event{
+		ID:           uuid.NewString(),
+		OwnerID:      owner.ID,
+		SongbookID:   sb1.ID,
+		Name:         "Original Show",
+		VenueName:    "Original Venue",
+		JoinCode:     "ORIG1",
+		Status:       models.EventStatusActive,
+		RotationMode: models.RotationModeRoundRobin,
+		CurrentRound: 1,
+		QueueVersion: 1,
+	}
+	if err := s.CreateEvent(ownerCtx1, ev1); err != nil {
+		t.Fatalf("CreateEvent ev1: %v", err)
+	}
+	ev2 := &models.Event{
+		ID:           uuid.NewString(),
+		OwnerID:      owner.ID,
+		SongbookID:   sb1.ID,
+		Name:         "Second Show",
+		VenueName:    "Second Venue",
+		JoinCode:     "TAKEN2",
+		Status:       models.EventStatusActive,
+		RotationMode: models.RotationModeRoundRobin,
+		CurrentRound: 1,
+		QueueVersion: 1,
+	}
+	if err := s.CreateEvent(ownerCtx1, ev2); err != nil {
+		t.Fatalf("CreateEvent ev2: %v", err)
+	}
+
+	ev1.Name = "Renamed Show"
+	ev1.VenueName = "Renamed Venue"
+	ev1.JoinCode = "new2"
+	ev1.SongbookID = sb2.ID
+	if err := s.UpdateEventWithVersion(ownerCtx2, ev1, true); err != nil {
+		t.Fatalf("UpdateEventWithVersion: %v", err)
+	}
+	if ev1.JoinCode != "NEW2" {
+		t.Fatalf("expected normalized JoinCode NEW2, got %q", ev1.JoinCode)
+	}
+
+	reloaded, err := s.GetEvent(ctx, ev1.ID)
+	if err != nil {
+		t.Fatalf("GetEvent: %v", err)
+	}
+	if reloaded.Name != "Renamed Show" || reloaded.VenueName != "Renamed Venue" || reloaded.JoinCode != "NEW2" || reloaded.SongbookID != sb2.ID {
+		t.Fatalf("unexpected reloaded event: %+v", reloaded)
+	}
+
+	byNew, err := s.GetEventByJoinCode(ctx, "new2")
+	if err != nil || byNew.ID != ev1.ID {
+		t.Fatalf("GetEventByJoinCode(new2) = (%+v, %v)", byNew, err)
+	}
+	if _, err := s.GetEventByJoinCode(ctx, "ORIG1"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected os.ErrNotExist for old join code, got %v", err)
+	}
+
+	// Clearing venue_name persists as empty string.
+	reloaded.VenueName = ""
+	if err := s.UpdateEventWithVersion(ownerCtx2, reloaded, true); err != nil {
+		t.Fatalf("UpdateEventWithVersion clear venue: %v", err)
+	}
+	afterClear, err := s.GetEvent(ctx, ev1.ID)
+	if err != nil || afterClear.VenueName != "" {
+		t.Fatalf("expected empty VenueName, got (%+v, %v)", afterClear, err)
+	}
+
+	// Updating join_code to an existing event's code fails with os.ErrExist without advancing versions.
+	prevQV, prevMV := afterClear.QueueVersion, afterClear.MetadataVersion
+	afterClear.JoinCode = "TAKEN2"
+	if err := s.UpdateEventWithVersion(ownerCtx2, afterClear, true); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected os.ErrExist for duplicate join_code, got %v", err)
+	}
+	unchanged, err := s.GetEvent(ctx, ev1.ID)
+	if err != nil {
+		t.Fatalf("GetEvent after conflict: %v", err)
+	}
+	if unchanged.JoinCode != "NEW2" || unchanged.QueueVersion != prevQV || unchanged.MetadataVersion != prevMV {
+		t.Fatalf("duplicate join_code mutated event or versions: %+v (want QV=%d MV=%d)", unchanged, prevQV, prevMV)
+	}
 }

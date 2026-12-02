@@ -597,3 +597,58 @@ func TestEventService_AllowWriteInsCreateUpdateAndPublic(t *testing.T) {
 		t.Fatal("expected PublicEvent.AllowWriteIns to be true")
 	}
 }
+
+func TestEventService_UpdateShowDetailsAndValidation(t *testing.T) {
+	evStore := newFakeEventStore()
+	sbStore := &fakeSongbookStore{books: map[string]*models.Songbook{
+		"sb-1": {ID: "sb-1", OwnerID: "host-1", PublicID: "pub-1", Name: "Book 1"},
+	}}
+	svc := NewService(evStore, sbStore, nil, 0)
+	ctx := context.Background()
+
+	ev, err := svc.CreateEvent(ctx, "host-1", models.EventCreate{
+		SongbookID: "sb-1",
+		Name:       "Tuesday Live",
+		VenueName:  "O'Malley's",
+		JoinCode:   "TUES01",
+	})
+	if err != nil {
+		t.Fatalf("CreateEvent error: %v", err)
+	}
+
+	newName := "  Wednesday Live  "
+	newVenue := "  The Local  "
+	newCode := " wed22 "
+	updated, err := svc.UpdateEvent(ctx, ev.ID, models.EventUpdate{
+		Name:      &newName,
+		VenueName: &newVenue,
+		JoinCode:  &newCode,
+	})
+	if err != nil {
+		t.Fatalf("UpdateEvent error: %v", err)
+	}
+	if updated.Name != "Wednesday Live" || updated.VenueName != "The Local" || updated.JoinCode != "WED22" {
+		t.Fatalf("unexpected updated event details: %+v", updated)
+	}
+
+	emptyVenue := "   "
+	clearedVenue, err := svc.UpdateEvent(ctx, ev.ID, models.EventUpdate{VenueName: &emptyVenue})
+	if err != nil {
+		t.Fatalf("UpdateEvent clear venue error: %v", err)
+	}
+	if clearedVenue.VenueName != "" {
+		t.Fatalf("expected empty VenueName after clearing, got %q", clearedVenue.VenueName)
+	}
+
+	blankName := "   "
+	if _, err := svc.UpdateEvent(ctx, ev.ID, models.EventUpdate{Name: &blankName}); !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("expected os.ErrInvalid for blank name, got %v", err)
+	}
+
+	for _, badCode := range []string{"", "   ", "BAD-CODE", "ABCDEFGHIJKLMNOPQ"} {
+		c := badCode
+		if _, err := svc.UpdateEvent(ctx, ev.ID, models.EventUpdate{JoinCode: &c}); !errors.Is(err, os.ErrInvalid) {
+			t.Fatalf("expected os.ErrInvalid for join_code %q, got %v", badCode, err)
+		}
+	}
+}

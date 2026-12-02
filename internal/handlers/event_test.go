@@ -97,7 +97,23 @@ func newTestEventStore() *testEventStore {
 	}
 }
 
+func (s *testEventStore) checkJoinCodeUnique(id, joinCode string) error {
+	code := strings.ToUpper(strings.TrimSpace(joinCode))
+	if code == "" {
+		return nil
+	}
+	for otherID, other := range s.events {
+		if otherID != id && strings.ToUpper(strings.TrimSpace(other.JoinCode)) == code {
+			return os.ErrExist
+		}
+	}
+	return nil
+}
+
 func (s *testEventStore) CreateEvent(ctx context.Context, ev *models.Event) error {
+	if err := s.checkJoinCodeUnique(ev.ID, ev.JoinCode); err != nil {
+		return err
+	}
 	ev.CreatedAt = time.Now().UTC()
 	ev.UpdatedAt = time.Now().UTC()
 	cp := *ev
@@ -155,6 +171,9 @@ func (s *testEventStore) UpdateEventWithVersion(ctx context.Context, ev *models.
 	}
 	if current.QueueVersion != ev.QueueVersion || current.MetadataVersion != ev.MetadataVersion || current.Restarting {
 		return &store.QueueVersionConflictError{Current: current.QueueVersion, Expected: ev.QueueVersion}
+	}
+	if err := s.checkJoinCodeUnique(ev.ID, ev.JoinCode); err != nil {
+		return err
 	}
 	ev.MetadataVersion++
 
@@ -1354,5 +1373,160 @@ func TestEventHandler_SingerWeights_HostOnlyAndNeverLeakedPublicly(t *testing.T)
 	_ = json.Unmarshal(wClear.Body.Bytes(), &cleared)
 	if len(cleared.SingerWeights) != 0 {
 		t.Fatalf("expected cleared singer_weights to be empty, got %+v", cleared.SingerWeights)
+	}
+}
+
+func TestEventHandler_EditShowDetailsAndJoinCode(t *testing.T) {
+	sbStore := newTestStore()
+	evStore := newTestEventStore()
+	qStore := newTestQueueStore()
+
+	eventHandler := &EventHandler{Events: evStore, Songbooks: sbStore}
+	queueHandler := &QueueHandler{Events: evStore, Songbooks: sbStore, Requests: qStore}
+
+	_ = sbStore.CreateSongbook(context.Background(), &models.Songbook{
+		ID: "sb-edit", PublicID: "pub-edit", Name: "Edit Book", OwnerID: "host-1", SongCount: 42,
+	})
+	_ = sbStore.CreateSongbook(context.Background(), &models.Songbook{
+		ID: "sb-edit-2", PublicID: "pub-edit-2", Name: "Second Edit Book", OwnerID: "host-1", SongCount: 18,
+	})
+
+	createShow := func(name, venue, code string) models.Event {
+		body, _ := json.Marshal(models.EventCreate{
+			SongbookID: "sb-edit",
+			Name:       name,
+			VenueName:  venue,
+			JoinCode:   code,
+		})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/events", bytes.NewReader(body))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, &models.User{ID: "host-1", IsHost: true}))
+		w := httptest.NewRecorder()
+		eventHandler.CreateEvent(w, req)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("CreateEvent failed: %d: %s", w.Code, w.Body.String())
+		}
+		var ev models.Event
+		_ = json.Unmarshal(w.Body.Bytes(), &ev)
+		return ev
+	}
+
+	ev1 := createShow("Tuesday Karaoke", "Old Venue", "OLDCODE")
+	_ = createShow("Other Show", "Other Venue", "TAKEN1")
+
+	// Duplicate join code on CreateEvent returns 409 Conflict
+	dupCreateBody, _ := json.Marshal(models.EventCreate{
+		SongbookID: "sb-edit",
+		Name:       "Dup Show",
+		JoinCode:   "taken1",
+	})
+	dupCreateReq := httptest.NewRequest(http.MethodPost, "/api/v1/events", bytes.NewReader(dupCreateBody))
+	dupCreateReq = dupCreateReq.WithContext(context.WithValue(dupCreateReq.Context(), userContextKey, &models.User{ID: "host-1", IsHost: true}))
+	wDupCreate := httptest.NewRecorder()
+	eventHandler.CreateEvent(wDupCreate, dupCreateReq)
+	if wDupCreate.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict for duplicate join_code on create, got %d: %s", wDupCreate.Code, wDupCreate.Body.String())
+	}
+
+	patchEvent := func(payload string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPatch, "/api/v1/events/"+ev1.ID, bytes.NewBufferString(payload))
+		r.SetPathValue("id", ev1.ID)
+		r = r.WithContext(context.WithValue(r.Context(), userContextKey, &models.User{ID: "host-1", IsHost: true}))
+		w := httptest.NewRecorder()
+		eventHandler.RequireOwnership(eventHandler.UpdateEvent)(w, r)
+		return w
+	}
+
+	// 1. Update name, venue_name, and join_code
+	wOK := patchEvent(`{"name":"  Friday Remix  ","venue_name":"  New Venue  ","join_code":" newcode9 "}`)
+	if wOK.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK updating show details, got %d: %s", wOK.Code, wOK.Body.String())
+	}
+	var updated models.Event
+	_ = json.Unmarshal(wOK.Body.Bytes(), &updated)
+	if updated.Name != "Friday Remix" || updated.VenueName != "New Venue" || updated.JoinCode != "NEWCODE9" {
+		t.Fatalf("unexpected updated event: %+v", updated)
+	}
+
+	// 2. Public event, join-code lookup, and public queue reflect updated fields
+	pubReq := httptest.NewRequest(http.MethodGet, "/api/v1/events/"+ev1.ID+"/public", nil)
+	pubReq.SetPathValue("id", ev1.ID)
+	wPub := httptest.NewRecorder()
+	eventHandler.GetPublicEvent(wPub, pubReq)
+	if wPub.Code != http.StatusOK {
+		t.Fatalf("GetPublicEvent failed: %d", wPub.Code)
+	}
+	var pub models.PublicEvent
+	_ = json.Unmarshal(wPub.Body.Bytes(), &pub)
+	if pub.Name != "Friday Remix" || pub.VenueName != "New Venue" || pub.JoinCode != "NEWCODE9" {
+		t.Fatalf("unexpected public event: %+v", pub)
+	}
+
+	codeReq := httptest.NewRequest(http.MethodGet, "/api/v1/join/newcode9", nil)
+	codeReq.SetPathValue("code", "newcode9")
+	wCode := httptest.NewRecorder()
+	eventHandler.GetEventByCode(wCode, codeReq)
+	if wCode.Code != http.StatusOK {
+		t.Fatalf("GetEventByCode(newcode9) failed: %d", wCode.Code)
+	}
+
+	oldCodeReq := httptest.NewRequest(http.MethodGet, "/api/v1/join/OLDCODE", nil)
+	oldCodeReq.SetPathValue("code", "OLDCODE")
+	wOldCode := httptest.NewRecorder()
+	eventHandler.GetEventByCode(wOldCode, oldCodeReq)
+	if wOldCode.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for old join code, got %d", wOldCode.Code)
+	}
+
+	qReq := httptest.NewRequest(http.MethodGet, "/api/v1/events/"+ev1.ID+"/queue", nil)
+	qReq.SetPathValue("id", ev1.ID)
+	wQ := httptest.NewRecorder()
+	queueHandler.GetEventPublicQueue(wQ, qReq)
+	if wQ.Code != http.StatusOK {
+		t.Fatalf("GetEventPublicQueue failed: %d", wQ.Code)
+	}
+	var qPayload map[string]any
+	_ = json.Unmarshal(wQ.Body.Bytes(), &qPayload)
+	if qPayload["event_name"] != "Friday Remix" || qPayload["venue_name"] != "New Venue" || qPayload["join_code"] != "NEWCODE9" {
+		t.Fatalf("unexpected public queue payload: %+v", qPayload)
+	}
+
+	// 3. Clearing venue_name works while blank name or invalid join_code returns 400
+	wClearVenue := patchEvent(`{"venue_name":""}`)
+	if wClearVenue.Code != http.StatusOK {
+		t.Fatalf("expected 200 clearing venue_name, got %d: %s", wClearVenue.Code, wClearVenue.Body.String())
+	}
+	var clearedVenue models.Event
+	_ = json.Unmarshal(wClearVenue.Body.Bytes(), &clearedVenue)
+	if clearedVenue.VenueName != "" {
+		t.Fatalf("expected cleared venue_name, got %q", clearedVenue.VenueName)
+	}
+
+	if wBadName := patchEvent(`{"name":"   "}`); wBadName.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for blank name, got %d: %s", wBadName.Code, wBadName.Body.String())
+	}
+	if wBadCode := patchEvent(`{"join_code":"bad-code"}`); wBadCode.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid join_code, got %d: %s", wBadCode.Code, wBadCode.Body.String())
+	}
+
+	// 4. Duplicate join_code on PATCH returns 409 Conflict
+	if wDupPatch := patchEvent(`{"join_code":"TAKEN1"}`); wDupPatch.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict for duplicate join_code on patch, got %d: %s", wDupPatch.Code, wDupPatch.Body.String())
+	}
+
+	// 5. Updating songbook_id switches songbook; empty or missing songbook returns 400/404
+	wBookOK := patchEvent(`{"songbook_id":"sb-edit-2"}`)
+	if wBookOK.Code != http.StatusOK {
+		t.Fatalf("expected 200 switching songbook_id, got %d: %s", wBookOK.Code, wBookOK.Body.String())
+	}
+	var switched models.Event
+	_ = json.Unmarshal(wBookOK.Body.Bytes(), &switched)
+	if switched.SongbookID != "sb-edit-2" {
+		t.Fatalf("expected SongbookID=sb-edit-2, got %q", switched.SongbookID)
+	}
+	if wBadBook := patchEvent(`{"songbook_id":""}`); wBadBook.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty songbook_id, got %d: %s", wBadBook.Code, wBadBook.Body.String())
+	}
+	if wMissingBook := patchEvent(`{"songbook_id":"sb-missing"}`); wMissingBook.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing songbook_id, got %d: %s", wMissingBook.Code, wMissingBook.Body.String())
 	}
 }

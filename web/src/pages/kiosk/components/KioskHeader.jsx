@@ -15,7 +15,7 @@ export function KioskHeader({ event, onOpenExitModal }) {
                     <BrandIcon size={32} />
                     <div>
                         <h2 class="kiosk-header__title">
-                            {event?.venue_name ? `${event.venue_name} — ${event.name}` : 'Karaoke Kiosk'}
+                            {event?.venue_name ? `${event.venue_name} — ${event.name}` : (event?.name || 'Karaoke Kiosk')}
                         </h2>
                         <span class={`kiosk-header__sub${statusInfo.isPaused ? ' is-paused' : statusInfo.isEnded ? ' is-ended' : ''}`}>
                             {(statusInfo.isPaused || statusInfo.isEnded) ? statusInfo.badgeLabel : 'Touch to search and request songs'}

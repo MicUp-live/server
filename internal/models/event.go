@@ -195,10 +195,11 @@ type EventCreate struct {
 	CurrentRound         *int   `json:"current_round,omitempty"`
 }
 
-// EventUpdate allows hosts to change event state, venue, tip link, announcement, or PIN.
+// EventUpdate allows hosts to change event state, venue, join code, tip link, announcement, or PIN.
 type EventUpdate struct {
 	Name                 *string         `json:"name,omitempty"`
 	VenueName            *string         `json:"venue_name,omitempty"`
+	JoinCode             *string         `json:"join_code,omitempty"`
 	Status               *EventStatus    `json:"status,omitempty"`
 	Recurring            *bool           `json:"recurring,omitempty"`
 	SongbookID           *string         `json:"songbook_id,omitempty"`

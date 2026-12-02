@@ -11,6 +11,7 @@
  * Users: the bootstrapped vignette host plus anonymous guests; the show is deleted at the end.
  */
 import assert from 'node:assert/strict'
+import { DEFAULT_SHOW_TITLE, DEFAULT_VENUE, WRITE_IN_SONGS, makeCast } from '../lib/cast.mjs'
 import {
   createShowViaUI,
   ensureHostLoggedIn,
@@ -23,6 +24,16 @@ import {
 } from '../lib/micup.mjs'
 
 export const name = 'show-policies'
+export const meta = {
+  title: 'Pre-Call Song Swaps, Absent Deferral & Live Show Settings',
+  category: 'Host Operations',
+  order: 4,
+  audience: 'Hosts & Singers',
+  docsSection: 'kj-guide',
+  summary:
+    'See how Alice swaps her song before being called without losing #1, how calling her to stage locks the swap, how Trent defers an absent singer down 3 spots, and how Show Settings update venue details live.',
+  cast: makeCast(['trent', 'alice', 'bob', 'charlie', 'dave', 'eve']),
+}
 
 async function assertQueueOrder(host, stage, eventId, expectedSingers, { firstUpNext = false } = {}) {
   await host.page.waitForFunction((names) => {
@@ -45,22 +56,25 @@ async function assertQueueOrder(host, stage, eventId, expectedSingers, { firstUp
 }
 
 export async function run(runner, config) {
-  const host = await runner.addActor('host', { label: 'KJ', role: 'host', storageStatePath: config.hostStorageState })
+  const host = await runner.addActor('host', { label: 'Trent · Host Desk', role: 'host', storageStatePath: config.hostStorageState })
   const stage = await runner.addActor('stage', { label: 'Stage TV', role: 'stage' })
-  const singerNames = ['Avery', 'Blake', 'Casey', 'Drew', 'Ellis']
+  const singerNames = ['Alice', 'Bob', 'Charlie', 'Dave', 'Eve']
   const singerActors = await Promise.all(
-    singerNames.map((singerName) => runner.addActor(singerName, { label: singerName, role: 'mobile' }))
+    singerNames.map((singerName) => runner.addActor(singerName, { label: `${singerName} · Phone`, role: 'mobile' }))
   )
   const singers = Object.fromEntries(singerNames.map((singerName, i) => [singerName, singerActors[i]]))
 
   let show
   let songNumber = 0
-  async function submit(singerName, titleOverride) {
+  async function submit(singerName, songOverride) {
     const singer = singers[singerName]
     await singerCloseQueueModal(singer)
+    const fallback = WRITE_IN_SONGS[songNumber % WRITE_IN_SONGS.length]
+    songNumber++
+    const pick = songOverride || fallback
     const result = await singerSubmitWriteInSong(singer, {
-      songTitle: titleOverride || `Policy ${show.joinCode} Song ${++songNumber}`,
-      artistName: 'Vignette Show Policies',
+      songTitle: pick.title,
+      artistName: pick.artist,
       singerName,
     })
     assert.equal(result.ok, true, `${singerName} submitted request (HTTP ${result.status})`)
@@ -71,7 +85,8 @@ export async function run(runner, config) {
   try {
     await ensureHostLoggedIn(host, { email: config.hostEmail, password: config.hostPassword })
     show = await createShowViaUI(host, {
-      venueName: 'Vignette Show Policies',
+      venueName: DEFAULT_VENUE,
+      showTitle: DEFAULT_SHOW_TITLE,
       songbookName: config.songbookName,
       rotationMode: 'fair_priority',
       autoAccept: true,
@@ -80,35 +95,41 @@ export async function run(runner, config) {
 
     await Promise.all([
       stage.page.goto(`/stage/event/${show.eventId}`),
-      singerJoinShow(singers.Avery, show.joinCode),
+      singerJoinShow(singers.Alice, show.joinCode),
       ...Object.values(singers).slice(1).map((s) => s.page.goto(`/event/${show.eventId}`)),
     ])
 
     await singerNames.reduce(
-      (chain, singerName) => chain.then(() => submit(singerName, singerName === 'Avery' ? 'Original Ballad' : undefined)),
+      (chain, singerName) =>
+        chain.then(() =>
+          submit(
+            singerName,
+            singerName === 'Alice' ? { title: 'Careless Whisper', artist: 'George Michael' } : undefined
+          )
+        ),
       Promise.resolve()
     )
     const initialQueue = await assertQueueOrder(host, stage, show.eventId, singerNames)
     assert.equal(initialQueue.allow_song_replacement, true, 'New shows default allow_song_replacement=true')
 
-    // Beat 1: Avery swaps their song pre-call via the singer Queue modal while keeping #1 spot.
-    await singerOpenQueueModal(singers.Avery)
-    const swapBtn = singers.Avery.page.getByRole('button', { name: /Swap/i }).first()
+    // Beat 1: Alice swaps her song pre-call via the singer Queue modal while keeping #1 spot.
+    await singerOpenQueueModal(singers.Alice)
+    const swapBtn = singers.Alice.page.getByRole('button', { name: /Swap/i }).first()
     await swapBtn.waitFor({ state: 'visible', timeout: 15000 })
     await swapBtn.click()
 
-    const replaceDialog = singers.Avery.page.locator('[aria-labelledby="replace-song-modal-title"]')
+    const replaceDialog = singers.Alice.page.locator('[aria-labelledby="replace-song-modal-title"]')
     await replaceDialog.waitFor({ state: 'visible', timeout: 10000 })
     await replaceDialog.locator('input[placeholder*="new song title"]').fill('Bohemian Rhapsody')
     await replaceDialog.locator('input[placeholder*="artist name"]').fill('Queen')
     await runner.snap(
       'swap-song-sheet',
-      'Avery swaps her song before being called',
-      'The swap sheet holds the new title and artist before saving.',
-      ['Avery']
+      'Alice opens the Swap Song sheet before being called',
+      'From her Queue drawer, Alice enters a new song title and artist before saving the change.',
+      ['Alice']
     )
 
-    const swapRespPromise = singers.Avery.page.waitForResponse((res) =>
+    const swapRespPromise = singers.Alice.page.waitForResponse((res) =>
       res.url().includes('/requests/') && res.url().endsWith('/song') && res.request().method() === 'PATCH'
     )
     await replaceDialog.getByRole('button', { name: /Save Song Change/i }).click()
@@ -116,56 +137,56 @@ export async function run(runner, config) {
     assert.equal(swapResp.status(), 200, `Pre-call song replacement succeeded (HTTP ${swapResp.status()})`)
     await replaceDialog.waitFor({ state: 'hidden', timeout: 10000 })
 
-    // Confirm Avery is still #1 and the new title appears on Host and Singer views.
+    // Confirm Alice is still #1 and the new title appears on Host and Singer views.
     await host.page.getByText('Bohemian Rhapsody').first().waitFor({ state: 'visible', timeout: 15000 })
-    await singers.Avery.page.getByText('Bohemian Rhapsody').first().waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Alice.page.getByText('Bohemian Rhapsody').first().waitFor({ state: 'visible', timeout: 15000 })
     await assertQueueOrder(host, stage, show.eventId, singerNames)
     await runner.snap(
       'pre-call-song-swap',
-      'Avery swapped song pre-call and kept #1 spot',
-      'Bohemian Rhapsody replaced Original Ballad without changing rotation order.',
-      ['host', 'stage', 'Avery']
+      'Pre-call swap updates the song while keeping #1 spot',
+      'Bohemian Rhapsody replaces Careless Whisper across Trent\'s board, the Stage TV, and Alice\'s phone without losing her place in line.',
+      ['host', 'stage', 'Alice']
     )
 
-    // Beat 2: Host calls Avery to stage -> Swap button locks/disappears for Avery.
-    await hostActionOnSingerCard(host, 'Avery', 'Call to Stage')
+    // Beat 2: Host calls Alice to stage -> Swap button locks/disappears for Alice.
+    await hostActionOnSingerCard(host, 'Alice', 'Call to Stage')
     await assertQueueOrder(host, stage, show.eventId, singerNames, { firstUpNext: true })
-    await singers.Avery.page.getByText(/Head to the stage|ON STAGE · Head up/).first().waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Alice.page.getByText(/Head to the stage|ON STAGE · Head up/).first().waitFor({ state: 'visible', timeout: 15000 })
     await swapBtn.waitFor({ state: 'hidden', timeout: 10000 })
     await runner.snap(
       'called-to-stage-locks-swap',
-      'Calling Avery to stage locks self-replacement',
-      'Avery sees ON STAGE and can no longer self-swap the song.',
-      ['host', 'stage', 'Avery']
+      'Calling Alice to stage locks self-service swaps',
+      'Once Alice is On Stage, her phone shows the stage callout and hides the Swap button so the track stays fixed.',
+      ['host', 'stage', 'Alice']
     )
 
-    // Beat 3: Host clicks Defer on absent Avery -> bumps down 3 spots (between Drew and Ellis),
+    // Beat 3: Host clicks Defer on absent Alice -> bumps down 3 spots (between Dave and Eve),
     // returns status to accepted, and leaves Completed count at 0.
     const deferRespPromise = host.page.waitForResponse((res) =>
       res.url().includes('/requests/') && res.url().endsWith('/defer') && res.request().method() === 'POST'
     )
-    await hostActionOnSingerCard(host, 'Avery', 'Defer')
+    await hostActionOnSingerCard(host, 'Alice', 'Defer')
     const deferResp = await deferRespPromise
     assert.equal(deferResp.status(), 200, `Host defer succeeded (HTTP ${deferResp.status()})`)
 
-    const expectedAfterDefer = ['Blake', 'Casey', 'Drew', 'Avery', 'Ellis']
+    const expectedAfterDefer = ['Bob', 'Charlie', 'Dave', 'Alice', 'Eve']
     const deferredQueue = await assertQueueOrder(host, stage, show.eventId, expectedAfterDefer, { firstUpNext: false })
-    const averyEntry = deferredQueue.queue.find((row) => row.singer_name === 'Avery')
-    assert.equal(averyEntry?.status, 'accepted', 'Deferred singer returned from up_next to accepted')
-    assert.equal(averyEntry?.song_title, 'Bohemian Rhapsody', 'Deferred singer retained swapped song')
+    const aliceEntry = deferredQueue.queue.find((row) => row.singer_name === 'Alice')
+    assert.equal(aliceEntry?.status, 'accepted', 'Deferred singer returned from up_next to accepted')
+    assert.equal(aliceEntry?.song_title, 'Bohemian Rhapsody', 'Deferred singer retained swapped song')
 
     // Confirm History tab has 0 completed/history items (defer did not mark completed).
     await host.page.getByRole('tab', { name: /History \(0\)/i }).first().waitFor({ state: 'visible', timeout: 10000 })
-    await singers.Avery.page.getByText(/#4 in line/).first().waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Alice.page.getByText(/#4 in line/).first().waitFor({ state: 'visible', timeout: 15000 })
     await swapBtn.waitFor({ state: 'visible', timeout: 10000 })
     await runner.snap(
       'absent-singer-deferred',
-      'Absent Avery deferred down 3 spots without marking sung',
-      'Queue order is now Blake, Casey, Drew, Avery, Ellis; History remains 0 and Avery is #4 in line.',
-      ['host', 'stage', 'Avery']
+      'Deferring an absent singer moves them down 3 spots',
+      'Alice stepped away, so Trent clicks Defer: Bob, Charlie, and Dave move up while Alice lands #4 without being marked sung.',
+      ['host', 'stage', 'Alice']
     )
 
-    // Beat 4: Host disables "Allow Pre-Call Song Changes" in Show Settings -> Swap button disappears for Avery.
+    // Beat 4: Host disables "Allow Pre-Call Song Changes" in Show Settings -> Swap button disappears for Alice.
     const settingsBtn = host.page
       .locator('.kj-qh-toolbar')
       .getByRole('button', { name: /Settings/i })
@@ -180,8 +201,8 @@ export async function run(runner, config) {
     await replacementCheckbox.uncheck()
     await runner.snap(
       'show-settings',
-      'Host turns off pre-call song changes',
-      'Show Settings with Allow Pre-Call Song Changes unchecked, just before saving.',
+      'Turning off pre-call song swaps in Show Settings',
+      'Trent unchecks Allow Pre-Call Song Changes before saving the updated show rules.',
       ['host']
     )
 
@@ -197,24 +218,24 @@ export async function run(runner, config) {
     await swapBtn.waitFor({ state: 'hidden', timeout: 15000 })
     await runner.snap(
       'song-replacement-disabled',
-      'Disabling song changes hides Swap for singers',
-      'Host turned off Allow Pre-Call Song Changes; Swap button is hidden on Avery’s phone.',
-      ['host', 'Avery']
+      'Disabling song changes hides Swap on singers\' phones',
+      'After saving Show Settings, the Swap action disappears from Alice\'s Queue drawer.',
+      ['host', 'Alice']
     )
 
     // Beat 5: Host edits Venue Name, Show Title, and Join Code in Show Settings -> all views update live.
-    await singerCloseQueueModal(singers.Avery)
+    await singerCloseQueueModal(singers.Alice)
     await settingsBtn.click()
     await settingsDialog.waitFor({ state: 'visible', timeout: 10000 })
 
     const venueInput = settingsDialog.locator('input[name="venue_name"]')
     const titleInput = settingsDialog.locator('input[name="name"]')
     const joinCodeInput = settingsDialog.locator('input[name="join_code"]')
-    assert.equal(await venueInput.inputValue(), 'Vignette Show Policies', 'Show Settings hydrates current venue_name')
+    assert.equal(await venueInput.inputValue(), DEFAULT_VENUE, 'Show Settings hydrates current venue_name')
 
-    const updatedVenueName = 'Updated Vignette Lounge'
+    const updatedVenueName = 'Starlight Lounge'
     const updatedShowTitle = 'Late Night Showcase'
-    const updatedJoinCode = `EDIT${String(Date.now()).slice(-4)}`
+    const updatedJoinCode = `LATE${String(Date.now()).slice(-4)}`
 
     await venueInput.fill(updatedVenueName)
     await titleInput.fill(updatedShowTitle)
@@ -239,8 +260,8 @@ export async function run(runner, config) {
     await stage.page.locator('.stage-subtitle').filter({ hasText: expectedHeaderTitle }).waitFor({ state: 'visible', timeout: 15000 })
     await stage.page.getByTestId('stage-qr').filter({ hasText: updatedJoinCode }).waitFor({ state: 'visible', timeout: 15000 })
 
-    await singers.Avery.page.locator('.singer-header-title').filter({ hasText: updatedShowTitle }).waitFor({ state: 'visible', timeout: 15000 })
-    await singers.Avery.page.locator('.singer-header-meta').filter({ hasText: updatedVenueName }).waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Alice.page.locator('.singer-header-title').filter({ hasText: updatedShowTitle }).waitFor({ state: 'visible', timeout: 15000 })
+    await singers.Alice.page.locator('.singer-header-meta').filter({ hasText: updatedVenueName }).waitFor({ state: 'visible', timeout: 15000 })
 
     const newJoinResp = await stage.page.request.get(`/api/v1/join/${updatedJoinCode}`)
     assert.equal(newJoinResp.status(), 200, 'New join code resolves the updated show')
@@ -254,9 +275,9 @@ export async function run(runner, config) {
 
     await runner.snap(
       'show-details-updated',
-      'Show details updated live across Host, Stage TV, and Singer',
-      'Host edited Venue Name, Title, and Join Code in Show Settings; all views updated without reload.',
-      ['host', 'stage', 'Avery']
+      'Updating venue name, show title, and join code live',
+      'Trent updates the venue, show title, and join code in Show Settings; the host desk, Stage TV, and Alice\'s phone all refresh automatically.',
+      ['host', 'stage', 'Alice']
     )
   } finally {
     if (show && !config.keepEvent) {

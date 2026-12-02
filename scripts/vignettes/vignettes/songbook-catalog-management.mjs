@@ -14,6 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { makeCast } from '../lib/cast.mjs'
 import {
   createSongbookViaUI,
   ensureHostLoggedIn,
@@ -21,18 +22,33 @@ import {
 } from '../lib/micup.mjs'
 
 export const name = 'songbook-catalog-management'
+export const meta = {
+  title: 'Creating, Editing, Publishing & Sharing a Songbook',
+  category: 'Host Operations',
+  order: 10,
+  audience: 'Hosts (KJs)',
+  docsSection: 'catalogs',
+  summary:
+    'Follow KJ Trent as he builds a songbook, sets a custom share code, prints a QR poster, edits and exports tracks to CSV, shares with Alice, manages collaborator invites, and retires an old book.',
+  cast: makeCast([
+    'trent',
+    { key: 'alice', role: 'Singer with Share Link', description: 'Browses the public songbook via its custom share link before a show starts.' },
+    { key: 'eve', role: 'Invitee with Expired Link', description: 'Opens a cancelled collaborator invitation link to see the clear error screen.' },
+  ]),
+}
 
 export async function run(runner, config) {
   const host = await runner.addActor('host', {
-    label: 'Host (KJ Desktop)',
+    label: 'Trent · Host Desk',
     role: 'host',
     storageStatePath: config.hostStorageState,
   })
-  const browser = await runner.addActor('browser', { label: 'Singer with the share link (Mobile)', role: 'mobile' })
-  const invitee = await runner.addActor('invitee', { label: 'Invitee with an old link (Mobile)', role: 'mobile' })
+  const browser = await runner.addActor('browser', { label: 'Alice · Share Link Phone', role: 'mobile' })
+  const invitee = await runner.addActor('invitee', { label: 'Eve · Invitee Phone', role: 'mobile' })
   let deletedViaUi = false
-  const bookName = `Vignette Library ${Date.now()}`
-  const updatedName = `${bookName} Updated`
+  const shortTag = Date.now().toString(36).slice(-4)
+  const bookName = `Neon Lounge House Book (${shortTag})`
+  const updatedName = `Neon Lounge Master Book (${shortTag})`
   let songbook
   const { page } = host
 
@@ -42,8 +58,8 @@ export async function run(runner, config) {
     assert.ok(songbook.id, 'Created songbook has an id')
     await runner.snap(
       'songbook-created',
-      'Host creates a songbook',
-      'The new book appears in the host library before any catalog tracks are added.',
+      'Trent creates a new songbook',
+      'The new book appears in Your Songbooks ready for songs, details, and sharing settings.',
       ['host']
     )
 
@@ -52,15 +68,15 @@ export async function run(runner, config) {
     await page.getByRole('button', { name: 'Edit Details' }).click()
     const editInputs = page.locator('.kj-songbook-card input')
     await editInputs.nth(0).fill(updatedName)
-    const slug = `vignette-${Date.now()}`
+    const slug = `neon-lounge-${shortTag}`
     await editInputs.nth(1).fill(slug)
     await page.getByRole('button', { name: 'Save Changes' }).click()
     card = page.locator('.kj-songbook-card').filter({ hasText: updatedName })
     await card.getByText(/^CODE:/).waitFor()
     await runner.snap(
       'songbook-details-updated',
-      'Host renames the book and assigns a public code',
-      'The new name and custom slug are shown on the host songbook card.',
+      'Renaming the book and setting a custom share code',
+      'Assigning a memorable code gives singers a short /book/neon-lounge-... link they can bookmark.',
       ['host']
     )
 
@@ -74,8 +90,8 @@ export async function run(runner, config) {
     await qrDialog.waitFor()
     await runner.snap(
       'songbook-share-qr',
-      'Host opens the public book\'s QR code',
-      'Published books get Copy Share Link, Download QR Code and Preview Public Book; the QR dialog is ready to print.',
+      'Downloading a printable QR code for the songbook',
+      'Public books include a share link, preview button, and downloadable QR code for table tents or flyers.',
       ['host']
     )
     await qrDialog.getByRole('button', { name: 'Close QR code dialog' }).click()
@@ -83,35 +99,35 @@ export async function run(runner, config) {
 
     await card.getByRole('button', { name: 'Manage Songs' }).click()
     await page.getByText('No songs in this songbook yet.').waitFor()
-    await page.getByPlaceholder('Artist * (e.g. Queen)').fill('Vignette Artist')
-    await page.getByPlaceholder('Title * (e.g. Bohemian Rhapsody)').fill('First Library Track')
-    await page.getByPlaceholder('Disc / Code (e.g. SC8100-01)').fill('VIG-001')
+    await page.getByPlaceholder('Artist * (e.g. Queen)').fill('Prince')
+    await page.getByPlaceholder('Title * (e.g. Bohemian Rhapsody)').fill('Purple Rain')
+    await page.getByPlaceholder('Disc / Code (e.g. SC8100-01)').fill('SC8100-01')
     await page.getByRole('button', { name: /\+ Add Song/ }).click()
-    let firstTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'First Library Track' })
+    let firstTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'Purple Rain' })
     await firstTrack.waitFor()
 
-    await page.getByPlaceholder('Artist * (e.g. Queen)').fill('Second Vignette Artist')
-    await page.getByPlaceholder('Title * (e.g. Bohemian Rhapsody)').fill('Second Library Track')
+    await page.getByPlaceholder('Artist * (e.g. Queen)').fill('Oasis')
+    await page.getByPlaceholder('Title * (e.g. Bohemian Rhapsody)').fill('Wonderwall')
     await page.getByRole('button', { name: /\+ Add Song/ }).click()
-    const secondTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'Second Library Track' })
+    const secondTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'Wonderwall' })
     await secondTrack.waitFor()
 
     await firstTrack.getByRole('button', { name: 'Edit' }).click()
     const editDialog = page.getByRole('dialog', { name: 'Edit Song' })
-    await editDialog.getByLabel('Title *').fill('Edited Library Track')
-    await editDialog.getByLabel('Disc / Code').fill('VIG-001-EDIT')
+    await editDialog.getByLabel('Title *').fill('Purple Rain (Live)')
+    await editDialog.getByLabel('Disc / Code').fill('SC8100-02')
     await runner.snap(
       'edit-song-dialog',
-      'Owner corrects a track',
-      'Edit Song with the new title and disc code, before saving.',
+      'Editing a track\'s title and disc code',
+      'Trent opens Edit Song on Purple Rain to update its title and disc code before saving.',
       ['host']
     )
     await editDialog.getByRole('button', { name: 'Save Changes' }).click()
-    firstTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'Edited Library Track' })
+    firstTrack = page.locator('.kj-sm-song-card').filter({ hasText: 'Purple Rain (Live)' })
     await firstTrack.waitFor()
 
     page.once('dialog', (dialog) => dialog.accept())
-    await secondTrack.getByRole('button', { name: 'Delete Second Library Track' }).click()
+    await secondTrack.getByRole('button', { name: 'Delete Wonderwall' }).click()
     await secondTrack.waitFor({ state: 'detached' })
 
     const [download] = await Promise.all([
@@ -122,12 +138,12 @@ export async function run(runner, config) {
     const csvPath = await download.path()
     assert.ok(csvPath, 'CSV export download completed')
     const csv = await fs.readFile(csvPath, 'utf8')
-    assert.match(csv, /Edited Library Track/)
-    assert.doesNotMatch(csv, /Second Library Track/)
+    assert.match(csv, /Purple Rain \(Live\)/)
+    assert.doesNotMatch(csv, /Wonderwall/)
     await runner.snap(
       'songbook-catalog-managed',
-      'Host adds, edits, removes, and exports catalog tracks',
-      'The manager and CSV export contain the edited track and omit the deleted track.',
+      'Adding, editing, deleting, and exporting songs to CSV',
+      'Manage Songs lets Trent maintain individual tracks and download a clean CSV backup at any time.',
       ['host']
     )
 
@@ -138,13 +154,13 @@ export async function run(runner, config) {
     await browser.page.goto(`/book/${encodeURIComponent(slug)}`, { waitUntil: 'domcontentloaded' })
     const bookSearch = browser.page.locator('input[placeholder*="anthem" i]').first()
     await bookSearch.waitFor({ timeout: 20000 })
-    await bookSearch.fill('Edited')
-    await browser.page.getByText('Edited Library Track').first().waitFor({ timeout: 20000 })
+    await bookSearch.fill('Purple')
+    await browser.page.getByText('Purple Rain (Live)').first().waitFor({ timeout: 20000 })
     await browser.page.waitForTimeout(400)
     await runner.snap(
       'public-book-browsed',
-      'A singer browses the public book from its share link',
-      'The /book/<code> page finds the edited track by search, with no account and no live show yet.',
+      'Alice searches the public songbook from her phone',
+      'Anyone with the share link can search the published catalog anytime—no account or live show required.',
       ['browser']
     )
     await card.getByRole('button', { name: `More actions for ${updatedName}` }).click()
@@ -152,14 +168,14 @@ export async function run(runner, config) {
     await card.getByText('○ Private').waitFor()
     await runner.snap(
       'songbook-privacy-managed',
-      'Host makes the songbook private again',
-      'The library reflects the updated publication visibility after catalog edits.',
+      'Switching a songbook back to Private',
+      'Hosts can toggle a book between Public and Private whenever they want to control who sees the catalog.',
       ['host']
     )
 
     await card.getByRole('button', { name: 'Manage Access' }).click()
     const accessDialog = page.getByRole('dialog', { name: updatedName })
-    const inviteEmail = `vignette-${Date.now()}@example.test`
+    const inviteEmail = `bob+collab-${shortTag}@example.test`
     await accessDialog.getByLabel('Recipient email address').fill(inviteEmail)
     await accessDialog.getByRole('checkbox', { name: /Edit catalog/ }).check()
     await accessDialog.getByRole('button', { name: 'Send invitation' }).click()
@@ -167,8 +183,8 @@ export async function run(runner, config) {
     await accessDialog.getByText(/Edit catalog · Host shows/).waitFor()
     await runner.snap(
       'songbook-collaborator-invited',
-      'Owner reviews a pending collaborator invitation',
-      'The pending invite displays its recipient and catalog-edit/hosting permissions.',
+      'Inviting a co-host via Manage Access',
+      'Pending collaborator invitations show the invited email and granted permissions (Edit catalog and Host shows).',
       ['host']
     )
     await accessDialog.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -177,13 +193,13 @@ export async function run(runner, config) {
     const clearInvite = runner.expectFailure({
       actor: 'invitee', method: 'GET', status: [400, 404, 410], url: /\/songbook-invitations\/preview/, alert: /invalid|canceled|used|not found/i,
     })
-    await invitee.page.goto(`/invitations/accept?token=vignette-dead-link-${Date.now()}`, { waitUntil: 'domcontentloaded' })
+    await invitee.page.goto(`/invitations/accept?token=expired-invite-${shortTag}`, { waitUntil: 'domcontentloaded' })
     await invitee.page.getByRole('heading', { name: 'Songbook Invitation' }).waitFor()
     await invitee.page.locator('[role="alert"], .error-banner').first().waitFor({ timeout: 10000 })
     await runner.snap(
       'dead-invitation-link',
-      'An invitee opens a dead invitation link',
-      'Songbook Invitation explains the link is invalid, canceled or used. The failed preview request is provoked on purpose.',
+      'Opening a cancelled or expired invitation link',
+      'When Eve opens a cancelled invite link, MicUp explains clearly that the link is no longer valid.',
       ['invitee']
     )
     clearInvite()
@@ -202,8 +218,8 @@ export async function run(runner, config) {
     await card.waitFor({ state: 'detached', timeout: 10000 })
     await runner.snap(
       'songbook-deleted',
-      'Host deletes the songbook',
-      'After the browser confirmation the book leaves the library and a success message shows.',
+      'Retiring and deleting an unused songbook',
+      'After confirming deletion, the book is removed from Trent\'s library.',
       ['host']
     )
   } finally {

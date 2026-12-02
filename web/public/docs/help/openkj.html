@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenKJ Software Integration — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link active" href="./openkj.html" aria-current="page">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link active" href="./openkj.html" aria-current="page">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    <article id="openkj" class="ref-article">
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge badge-cyan">Software Sync</span>
+          <span class="badge">OpenKJ Hosts</span>
+        </div>
+        <h1>OpenKJ Software Integration</h1>
+        <p class="hero-summary">Connect OpenKJ desktop directly to MicUp using your private Venue Key to sync catalogs and intake singer requests.</p>
+      </section>
+      
+      <p>
+        If you run the popular open-source <strong>OpenKJ</strong> karaoke hosting software, MicUp.live provides a native, protocol-compatible drop-in remote request backend!
+      </p>
+
+      <div class="docs-steps">
+        <div class="docs-step-card">
+          <div class="docs-step-number">1</div>
+          <div class="docs-step-body">
+            <h4>Find Your Venue Key in Show Settings</h4>
+            <p>Open your show at <code>/kj/queue</code>. Click <strong>Show Settings</strong> to find your private <strong>Venue Key</strong> under the <strong>OpenKJ Desktop Software Sync</strong> card.</p>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">2</div>
+          <div class="docs-step-body">
+            <h4>Configure OpenKJ Remote Service</h4>
+            <p>In the OpenKJ desktop application, open <strong>Settings</strong> &gt; <strong>Remote Request Service</strong>. Choose custom server and enter the MicUp endpoint:</p>
+            <div class="docs-code-block">
+              <div class="docs-code-header">
+                <span>OpenKJ Remote Endpoint</span>
+                <button type="button" class="docs-code-copy-btn" data-copy="https://micup.live/api/v1/openkj">Copy</button>
+              </div>
+              <pre class="docs-code"><code>https://micup.live/api/v1/openkj</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">3</div>
+          <div class="docs-step-body">
+            <h4>Enter Venue Key &amp; Connect</h4>
+            <p>Click <strong>Copy Key</strong> in Show Settings and paste it into the <strong>Venue ID / Key</strong> field in OpenKJ. From OpenKJ, you can upload your song database to MicUp, retrieve incoming singer requests into your desktop queue, and toggle whether the show is accepting requests. (Note: Catalog synchronization is one-way from OpenKJ to MicUp; songs added or edited in MicUp are not pushed back into OpenKJ&apos;s local database.) If a key is ever compromised, click <strong>Rotate</strong> in Show Settings to generate a new key and revoke the old one immediately.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="docs-callout tip">
+        <div>
+          <strong>Security &amp; Isolation:</strong> MicUp requires private, revocable Integration Keys (<code>okj_&lt;event_id&gt;_&lt;secret&gt;</code>) for all OpenKJ remote requests. Public Show Codes and public event identifiers cannot be used to modify your queue, clear song databases, or change host settings, keeping administrative controls isolated from public participants.
+        </div>
+      </div>
+    
+    </article>
+    
+    <footer class="walkthrough-footer">
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./collaboration.html">← Songbook Collaboration</a>
+      <a class="nav-btn" href="./virtualdj.html">VirtualDJ (database.xml) Import →</a>
+    </div>
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./index.html">Help Center Home</a>
+    </div>
+  </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

@@ -93,7 +93,8 @@ export function Sheet({
                 pressedBackdropRef.current = false
             }}
             onKeyDown={(e) => {
-                if (e.key === 'Escape' && !e.defaultPrevented) {
+                if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
+                    e.stopPropagation()
                     onClose?.()
                 }
             }}

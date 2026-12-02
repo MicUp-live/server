@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Opening Night: Publishing a Songbook &amp; Welcoming Singers — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link active" href="./doors-open.html" aria-current="page">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link active" href="./doors-open.html" aria-current="page">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span class="badge badge-cyan">Getting Started</span>
+        <span class="badge">10 Steps</span>
+      </div>
+      <h1>Opening Night: Publishing a Songbook &amp; Welcoming Singers</h1>
+      <p class="hero-summary">KJ Trent stocks and publishes a songbook, launches the show straight from the book, sets up the TV and venue kiosk, and welcomes Alice and Bob through two different join paths.</p>
+      <div class="hero-actions">
+          <a class="nav-btn" href="./quickstart.html">Related Reference Guide →</a>
+        </div>
+      <div class="cast-strip" aria-label="Cast of characters">
+<div class="cast-pill"><strong>Trent (Host (KJ))</strong><span>Runs the show, approves requests, manages rotation, and operates venue screens.</span></div>
+<div class="cast-pill"><strong>Alice (Walk-In Singer)</strong><span>Enters the show code on the home page, browses by artist, and picks a disc version.</span></div>
+<div class="cast-pill"><strong>Bob (Songbook Link Singer)</strong><span>Opens the shared songbook URL, enters the show code, and updates his screen name.</span></div>
+</div>
+      <nav class="toc" aria-label="Walkthrough steps">
+        <a class="toc-link" href="#step-1"><span class="toc-num">01</span><span>Trent stocks and publishes tonight&#39;s songbook</span></a>
+<a class="toc-link" href="#step-2"><span class="toc-num">02</span><span>Starting a show straight from the songbook</span></a>
+<a class="toc-link" href="#step-3"><span class="toc-num">03</span><span>The venue room is ready before the first singer</span></a>
+<a class="toc-link" href="#step-4"><span class="toc-num">04</span><span>Popping up the full-screen join QR on the Stage TV</span></a>
+<a class="toc-link" href="#step-5"><span class="toc-num">05</span><span>Alice joins by show code and browses by artist</span></a>
+<a class="toc-link" href="#step-6"><span class="toc-num">06</span><span>Alice chooses which disc version of Africa to sing</span></a>
+<a class="toc-link" href="#step-7"><span class="toc-num">07</span><span>Bob connects a shared songbook to tonight&#39;s live show</span></a>
+<a class="toc-link" href="#step-8"><span class="toc-num">08</span><span>Bob updates his screen name from the Queue drawer</span></a>
+<a class="toc-link" href="#step-9"><span class="toc-num">09</span><span>Trent edits a singer&#39;s request details</span></a>
+<a class="toc-link" href="#step-10"><span class="toc-num">10</span><span>The edited request updates across the host queue and Stage TV</span></a>
+      </nav>
+    </section>
+
+    <section class="step" id="step-1">
+        <div class="step-header">
+          <span class="step-kicker">Step 1</span>
+          <h2>Trent stocks and publishes tonight&#39;s songbook</h2>
+          <p class="step-notes">Trent adds three songs (with Africa available on two different discs) and publishes the songbook so its share link is open to guests.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/songbooks</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/01-book-published-host.webp">
+              <img src="shots/doors-open/01-book-published-host.webp" alt="Trent stocks and publishes tonight&#39;s songbook — Trent · Host Desk" width="1440" height="900" fetchpriority="high" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-2">
+        <div class="step-header">
+          <span class="step-kicker">Step 2</span>
+          <h2>Starting a show straight from the songbook</h2>
+          <p class="step-notes">Clicking Start Show on a songbook card pre-selects that catalog in the New Show dialog.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/songbooks</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/02-show-setup-host.webp">
+              <img src="shots/doors-open/02-show-setup-host.webp" alt="Starting a show straight from the songbook — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-3">
+        <div class="step-header">
+          <span class="step-kicker">Step 3</span>
+          <h2>The venue room is ready before the first singer</h2>
+          <p class="step-notes">Trent&#39;s live queue is open, the Stage TV displays the join QR code, and the walk-up tablet kiosk is ready for searches.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue?id=:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/03-room-ready-host.webp">
+              <img src="shots/doors-open/03-room-ready-host.webp" alt="The venue room is ready before the first singer — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/03-room-ready-stage.webp">
+              <img src="shots/doors-open/03-room-ready-stage.webp" alt="The venue room is ready before the first singer — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Venue Kiosk</strong>
+                <span class="meta">Desktop view · guest / public</span>
+              </div>
+              <div class="url">/kiosk/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/03-room-ready-kiosk.webp">
+              <img src="shots/doors-open/03-room-ready-kiosk.webp" alt="The venue room is ready before the first singer — Venue Kiosk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-4">
+        <div class="step-header">
+          <span class="step-kicker">Step 4</span>
+          <h2>Popping up the full-screen join QR on the Stage TV</h2>
+          <p class="step-notes">Pressing Q on the Stage TV opens an enlarged QR code so patrons across the room can scan in easily.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/04-stage-big-qr-stage.webp">
+              <img src="shots/doors-open/04-stage-big-qr-stage.webp" alt="Popping up the full-screen join QR on the Stage TV — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-5">
+        <div class="step-header">
+          <span class="step-kicker">Step 5</span>
+          <h2>Alice joins by show code and browses by artist</h2>
+          <p class="step-notes">Entering the show code on the home page opens the live catalog; switching to By Artist groups songs under each performer.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Walk-In Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON422</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/05-browse-by-artist-walk-in.webp">
+              <img src="shots/doors-open/05-browse-by-artist-walk-in.webp" alt="Alice joins by show code and browses by artist — Alice · Walk-In Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-6">
+        <div class="step-header">
+          <span class="step-kicker">Step 6</span>
+          <h2>Alice chooses which disc version of Africa to sing</h2>
+          <p class="step-notes">Multiple tracks of the same song collapse into one catalog row with a version picker inside the request sheet.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Walk-In Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON422</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/06-pick-a-version-walk-in.webp">
+              <img src="shots/doors-open/06-pick-a-version-walk-in.webp" alt="Alice chooses which disc version of Africa to sing — Alice · Walk-In Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-7">
+        <div class="step-header">
+          <span class="step-kicker">Step 7</span>
+          <h2>Bob connects a shared songbook to tonight&#39;s live show</h2>
+          <p class="step-notes">Opening the songbook share link lets Bob browse anytime, and Enter Show Code attaches his phone to the active show.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Bob · Songbook Link Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/book/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/07-join-from-songbook-linked.webp">
+              <img src="shots/doors-open/07-join-from-songbook-linked.webp" alt="Bob connects a shared songbook to tonight&#39;s live show — Bob · Songbook Link Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-8">
+        <div class="step-header">
+          <span class="step-kicker">Step 8</span>
+          <h2>Bob updates his screen name from the Queue drawer</h2>
+          <p class="step-notes">Clicking Change name in the Queue drawer opens a dialog so the host calls the right stage name.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Bob · Songbook Link Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/book/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/08-change-screen-name-linked.webp">
+              <img src="shots/doors-open/08-change-screen-name-linked.webp" alt="Bob updates his screen name from the Queue drawer — Bob · Songbook Link Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-9">
+        <div class="step-header">
+          <span class="step-kicker">Step 9</span>
+          <h2>Trent edits a singer&#39;s request details</h2>
+          <p class="step-notes">From the request card menu, Edit request details lets the host fix the singer name, song, artist, or notes.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue?id=:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/09-host-edits-request-host.webp">
+              <img src="shots/doors-open/09-host-edits-request-host.webp" alt="Trent edits a singer&#39;s request details — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-10">
+        <div class="step-header">
+          <span class="step-kicker">Step 10</span>
+          <h2>The edited request updates across the host queue and Stage TV</h2>
+          <p class="step-notes">Alice M. replaces Alice on Trent&#39;s queue board and the venue Stage TV.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue?id=:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/10-edited-request-everywhere-host.webp">
+              <img src="shots/doors-open/10-edited-request-everywhere-host.webp" alt="The edited request updates across the host queue and Stage TV — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/10-edited-request-everywhere-stage.webp">
+              <img src="shots/doors-open/10-edited-request-everywhere-stage.webp" alt="The edited request updates across the host queue and Stage TV — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Walk-In Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/e/NEON422</div>
+            </figcaption>
+            <a class="shot-link" href="shots/doors-open/10-edited-request-everywhere-walk-in.webp">
+              <img src="shots/doors-open/10-edited-request-everywhere-walk-in.webp" alt="The edited request updates across the host queue and Stage TV — Alice · Walk-In Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+    <footer class="walkthrough-footer">
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./first-visit-and-account.html">← First Visit, Account Setup, Passkeys &amp; Password Recovery</a>
+          <a class="nav-btn" href="./queue-lifecycle.html">Running a Live Karaoke Night (Start to Last Call) →</a>
+        </div>
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./index.html">Help Center Home</a>
+        </div>
+      </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

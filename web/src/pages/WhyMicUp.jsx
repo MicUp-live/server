@@ -62,19 +62,19 @@ const DETAILS = [
     {
         title: 'Works with your playback setup',
         body: 'MicUp is the catalog, request, and live-stage layer—not another player you have to migrate into. Connect OpenKJ privately to upload your catalog and pull requests, or use the documented REST API with your own tools and scripts.',
-        link: '/docs#openkj',
+        link: '/docs/help/openkj.html',
         linkLabel: 'See OpenKJ setup',
     },
     {
         title: 'Built for unreliable venue conditions',
         body: 'Songbook search stays fast once loaded even when venue Wi-Fi fluctuates. Live screens reconnect and catch up when a device wakes, while large catalog imports process reliably in the background once uploaded and accepted.',
-        link: '/docs#faq',
+        link: '/docs/help/faq.html',
         linkLabel: 'Read the venue FAQ',
     },
     {
         title: 'Private where it matters',
         body: 'Host accounts support passkeys or password sign-in. Connections can be revoked, every queue stays isolated to its show, and private media locations never appear in the public songbook.',
-        link: '/docs#developer-api',
+        link: '/docs/help/developer-api.html',
         linkLabel: 'Explore the developer API',
     },
 ]
@@ -102,7 +102,7 @@ export function WhyMicUp() {
                 </p>
                 <div class="why-hero-actions">
                     <a class="btn btn-primary" href="/login">Set up a host account</a>
-                    <a class="why-text-link" href="/docs">Read the field manual <span aria-hidden="true">→</span></a>
+                    <a class="why-text-link" href="/docs/help/index.html" data-native>Read the field manual <span aria-hidden="true">→</span></a>
                 </div>
             </section>
 
@@ -146,7 +146,7 @@ export function WhyMicUp() {
                         <article class="why-detail" key={detail.title}>
                             <h3>{detail.title}</h3>
                             <p>{detail.body}</p>
-                            <a href={detail.link}>{detail.linkLabel} <span aria-hidden="true">→</span></a>
+                            <a href={detail.link} data-native>{detail.linkLabel} <span aria-hidden="true">→</span></a>
                         </article>
                     ))}
                 </div>
@@ -169,7 +169,7 @@ export function WhyMicUp() {
                 <h2 id="why-closing-title">The mic is hot. The room is ready.</h2>
                 <div class="why-hero-actions">
                     <a class="btn btn-primary" href="/login">Get started</a>
-                    <a class="btn btn-secondary" href="/docs">Browse documentation</a>
+                    <a class="btn btn-secondary" href="/docs/help/index.html" data-native>Browse documentation</a>
                 </div>
             </section>
         </div>

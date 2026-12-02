@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Developer REST API &amp; Integrations — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link active" href="./developer-api.html" aria-current="page">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link active" href="./developer-api.html" aria-current="page">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link" href="./round-robin-and-admission.html">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    <article id="developer-api" class="ref-article">
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge badge-cyan">Software Sync</span>
+          <span class="badge">Developers</span>
+        </div>
+        <h1>Developer REST API &amp; Integrations</h1>
+        <p class="hero-summary">Personal Access Tokens, conditional ?since=v polling, atomic queue updates, interactive Swagger UI, and OpenAPI downloads.</p>
+      </section>
+      
+      <p>
+        The MicUp Developer API enables third-party playback applications, desktop hosters, custom automation scripts, and venue hardware to intake live singer requests, update playback deck statuses, and manage show states programmatically.
+      </p>
+
+      <div class="docs-swagger-card">
+        <div class="docs-swagger-info">
+          <h4>Interactive OpenAPI &amp; Swagger Documentation</h4>
+          <p>Test live endpoints interactively in your browser or import our official OpenAPI 3.0 specification into Postman, Insomnia, or code generators.</p>
+        </div>
+        <div class="docs-swagger-actions">
+          <a href="/swagger.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Swagger UI</a>
+          <a href="/openapi.json" download="openapi.json" class="btn btn-secondary btn-sm">openapi.json</a>
+          <a href="/openapi.yaml" download="openapi.yaml" class="btn btn-secondary btn-sm">openapi.yaml</a>
+        </div>
+      </div>
+
+      <h3>1. Creating &amp; Managing Developer API Keys</h3>
+      <div class="docs-steps">
+        <div class="docs-step-card">
+          <div class="docs-step-number">1</div>
+          <div class="docs-step-body">
+            <h4>Open Account Settings</h4>
+            <p>Click your profile avatar in the top-right header and select <strong>Developer API Keys</strong> under Account Settings.</p>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">2</div>
+          <div class="docs-step-body">
+            <h4>Generate Personal Access Token</h4>
+            <p>Enter a descriptive label for your key (e.g. <code>Stage Playback Deck</code> or <code>Booth Controller</code>) and click <strong>Generate Key</strong>.</p>
+          </div>
+        </div>
+        <div class="docs-step-card">
+          <div class="docs-step-number">3</div>
+          <div class="docs-step-body">
+            <h4>Copy Raw Secret &amp; Store Securely</h4>
+            <p>Your token starts with <code>mk_live_</code> followed by 32 hex characters. The raw secret is shown <strong>only once</strong> upon creation and is never stored in plaintext. Copy it immediately into your desktop player or script configuration.</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>2. Authentication</h3>
+      <p>
+        Authenticate all HTTP requests by including your token in the standard <code>Authorization</code> header:
+      </p>
+      <div class="docs-code-block">
+        <div class="docs-code-header">
+          <span>HTTP Header</span>
+          <button type="button" class="docs-code-copy-btn" data-copy="Authorization: Bearer mk_live_YOUR_KEY_HERE">Copy</button>
+        </div>
+        <pre class="docs-code"><code>Authorization: Bearer mk_live_YOUR_KEY_HERE</code></pre>
+      </div>
+
+      <h3>3. High-Efficiency Conditional Polling (<code>?since=v</code>)</h3>
+      <p>
+        To eliminate unnecessary bandwidth and compute overhead during live shows, desktop clients poll using a monotonic version counter:
+      </p>
+      <ul>
+        <li>
+          <strong>Host Queue Intake:</strong> Poll <code>GET /api/v1/events/{id}/requests?since={queue_version}</code> (requires <code>requests:read</code> scope) every 3 to 5 seconds to receive all 6 request statuses (<code>pending</code>, <code>accepted</code>, <code>up_next</code>, <code>completed</code>, <code>rejected</code>, <code>cancelled</code>) and singer notes for your host playback deck.
+        </li>
+        <li>
+          <strong>Public Stage Rotation:</strong> Poll <code>GET /api/v1/events/{id}/queue?since={queue_version}</code> (public, no auth) to display active rotation tracks (<code>accepted</code> and <code>up_next</code> only; private fields like notes and decline reasons omitted).
+        </li>
+        <li>
+          <strong>Monotonic 204 Responses:</strong> When the queue is unchanged (<code>since == queue_version</code>), MicUp immediately returns <strong><code>204 No Content</code></strong> with <strong>0 payload bytes</strong> and the current <code>X-Queue-Version</code> header.
+        </li>
+        <li>
+          <strong>Atomic Concurrency:</strong> Send <code>expected_queue_version</code> on <code>PATCH /api/v1/events/{id}/requests/{rid}</code> or reorders to commit mutations and version increments together. Stale preconditions return <strong><code>409 Conflict</code></strong> without applying changes.
+        </li>
+      </ul>
+
+      <h3>4. Code Integration Examples</h3>
+      <div class="docs-code-tabs" data-code-tabs>
+    <div class="docs-tabs-header" role="tablist" aria-label="Code integration language examples">
+      <button
+        type="button"
+        role="tab"
+        id="tab-curl"
+        aria-controls="panel-curl"
+        aria-selected="true"
+        class="docs-tab-btn active"
+        data-tab-target="panel-curl"
+      >cURL (CLI)</button>
+<button
+        type="button"
+        role="tab"
+        id="tab-python"
+        aria-controls="panel-python"
+        aria-selected="false"
+        class="docs-tab-btn"
+        data-tab-target="panel-python"
+      >Python 3</button>
+<button
+        type="button"
+        role="tab"
+        id="tab-csharp"
+        aria-controls="panel-csharp"
+        aria-selected="false"
+        class="docs-tab-btn"
+        data-tab-target="panel-csharp"
+      >C# (.NET)</button>
+    </div>
+    <div
+        id="panel-curl"
+        role="tabpanel"
+        aria-labelledby="tab-curl"
+        class="docs-code-block docs-tab-panel"
+        
+      >
+        <div class="docs-code-header">
+          <span>Bash / cURL Integration</span>
+          <button type="button" class="docs-code-copy-btn" data-copy="# 1. List active events for this host
+curl -s -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  https://micup.live/api/v1/events
+
+# 2. Poll live host requests (returns 204 No Content if unchanged)
+curl -si -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  &quot;https://micup.live/api/v1/events/evt_01h7/requests?since=42&quot;
+
+# 3. Place a song up next (canonical status, optional atomic expected_queue_version)
+curl -s -X PATCH -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#39;{&quot;status&quot;:&quot;up_next&quot;,&quot;expected_queue_version&quot;:42}&#39; \
+  https://micup.live/api/v1/events/evt_01h7/requests/req_01
+
+# 4. Decline request with custom reason
+curl -s -X PATCH -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#39;{&quot;status&quot;:&quot;rejected&quot;,&quot;decline_reason&quot;:&quot;Taking a 15-minute host break&quot;}&#39; \
+  https://micup.live/api/v1/events/evt_01h7/requests/req_01">Copy</button>
+        </div>
+        <pre class="docs-code"><code># 1. List active events for this host
+curl -s -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  https://micup.live/api/v1/events
+
+# 2. Poll live host requests (returns 204 No Content if unchanged)
+curl -si -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  &quot;https://micup.live/api/v1/events/evt_01h7/requests?since=42&quot;
+
+# 3. Place a song up next (canonical status, optional atomic expected_queue_version)
+curl -s -X PATCH -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#39;{&quot;status&quot;:&quot;up_next&quot;,&quot;expected_queue_version&quot;:42}&#39; \
+  https://micup.live/api/v1/events/evt_01h7/requests/req_01
+
+# 4. Decline request with custom reason
+curl -s -X PATCH -H &quot;Authorization: Bearer mk_live_YOUR_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#39;{&quot;status&quot;:&quot;rejected&quot;,&quot;decline_reason&quot;:&quot;Taking a 15-minute host break&quot;}&#39; \
+  https://micup.live/api/v1/events/evt_01h7/requests/req_01</code></pre>
+      </div>
+<div
+        id="panel-python"
+        role="tabpanel"
+        aria-labelledby="tab-python"
+        class="docs-code-block docs-tab-panel"
+        hidden
+      >
+        <div class="docs-code-header">
+          <span>Python 3 Polling Loop</span>
+          <button type="button" class="docs-code-copy-btn" data-copy="import time
+import requests
+
+API_KEY = &quot;mk_live_YOUR_KEY&quot;
+EVENT_ID = &quot;evt_01h7x89q3m4k&quot;
+BASE_URL = &quot;https://micup.live/api/v1&quot;
+
+headers = {&quot;Authorization&quot;: f&quot;Bearer {API_KEY}&quot;}
+queue_version = 0
+
+print(&quot;Polling MicUp host queue for incoming singer requests...&quot;)
+while True:
+    try:
+        res = requests.get(
+            f&quot;{BASE_URL}/events/{EVENT_ID}/requests?since={queue_version}&quot;,
+            headers=headers,
+            timeout=5
+        )
+        if res.status_code == 200:
+            data = res.json()
+            queue_version = data[&quot;queue_version&quot;]
+            for req in data.get(&quot;requests&quot;, []):
+                if req[&quot;status&quot;] == &quot;pending&quot;:
+                    print(f&quot;New Request: {req[&#39;singer_name&#39;]} sings {req[&#39;song_title&#39;]}&quot;)
+        elif res.status_code == 204:
+            # 0 bandwidth! Queue unchanged.
+            pass
+    except Exception as err:
+        print(f&quot;Poll error: {err}&quot;)
+
+    time.sleep(3)">Copy</button>
+        </div>
+        <pre class="docs-code"><code>import time
+import requests
+
+API_KEY = &quot;mk_live_YOUR_KEY&quot;
+EVENT_ID = &quot;evt_01h7x89q3m4k&quot;
+BASE_URL = &quot;https://micup.live/api/v1&quot;
+
+headers = {&quot;Authorization&quot;: f&quot;Bearer {API_KEY}&quot;}
+queue_version = 0
+
+print(&quot;Polling MicUp host queue for incoming singer requests...&quot;)
+while True:
+    try:
+        res = requests.get(
+            f&quot;{BASE_URL}/events/{EVENT_ID}/requests?since={queue_version}&quot;,
+            headers=headers,
+            timeout=5
+        )
+        if res.status_code == 200:
+            data = res.json()
+            queue_version = data[&quot;queue_version&quot;]
+            for req in data.get(&quot;requests&quot;, []):
+                if req[&quot;status&quot;] == &quot;pending&quot;:
+                    print(f&quot;New Request: {req[&#39;singer_name&#39;]} sings {req[&#39;song_title&#39;]}&quot;)
+        elif res.status_code == 204:
+            # 0 bandwidth! Queue unchanged.
+            pass
+    except Exception as err:
+        print(f&quot;Poll error: {err}&quot;)
+
+    time.sleep(3)</code></pre>
+      </div>
+<div
+        id="panel-csharp"
+        role="tabpanel"
+        aria-labelledby="tab-csharp"
+        class="docs-code-block docs-tab-panel"
+        hidden
+      >
+        <div class="docs-code-header">
+          <span>C# / .NET Desktop Client Service</span>
+          <button type="button" class="docs-code-copy-btn" data-copy="using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+
+public record SingerRequest(
+    [property: JsonPropertyName(&quot;id&quot;)] string Id,
+    [property: JsonPropertyName(&quot;singer_name&quot;)] string SingerName,
+    [property: JsonPropertyName(&quot;song_title&quot;)] string SongTitle,
+    [property: JsonPropertyName(&quot;song_artist&quot;)] string SongArtist,
+    [property: JsonPropertyName(&quot;status&quot;)] string Status
+);
+
+public record HostQueuePollResult(
+    [property: JsonPropertyName(&quot;queue_version&quot;)] long QueueVersion,
+    [property: JsonPropertyName(&quot;current_round&quot;)] int CurrentRound,
+    [property: JsonPropertyName(&quot;requests&quot;)] List&lt;SingerRequest&gt; Requests
+);
+
+public class MicUpSyncService
+{
+    private readonly HttpClient _http;
+    private readonly string _eventId;
+    private long _queueVersion = 0;
+
+    public MicUpSyncService(string apiKey, string eventId)
+    {
+        _eventId = eventId;
+        _http = new HttpClient { BaseAddress = new Uri(&quot;https://micup.live/api/v1/&quot;) };
+        _http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(&quot;Bearer&quot;, apiKey);
+    }
+
+    public async Task PollAsync(Action&lt;SingerRequest&gt; onNewRequest)
+    {
+        var res = await _http.GetAsync($&quot;events/{_eventId}/requests?since={_queueVersion}&quot;);
+        if (res.StatusCode == HttpStatusCode.NoContent) return; // 0 bandwidth!
+
+        if (res.IsSuccessStatusCode)
+        {
+            var data = await res.Content.ReadFromJsonAsync&lt;HostQueuePollResult&gt;();
+            if (data?.Requests == null) return;
+            _queueVersion = data.QueueVersion;
+            foreach (var req in data.Requests)
+            {
+                if (req.Status == &quot;pending&quot;)
+                {
+                    onNewRequest(req);
+                }
+            }
+        }
+    }
+
+    public async Task SetUpNextAsync(string requestId, long expectedQueueVersion)
+    {
+        var payload = new { status = &quot;up_next&quot;, expected_queue_version = expectedQueueVersion };
+        await _http.PatchAsJsonAsync($&quot;events/{_eventId}/requests/{requestId}&quot;, payload);
+    }
+}">Copy</button>
+        </div>
+        <pre class="docs-code"><code>using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+
+public record SingerRequest(
+    [property: JsonPropertyName(&quot;id&quot;)] string Id,
+    [property: JsonPropertyName(&quot;singer_name&quot;)] string SingerName,
+    [property: JsonPropertyName(&quot;song_title&quot;)] string SongTitle,
+    [property: JsonPropertyName(&quot;song_artist&quot;)] string SongArtist,
+    [property: JsonPropertyName(&quot;status&quot;)] string Status
+);
+
+public record HostQueuePollResult(
+    [property: JsonPropertyName(&quot;queue_version&quot;)] long QueueVersion,
+    [property: JsonPropertyName(&quot;current_round&quot;)] int CurrentRound,
+    [property: JsonPropertyName(&quot;requests&quot;)] List&lt;SingerRequest&gt; Requests
+);
+
+public class MicUpSyncService
+{
+    private readonly HttpClient _http;
+    private readonly string _eventId;
+    private long _queueVersion = 0;
+
+    public MicUpSyncService(string apiKey, string eventId)
+    {
+        _eventId = eventId;
+        _http = new HttpClient { BaseAddress = new Uri(&quot;https://micup.live/api/v1/&quot;) };
+        _http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(&quot;Bearer&quot;, apiKey);
+    }
+
+    public async Task PollAsync(Action&lt;SingerRequest&gt; onNewRequest)
+    {
+        var res = await _http.GetAsync($&quot;events/{_eventId}/requests?since={_queueVersion}&quot;);
+        if (res.StatusCode == HttpStatusCode.NoContent) return; // 0 bandwidth!
+
+        if (res.IsSuccessStatusCode)
+        {
+            var data = await res.Content.ReadFromJsonAsync&lt;HostQueuePollResult&gt;();
+            if (data?.Requests == null) return;
+            _queueVersion = data.QueueVersion;
+            foreach (var req in data.Requests)
+            {
+                if (req.Status == &quot;pending&quot;)
+                {
+                    onNewRequest(req);
+                }
+            }
+        }
+    }
+
+    public async Task SetUpNextAsync(string requestId, long expectedQueueVersion)
+    {
+        var payload = new { status = &quot;up_next&quot;, expected_queue_version = expectedQueueVersion };
+        await _http.PatchAsJsonAsync($&quot;events/{_eventId}/requests/{requestId}&quot;, payload);
+    }
+}</code></pre>
+      </div>
+  </div>
+
+      <h3>5. Core REST Endpoints</h3>
+      <div class="docs-endpoint-list"><div class="docs-endpoint-row">
+      <span class="method-badge get">GET</span>
+      <span class="docs-endpoint-path">/api/v1/api-keys</span>
+      <span class="docs-endpoint-scope">Bearer / Session</span>
+      <span class="docs-endpoint-desc">List all API keys for authenticated host</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge post">POST</span>
+      <span class="docs-endpoint-path">/api/v1/api-keys</span>
+      <span class="docs-endpoint-scope">Bearer / Session</span>
+      <span class="docs-endpoint-desc">Generate new Personal Access Token</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge delete">DELETE</span>
+      <span class="docs-endpoint-path">/api/v1/api-keys/{id}</span>
+      <span class="docs-endpoint-scope">Bearer / Session</span>
+      <span class="docs-endpoint-desc">Revoke developer API key</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge get">GET</span>
+      <span class="docs-endpoint-path">/api/v1/events</span>
+      <span class="docs-endpoint-scope">events:read</span>
+      <span class="docs-endpoint-desc">List all events owned by host</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge get">GET</span>
+      <span class="docs-endpoint-path">/api/v1/events/{id}/requests?since={v}</span>
+      <span class="docs-endpoint-scope">requests:read</span>
+      <span class="docs-endpoint-desc">Conditional host queue intake (all 6 statuses, pending singer requests; 204 if unchanged)</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge get">GET</span>
+      <span class="docs-endpoint-path">/api/v1/events/{id}/queue?since={v}</span>
+      <span class="docs-endpoint-scope">Public</span>
+      <span class="docs-endpoint-desc">Conditional public queue polling (accepted &amp; up_next only; 204 if unchanged)</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge patch">PATCH</span>
+      <span class="docs-endpoint-path">/api/v1/events/{id}/requests/{rid}</span>
+      <span class="docs-endpoint-scope">requests:write</span>
+      <span class="docs-endpoint-desc">Update status (canonical: accepted, up_next, completed, rejected; aliases: playing, declined)</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge post">POST</span>
+      <span class="docs-endpoint-path">/api/v1/events/{id}/pause</span>
+      <span class="docs-endpoint-scope">events:write</span>
+      <span class="docs-endpoint-desc">Pause singer requests</span>
+    </div>
+<div class="docs-endpoint-row">
+      <span class="method-badge post">POST</span>
+      <span class="docs-endpoint-path">/api/v1/events/{id}/resume</span>
+      <span class="docs-endpoint-scope">events:write</span>
+      <span class="docs-endpoint-desc">Resume singer requests</span>
+    </div></div>
+    
+    </article>
+    <section class="category-section" aria-labelledby="related-walkthroughs-heading">
+        <h2 id="related-walkthroughs-heading" class="category-title">See It in Action — Related Walkthroughs</h2>
+        <div class="card-grid">
+          <article class="guide-card">
+        <a class="guide-thumb" href="./first-visit-and-account.html" aria-label="First Visit, Account Setup, Passkeys &amp; Password Recovery screenshot preview">
+            <img src="shots/first-visit-and-account/01-landing-newcomer.webp" alt="First Visit, Account Setup, Passkeys &amp; Password Recovery preview" width="1440" height="900" fetchpriority="high" />
+          </a>
+        <div class="guide-body">
+          <div class="guide-meta">
+            <span class="badge badge-cyan">Getting Started</span>
+            <span>17 steps</span>
+          </div>
+          <h3><a href="./first-visit-and-account.html">First Visit, Account Setup, Passkeys &amp; Password Recovery</a></h3>
+          <p>Follow Bob as a first-time visitor exploring MicUp, and Alice as she creates an account, registers a passkey, switches into Host Mode, and checks password recovery.</p>
+          <div class="chip-row"><span class="chip">Alice</span><span class="chip">Bob</span></div>
+          <div>
+            <a class="nav-btn" href="./first-visit-and-account.html" aria-label="Read Walkthrough: First Visit, Account Setup, Passkeys &amp; Password Recovery">Read Walkthrough →</a>
+          </div>
+        </div>
+      </article>
+        </div>
+      </section>
+    <footer class="walkthrough-footer">
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./virtualdj.html">← VirtualDJ (database.xml) Import</a>
+      <a class="nav-btn" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode →</a>
+    </div>
+    <div class="footer-nav-group">
+      <a class="nav-btn" href="./index.html">Help Center Home</a>
+    </div>
+  </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Round Robin Rounds, Active Limits &amp; Submission Cooldowns — MicUp.live Help</title>
+  <link rel="stylesheet" href="./walkthrough.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="/">
+      <span>MicUp.live</span>
+      <span class="badge">Help Center</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Help navigation">
+      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="/swagger.html">Swagger API</a>
+      <a class="nav-btn" href="/">Open App</a>
+    </nav>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-sidebar" aria-label="Help documentation sidebar">
+      
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link active" href="./round-robin-and-admission.html" aria-current="page">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+    </aside>
+    <main class="help-main" id="top">
+      <details class="help-mobile-nav">
+        <summary>Browse All Help Pages</summary>
+        
+    <input type="search" class="sidebar-search" placeholder="Filter help pages..." aria-label="Filter help pages" />
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Overview</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./index.html">Help Center Home</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Reference Guides</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./quickstart.html">Quick Start Guide</a></li>
+<li><a class="sidebar-link" href="./kj-guide.html">KJ Host Operations &amp; Live Queue</a></li>
+<li><a class="sidebar-link" href="./catalogs.html">Songbook Catalogs &amp; Software Imports</a></li>
+<li><a class="sidebar-link" href="./collaboration.html">Songbook Collaboration</a></li>
+<li><a class="sidebar-link" href="./openkj.html">OpenKJ Software Integration</a></li>
+<li><a class="sidebar-link" href="./virtualdj.html">VirtualDJ (database.xml) Import</a></li>
+<li><a class="sidebar-link" href="./developer-api.html">Developer REST API &amp; Integrations</a></li>
+<li><a class="sidebar-link" href="./stage-kiosk.html">TV Stage Display &amp; Kiosk Mode</a></li>
+<li><a class="sidebar-link" href="./singers.html">Singer Experience &amp; Repertoire Memory</a></li>
+<li><a class="sidebar-link" href="./faq.html">Troubleshooting &amp; Frequently Asked Questions</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Visual Walkthroughs</div>
+      <ul class="sidebar-list">
+        <li><a class="sidebar-link" href="./first-visit-and-account.html">First Visit &amp; Passkeys</a></li>
+<li><a class="sidebar-link" href="./doors-open.html">Opening Night Setup</a></li>
+<li><a class="sidebar-link" href="./queue-lifecycle.html">Live Karaoke Night</a></li>
+<li><a class="sidebar-link" href="./show-policies.html">Swaps, Deferral &amp; Settings</a></li>
+<li><a class="sidebar-link" href="./fair-priority-rotation.html">Fair Priority &amp; Weights</a></li>
+<li><a class="sidebar-link active" href="./round-robin-and-admission.html" aria-current="page">Round Robin &amp; Limits</a></li>
+<li><a class="sidebar-link" href="./host-reorder-and-reconnection.html">Reorder, Reconnect &amp; Restart</a></li>
+<li><a class="sidebar-link" href="./kiosk-patron-session.html">Venue Tablet Kiosk</a></li>
+<li><a class="sidebar-link" href="./favorites-and-edge-cases.html">Favorites, Write-Ins &amp; Cancel</a></li>
+<li><a class="sidebar-link" href="./songbook-catalog-management.html">Songbook CRUD &amp; Sharing</a></li>
+<li><a class="sidebar-link" href="./songbook-import-management.html">CSV Import &amp; Replacement</a></li>
+<li><a class="sidebar-link" href="./account-privacy.html">Data Export &amp; Deletion</a></li>
+      </ul>
+    </div>
+  
+      </details>
+      
+    
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span class="badge badge-cyan">Queue &amp; Rotation</span>
+        <span class="badge">3 Steps</span>
+      </div>
+      <h1>Round Robin Rounds, Active Limits &amp; Submission Cooldowns</h1>
+      <p class="hero-summary">See how Round Robin stacks second requests into Round 2, how an active-request limit stops double-booking, and how submission cooldowns pace requests.</p>
+      <div class="hero-actions">
+          <a class="nav-btn" href="./kj-guide.html">Related Reference Guide →</a>
+        </div>
+      <div class="cast-strip" aria-label="Cast of characters">
+<div class="cast-pill"><strong>Trent (Host (KJ))</strong><span>Runs the show, approves requests, manages rotation, and operates venue screens.</span></div>
+<div class="cast-pill"><strong>Alice (Signed-In Singer)</strong><span>Regular singer with a saved MicUp account, cross-device favorites, and passkey.</span></div>
+<div class="cast-pill"><strong>Bob (Guest Singer)</strong><span>Walk-in or guest singer joining via show code or songbook link without an account.</span></div>
+<div class="cast-pill"><strong>Alice (2nd Tab) (Cooldown Check)</strong><span>Submits a rapid back-to-back request as Alice to show the cooldown timer.</span></div>
+</div>
+      <nav class="toc" aria-label="Walkthrough steps">
+        <a class="toc-link" href="#step-1"><span class="toc-num">01</span><span>Repeat requests stack cleanly into Round 2</span></a>
+<a class="toc-link" href="#step-2"><span class="toc-num">02</span><span>Enforcing a per-singer active request limit</span></a>
+<a class="toc-link" href="#step-3"><span class="toc-num">03</span><span>Enforcing a cooldown delay between requests</span></a>
+      </nav>
+    </section>
+
+    <section class="step" id="step-1">
+        <div class="step-header">
+          <span class="step-kicker">Step 1</span>
+          <h2>Repeat requests stack cleanly into Round 2</h2>
+          <p class="step-notes">Alice and Bob keep their Round 1 order while their second songs queue into Round 2 on both Trent&#39;s board and the Stage TV.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/01-round-two-reserve-host.webp">
+              <img src="shots/round-robin-and-admission/01-round-two-reserve-host.webp" alt="Repeat requests stack cleanly into Round 2 — Trent · Host Desk" width="1440" height="900" fetchpriority="high" />
+            </a>
+          </figure>
+<figure class="shot shot-stage">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Stage TV</strong>
+                <span class="meta">TV display · guest / public</span>
+              </div>
+              <div class="url">/stage/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/01-round-two-reserve-stage.webp">
+              <img src="shots/round-robin-and-admission/01-round-two-reserve-stage.webp" alt="Repeat requests stack cleanly into Round 2 — Stage TV" width="1280" height="720" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/01-round-two-reserve-Alice.webp">
+              <img src="shots/round-robin-and-admission/01-round-two-reserve-Alice.webp" alt="Repeat requests stack cleanly into Round 2 — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Bob · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/01-round-two-reserve-Bob.webp">
+              <img src="shots/round-robin-and-admission/01-round-two-reserve-Bob.webp" alt="Repeat requests stack cleanly into Round 2 — Bob · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-2">
+        <div class="step-header">
+          <span class="step-kicker">Step 2</span>
+          <h2>Enforcing a per-singer active request limit</h2>
+          <p class="step-notes">When Trent limits singers to 1 active song, Alice&#39;s second request shows a clear limit notice and leaves the queue unchanged.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/02-active-request-limit-host.webp">
+              <img src="shots/round-robin-and-admission/02-active-request-limit-host.webp" alt="Enforcing a per-singer active request limit — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Phone</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/02-active-request-limit-Alice.webp">
+              <img src="shots/round-robin-and-admission/02-active-request-limit-Alice.webp" alt="Enforcing a per-singer active request limit — Alice · Phone" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+<section class="step" id="step-3">
+        <div class="step-header">
+          <span class="step-kicker">Step 3</span>
+          <h2>Enforcing a cooldown delay between requests</h2>
+          <p class="step-notes">With a 30-second cooldown configured, an immediate second request displays the remaining wait time.</p>
+        </div>
+        <div class="shot-grid"><figure class="shot shot-host">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Trent · Host Desk</strong>
+                <span class="meta">Desktop view · signed in</span>
+              </div>
+              <div class="url">/kj/queue</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/03-submission-cooldown-host.webp">
+              <img src="shots/round-robin-and-admission/03-submission-cooldown-host.webp" alt="Enforcing a cooldown delay between requests — Trent · Host Desk" width="1440" height="900" loading="lazy" />
+            </a>
+          </figure>
+<figure class="shot shot-mobile">
+            <figcaption>
+              <div class="shot-caption-top">
+                <strong>Alice · Second Tab</strong>
+                <span class="meta">Mobile view · guest / public</span>
+              </div>
+              <div class="url">/event/:id</div>
+            </figcaption>
+            <a class="shot-link" href="shots/round-robin-and-admission/03-submission-cooldown-cooldown-probe.webp">
+              <img src="shots/round-robin-and-admission/03-submission-cooldown-cooldown-probe.webp" alt="Enforcing a cooldown delay between requests — Alice · Second Tab" width="390" height="844" loading="lazy" />
+            </a>
+          </figure></div>
+      </section>
+    <footer class="walkthrough-footer">
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./fair-priority-rotation.html">← Fair Priority Rotation, Stage Protection &amp; Private Weights</a>
+          <a class="nav-btn" href="./host-reorder-and-reconnection.html">Reordering the Queue, Offline Reconnection &amp; Show Restart →</a>
+        </div>
+        <div class="footer-nav-group">
+          <a class="nav-btn" href="./index.html">Help Center Home</a>
+        </div>
+      </footer>
+  
+    </main>
+  </div>
+  <script src="./walkthrough.js" defer></script>
+</body>
+</html>

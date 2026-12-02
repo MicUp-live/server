@@ -5,6 +5,7 @@
   "description": "Multi-actor Playwright vignette runner for MicUp.live (Host + Stage + Mobile Singers)",
   "scripts": {
     "run": "node run.mjs",
+    "publish-docs": "node run.mjs --all --publish-docs",
     "auth": "node run.mjs --save-auth",
     "test": "node --test 'test/*.test.mjs'",
     "coverage": "node check-coverage.mjs"

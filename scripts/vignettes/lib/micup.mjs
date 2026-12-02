@@ -3,6 +3,8 @@
  * All actions drive the real browser UI (never bypassing UI flows except optional cleanup).
  */
 
+import { DEFAULT_SHOW_TITLE, DEFAULT_VENUE } from './cast.mjs'
+
 export async function loginWithPassword(actor, { email, password, returnTo = '/' }) {
   const { page } = actor
   await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}`, { waitUntil: 'domcontentloaded' })
@@ -46,8 +48,8 @@ export async function ensureHostLoggedIn(host, { email, password }) {
 }
 
 export async function createShowViaUI(host, {
-  venueName = 'Vignette Lounge',
-  showTitle,
+  venueName = DEFAULT_VENUE,
+  showTitle = DEFAULT_SHOW_TITLE,
   joinCode,
   songbookName = '',
   autoAccept = false,
@@ -59,8 +61,8 @@ export async function createShowViaUI(host, {
   onFilled,
 }) {
   const { page } = host
-  const code = (joinCode || `VIG${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase()
-  const title = showTitle || `Vignette Test ${new Date().toISOString().slice(11, 16)}`
+  const code = (joinCode || `NEON${Math.floor(100 + Math.random() * 900)}`).toUpperCase()
+  const title = showTitle || DEFAULT_SHOW_TITLE
 
   const dialog = page.locator('[aria-labelledby="create-show-title"]')
 

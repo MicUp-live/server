@@ -6,6 +6,13 @@ import path from 'node:path'
 import test from 'node:test'
 import { hostDeleteEventViaApi } from '../lib/micup.mjs'
 import { hasFailingFindings, VignetteRunner } from '../lib/runner.mjs'
+import {
+  publishWalkthrough,
+  rebuildPublishedIndexAndNav,
+  renderWalkthroughHtml,
+  renderWalkthroughIndexHtml,
+  sanitizeDisplayUrl,
+} from '../lib/walkthrough-html.mjs'
 import { blockNonLocalRequests, cleanupTemporaryAccount } from '../vignettes/account-privacy.mjs'
 
 test('high and medium findings fail a run, while informational findings do not', () => {
@@ -195,4 +202,225 @@ test('declared expected failures are not findings, and only for the declared act
   clear()
   await runner._inspectResponse(visitor, response)
   assert.equal(runner.findings.at(-1).category, 'http.400')
+})
+
+test('sanitizeDisplayUrl strips origins and normalizes dynamic IDs while preserving join codes', () => {
+  assert.equal(sanitizeDisplayUrl('http://localhost:3000/e/NEON482'), '/e/NEON482')
+  assert.equal(sanitizeDisplayUrl('https://micup.live/stage/event/123e4567-e89b-12d3-a456-426614174000'), '/stage/event/:id')
+  assert.equal(sanitizeDisplayUrl('http://localhost:3000/kj/queue?id=abc-123'), '/kj/queue?id=:id')
+  assert.equal(sanitizeDisplayUrl('http://localhost:3000/verify-email?token=secret123'), '/verify-email?token=:token')
+  assert.equal(sanitizeDisplayUrl('http://localhost:3000/book/neon-lounge'), '/book/neon-lounge')
+  assert.equal(sanitizeDisplayUrl('http://localhost:3000/no-such-page-abcdef12'), '/no-such-page')
+})
+
+test('renderWalkthroughHtml escapes special characters and enforces image priority attributes', () => {
+  const sampleReport = {
+    vignette: 'queue-lifecycle',
+    baseUrl: 'http://localhost:3000',
+    startedAt: '2026-12-02T12:00:00Z',
+    finishedAt: '2026-12-02T12:01:00Z',
+    summary: { beats: 2, findingsTotal: 1, high: 0, medium: 1, info: 0 },
+    findings: [{ severity: 'medium', beat: 2, actor: 'host', category: 'layout.overflow', message: 'Overflow <tag>' }],
+    beats: [
+      {
+        index: 1,
+        slug: 'show-created',
+        title: 'Trent launches <show> & "night"',
+        notes: 'Opening <script>note</script>',
+        shots: [
+          {
+            actorId: 'host',
+            label: 'Trent · Host Desk',
+            role: 'host',
+            authenticated: true,
+            url: '/kj/queue?id=:id',
+            width: 1440,
+            height: 900,
+            file: 'shots/queue-lifecycle/01-host.webp',
+          },
+        ],
+      },
+      {
+        index: 2,
+        slug: 'singers-joined',
+        title: 'Alice joins',
+        notes: 'Second step',
+        shots: [
+          {
+            actorId: 'alice',
+            label: 'Alice · Phone',
+            role: 'mobile',
+            authenticated: false,
+            url: '/e/NEON123',
+            width: 390,
+            height: 844,
+            file: 'shots/queue-lifecycle/02-alice.webp',
+          },
+        ],
+      },
+    ],
+  }
+  const meta = {
+    title: 'Running a Live Karaoke Night',
+    category: 'Host Operations',
+    summary: 'Walkthrough summary',
+    cast: [{ name: 'Trent', role: 'Host (KJ)', description: 'Runs the night' }],
+  }
+
+  const docsHtml = renderWalkthroughHtml(sampleReport, {
+    mode: 'docs',
+    meta,
+    nav: { prev: { slug: 'doors-open', title: 'Opening Night' }, next: null },
+  })
+  assert.match(docsHtml, /Step 1/)
+  assert.match(docsHtml, /Trent \(Host \(KJ\)\)/)
+  assert.match(docsHtml, /Trent launches &lt;show&gt; &amp; &quot;night&quot;/)
+  assert.doesNotMatch(docsHtml, /<script>note<\/script>/)
+  assert.doesNotMatch(docsHtml, /localhost:3000/)
+  assert.doesNotMatch(docsHtml, /Test Diagnostics|Automated Findings/)
+  assert.match(docsHtml, /01-host\.webp"[^>]*width="1440" height="900" fetchpriority="high"/)
+  assert.doesNotMatch(docsHtml, /01-host\.webp"[^>]*loading="lazy"/)
+  assert.match(docsHtml, /02-alice\.webp"[^>]*width="390" height="844" loading="lazy"/)
+  assert.doesNotMatch(docsHtml, /02-alice\.webp"[^>]*fetchpriority=/)
+  assert.match(docsHtml, /href="\.\/doors-open\.html"/)
+
+  const testHtml = renderWalkthroughHtml(sampleReport, { mode: 'test', meta })
+  assert.match(testHtml, /<details class="qa-report" open>/)
+  assert.match(testHtml, /localhost:3000/)
+  assert.match(testHtml, /Overflow &lt;tag&gt;/)
+})
+
+test('renderWalkthroughIndexHtml groups entries, sets image priority, and uses descriptive links', () => {
+  const html = renderWalkthroughIndexHtml([
+    {
+      slug: 'doors-open',
+      title: 'Opening Night',
+      category: 'Getting Started',
+      order: 2,
+      summary: 'Publish and launch',
+      cast: [{ name: 'Trent' }, { name: 'Alice' }],
+      stepCount: 10,
+      previewImage: 'shots/doors-open/01.webp',
+      previewWidth: 1440,
+      previewHeight: 900,
+    },
+    {
+      slug: 'queue-lifecycle',
+      title: 'Running a Live Karaoke Night',
+      category: 'Host Operations',
+      order: 3,
+      summary: 'Live queue',
+      cast: [{ name: 'Trent' }, { name: 'Bob' }],
+      stepCount: 13,
+      previewImage: 'shots/queue-lifecycle/02.webp',
+      previewWidth: 390,
+      previewHeight: 844,
+    },
+  ])
+  assert.match(html, /Getting Started/)
+  assert.match(html, /Host Operations/)
+  assert.match(html, /href="\.\/doors-open\.html"[^>]*aria-label="Read Walkthrough: Opening Night"/)
+  assert.match(html, /href="\.\/queue-lifecycle\.html"[^>]*aria-label="Read Walkthrough: Running a Live Karaoke Night"/)
+  assert.match(html, /01\.webp"[^>]*width="1440" height="900" fetchpriority="high"/)
+  assert.doesNotMatch(html, /01\.webp"[^>]*loading="lazy"/)
+  assert.match(html, /02\.webp"[^>]*width="390" height="844" loading="lazy"/)
+  assert.doesNotMatch(html, /02\.webp"[^>]*fetchpriority=/)
+})
+
+test('publishWalkthrough and rebuildPublishedIndexAndNav generate multi-page Help Center and landscape previews', async (t) => {
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'micup-publish-test-'))
+  t.after(async () => {
+    await fs.rm(tmpRoot, { recursive: true, force: true })
+  })
+  const outDir = path.join(tmpRoot, 'out')
+  const docsHelpDir = path.join(tmpRoot, 'docs-help')
+  await fs.mkdir(path.join(outDir, 'shots'), { recursive: true })
+  const tinyPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  )
+  await fs.writeFile(path.join(outDir, 'shots', '01-step-mobile.png'), tinyPng)
+  await fs.writeFile(path.join(outDir, 'shots', '02-step-host.png'), tinyPng)
+
+  const reportA = {
+    vignette: 'alpha-guide',
+    baseUrl: 'http://localhost:3000',
+    beats: [
+      {
+        index: 1,
+        slug: 'step-one',
+        title: 'First step',
+        notes: 'Notes',
+        shots: [
+          {
+            actorId: 'alice',
+            label: 'Alice',
+            role: 'mobile',
+            authenticated: false,
+            url: 'http://localhost:3000/e/NEON123',
+            width: 390,
+            height: 844,
+            file: 'shots/01-step-mobile.png',
+          },
+          {
+            actorId: 'host',
+            label: 'Trent',
+            role: 'host',
+            authenticated: true,
+            url: 'http://localhost:3000/kj/queue?id=123',
+            width: 1440,
+            height: 900,
+            file: 'shots/02-step-host.png',
+          },
+        ],
+      },
+    ],
+  }
+  const reportB = {
+    vignette: 'beta-guide',
+    baseUrl: 'http://localhost:3000',
+    beats: [
+      {
+        index: 1,
+        slug: 'step-two',
+        title: 'Second step',
+        notes: 'Notes',
+        shots: [
+          {
+            actorId: 'host',
+            label: 'Trent',
+            role: 'host',
+            authenticated: true,
+            url: 'http://localhost:3000/kj/songbooks',
+            width: 1440,
+            height: 900,
+            file: 'shots/02-step-host.png',
+          },
+        ],
+      },
+    ],
+  }
+
+  publishWalkthrough({
+    report: reportB,
+    outDir,
+    docsHelpDir,
+    vignetteMeta: { title: 'Beta', category: 'Custom Category', order: 2, summary: 'B', cast: [] },
+  })
+  publishWalkthrough({
+    report: reportA,
+    outDir,
+    docsHelpDir,
+    vignetteMeta: { title: 'Alpha', category: 'Getting Started', order: 1, summary: 'A', cast: [] },
+  })
+  const entries = rebuildPublishedIndexAndNav({ docsHelpDir })
+  assert.deepEqual(entries.map((e) => e.slug), ['alpha-guide', 'beta-guide'])
+  assert.match(entries[0].previewImage, /02-step-host/, 'Landscape host shot is preferred over mobile shot for card preview')
+  const alphaHtml = await fs.readFile(path.join(docsHelpDir, 'alpha-guide.html'), 'utf8')
+  assert.match(alphaHtml, /href="\.\/beta-guide\.html"/)
+  assert.match(alphaHtml, /href="\.\/alpha-guide\.html" aria-current="page"/)
+  const quickstartHtml = await fs.readFile(path.join(docsHelpDir, 'quickstart.html'), 'utf8')
+  assert.match(quickstartHtml, /href="\.\/quickstart\.html" aria-current="page"/)
+  const devApiHtml = await fs.readFile(path.join(docsHelpDir, 'developer-api.html'), 'utf8')
+  assert.match(devApiHtml, /\/api\/v1\/events\/\{id\}\/requests/)
 })

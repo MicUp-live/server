@@ -177,7 +177,8 @@ function DocsAndSupportLinks({ onClose }) {
     return (
         <>
             <a
-                href="/docs"
+                href="/docs/help/index.html"
+                data-native
                 class="profile-dropdown-item"
                 onClick={onClose}
                 role="menuitem"

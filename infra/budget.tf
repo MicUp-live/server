@@ -1,5 +1,5 @@
 # AWS Budget Guardrail
-# Protects the account with proactive alerts if monthly spend approaches $5.00.
+# Sends alerts as monthly spend approaches $5.00.
 
 resource "aws_budgets_budget" "cost_guardrail" {
   name         = "micup-${var.environment}-cost-guardrail"
@@ -7,6 +7,15 @@ resource "aws_budgets_budget" "cost_guardrail" {
   limit_amount = "5.0"
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  dynamic "cost_filter" {
+    for_each = var.budget_project_filter ? [true] : []
+
+    content {
+      name   = "TagKeyValue"
+      values = ["user:Project$MicUp"]
+    }
+  }
 
   # Alert when actual spend exceeds 80% ($4.00)
   notification {

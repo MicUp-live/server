@@ -163,6 +163,27 @@ controls.
 - Catalog worker logs: `/aws/lambda/micup-production-catalog-worker`
 - Cost budget: `micup-production-cost-guardrail`
 
+The $5 monthly budget covers account-wide spend by default. To scope it to
+`Project=MicUp`, have a billing administrator activate the `Project` cost
+allocation tag and confirm that `Project=MicUp` spend appears in Cost Explorer.
+AWS can take up to 24 hours to activate the tag.
+[AWS cost allocation tag activation](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html)
+
+Set the production GitHub environment variable `MICUP_BUDGET_PROJECT_FILTER` to
+`true` after verifying billing data. Run the production deployment with
+`plan_only=true` and check that the budget gains the `TagKeyValue` filter and
+retains both notification thresholds. Apply the reviewed change through the
+normal production deployment. AWS resets the calculated spend when the budget
+is updated. After billing data refreshes, verify that the live budget reports
+`Project=MicUp` spend and that both alerts are configured. Forecast alerts
+require sufficient usage history.
+[AWS budget updates](https://docs.aws.amazon.com/cli/latest/reference/budgets/update-budget.html)
+[AWS Budgets best practices](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)
+
+To restore account-wide coverage, set the variable to `false` and deploy
+again. For local plans and applies, set `TF_VAR_budget_project_filter` to the
+same value.
+
 For a failed import, filter the worker log group by the songbook ID. For an API
 failure, filter the API log group by the request path or event ID. API Gateway
 returns 404 for unmatched methods and paths before invoking Lambda, so those

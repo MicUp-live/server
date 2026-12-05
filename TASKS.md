@@ -13,6 +13,11 @@
 
 ## Active Priorities
 
+- [ ] **BUDGET1 — Roll out the MicUp project budget filter**
+  - OpenTofu validation and two mocked plans passed on 2026-12-05. The default plan keeps account-wide coverage, and the opt-in plan selects `Project=MicUp` and retains the $5 limit and both alerts.
+  - Full local verification stopped at emulator startup because another PostgreSQL container occupied port 5432. No production plan or apply was run.
+  - Follow the [budget rollout in the runbook](RUNBOOK.md#logs-and-cost-budget) to verify tagged billing data, then preview and deploy the filter.
+
 ### 0. Code Review Fixes (review of 2026-11-29, main a590c75)
 
 Confirmed findings from a read-only review of the server and the `micup-player` MicUp.live integration (full write-up kept outside the repo). Listed in recommended fix order. Baseline checks on review day: `go vet` clean; `go test ./...` passes (26 store tests skip without `DATABASE_URL`, and all pass against PostgreSQL 17); web 199/199 + build OK; player 112/112 + build OK; `npm audit` 0. `govulncheck` flags GO-2026-6859 (stdlib net/http), and `.mise.toml` pins go 1.26.0.

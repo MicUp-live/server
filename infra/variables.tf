@@ -10,6 +10,12 @@ variable "environment" {
   default     = "production"
 }
 
+variable "budget_project_filter" {
+  type        = bool
+  description = "Limit the budget to Project=MicUp after the cost allocation tag appears in billing data."
+  default     = false
+}
+
 variable "domain_name" {
   type        = string
   description = "Primary domain name for the application"

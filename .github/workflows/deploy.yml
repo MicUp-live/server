@@ -20,6 +20,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
+    env:
+      TF_VAR_budget_project_filter: ${{ vars.MICUP_BUDGET_PROJECT_FILTER || 'false' }}
     steps:
       - uses: actions/checkout@v5
         with:

@@ -3,7 +3,7 @@
 
 resource "aws_cloudwatch_log_group" "youtube_catalog_updater" {
   name              = "/aws/lambda/micup-${var.environment}-youtube-catalog-updater"
-  retention_in_days = 7
+  retention_in_days = 30
 }
 
 resource "aws_iam_role" "youtube_catalog_updater_exec" {

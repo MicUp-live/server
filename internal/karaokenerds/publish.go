@@ -41,7 +41,9 @@ type PublishOptions struct {
 func PublishCreatorCatalogs(ctx context.Context, manifest *CatalogManifest, catalogs map[string]*CreatorCatalog, opts PublishOptions) error {
 	logf := opts.Logf
 	if logf == nil {
-		logf = func(string, ...any) {}
+		logf = func(string, ...any) {
+			// No-op default logger when caller omits Logf.
+		}
 	}
 
 	outManifest := *manifest
@@ -175,35 +177,14 @@ func fetchExistingManifest(ctx context.Context, s3c *s3.Client, bucket string) (
 }
 
 func pruneStaleCreators(ctx context.Context, s3c *s3.Client, bucket string, expectedKeys map[string]struct{}) (int, error) {
-	prefix := CatalogsS3Prefix + "/creators/"
-	paginator := s3.NewListObjectsV2Paginator(s3c, &s3.ListObjectsV2Input{
-		Bucket: aws.String(bucket),
-		Prefix: aws.String(prefix),
-	})
-
-	var stale []s3types.ObjectIdentifier
-	for paginator.HasMorePages() {
-		page, err := paginator.NextPage(ctx)
-		if err != nil {
-			return 0, err
-		}
-		for _, obj := range page.Contents {
-			key := aws.ToString(obj.Key)
-			if key == "" {
-				continue
-			}
-			if _, keep := expectedKeys[key]; !keep {
-				stale = append(stale, s3types.ObjectIdentifier{Key: aws.String(key)})
-			}
-		}
+	stale, err := listStaleCreatorObjects(ctx, s3c, bucket, expectedKeys)
+	if err != nil {
+		return 0, err
 	}
 
 	pruned := 0
 	for i := 0; i < len(stale); i += 1000 {
-		end := i + 1000
-		if end > len(stale) {
-			end = len(stale)
-		}
+		end := min(i+1000, len(stale))
 		_, err := s3c.DeleteObjects(ctx, &s3.DeleteObjectsInput{
 			Bucket: aws.String(bucket),
 			Delete: &s3types.Delete{
@@ -217,6 +198,32 @@ func pruneStaleCreators(ctx context.Context, s3c *s3.Client, bucket string, expe
 		pruned += end - i
 	}
 	return pruned, nil
+}
+
+func listStaleCreatorObjects(ctx context.Context, s3c *s3.Client, bucket string, expectedKeys map[string]struct{}) ([]s3types.ObjectIdentifier, error) {
+	prefix := CatalogsS3Prefix + "/creators/"
+	paginator := s3.NewListObjectsV2Paginator(s3c, &s3.ListObjectsV2Input{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String(prefix),
+	})
+
+	var stale []s3types.ObjectIdentifier
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, obj := range page.Contents {
+			key := aws.ToString(obj.Key)
+			if key == "" {
+				continue
+			}
+			if _, keep := expectedKeys[key]; !keep {
+				stale = append(stale, s3types.ObjectIdentifier{Key: aws.String(key)})
+			}
+		}
+	}
+	return stale, nil
 }
 
 func writeLocalCatalogs(outDir string, manifest *CatalogManifest, catalogs map[string]*CreatorCatalog) error {

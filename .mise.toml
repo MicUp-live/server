@@ -57,6 +57,7 @@ run = [
     "build:compaction-dispatcher",
     "build:catalog-gc",
     "build:import-reconciler",
+    "build:youtube-catalog-updater",
   ] },
 ]
 

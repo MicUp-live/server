@@ -1,0 +1,258 @@
+package karaokenerds
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
+	cftypes "github.com/aws/aws-sdk-go-v2/service/cloudfront/types"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
+)
+
+const (
+	CatalogsS3Prefix = "reference/catalogs"
+	ManifestS3Key    = "reference/catalogs/manifest.json"
+)
+
+// PublishOptions configures writing creator catalogs to S3 (or local disk) and CloudFront invalidation.
+type PublishOptions struct {
+	Bucket                   string
+	S3Client                 *s3.Client
+	CloudFrontClient         *cloudfront.Client
+	CloudFrontDistributionID string
+	OutDir                   string // Optional local output directory (used in CLI -out-dir mode)
+	DryRun                   bool
+	Logf                     func(format string, args ...any)
+}
+
+// PublishCreatorCatalogs writes per-creator .json.gz files and manifest.json to S3 under reference/catalogs/
+// (and/or local OutDir), preserving existing Providers in manifest.json and pruning stale creator objects.
+func PublishCreatorCatalogs(ctx context.Context, manifest *CatalogManifest, catalogs map[string]*CreatorCatalog, opts PublishOptions) error {
+	logf := opts.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+
+	outManifest := *manifest
+	outManifest.Creators = append([]ManifestEntry(nil), manifest.Creators...)
+	outManifest.Providers = append([]ManifestEntry(nil), manifest.Providers...)
+
+	if opts.S3Client != nil && opts.Bucket != "" && !opts.DryRun {
+		// Preserve existing commercial providers list from S3 manifest if already published;
+		// fail on non-404 errors so transient S3 failures never wipe existing Providers.
+		existing, err := fetchExistingManifest(ctx, opts.S3Client, opts.Bucket)
+		if err != nil {
+			return fmt.Errorf("read existing %s: %w", ManifestS3Key, err)
+		}
+		if existing != nil && len(existing.Providers) > 0 {
+			outManifest.Providers = existing.Providers
+		}
+	}
+
+	if opts.OutDir != "" && !opts.DryRun {
+		if err := writeLocalCatalogs(opts.OutDir, &outManifest, catalogs); err != nil {
+			return err
+		}
+		logf("wrote %d creator catalogs and manifest.json to %s", len(catalogs), opts.OutDir)
+	}
+
+	if opts.S3Client == nil || opts.Bucket == "" {
+		return nil
+	}
+	if opts.DryRun {
+		logf("[dry-run] would upload %d creator catalogs and manifest.json to s3://%s/%s/", len(catalogs), opts.Bucket, CatalogsS3Prefix)
+		return nil
+	}
+
+	expectedKeys := make(map[string]struct{}, len(catalogs))
+	for slug, cat := range catalogs {
+		gz, err := marshalGzipJSON(cat)
+		if err != nil {
+			return fmt.Errorf("marshal creator %s: %w", slug, err)
+		}
+		key := fmt.Sprintf("%s/creators/%s.json.gz", CatalogsS3Prefix, slug)
+		expectedKeys[key] = struct{}{}
+		_, err = opts.S3Client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket:          aws.String(opts.Bucket),
+			Key:             aws.String(key),
+			Body:            bytes.NewReader(gz),
+			ContentType:     aws.String("application/json"),
+			ContentEncoding: aws.String("gzip"),
+			CacheControl:    aws.String("public, max-age=300"),
+		})
+		if err != nil {
+			return fmt.Errorf("upload %s: %w", key, err)
+		}
+	}
+
+	manifestBytes, err := json.MarshalIndent(&outManifest, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal manifest: %w", err)
+	}
+	_, err = opts.S3Client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:       aws.String(opts.Bucket),
+		Key:          aws.String(ManifestS3Key),
+		Body:         bytes.NewReader(manifestBytes),
+		ContentType:  aws.String("application/json"),
+		CacheControl: aws.String("public, max-age=300"),
+	})
+	if err != nil {
+		return fmt.Errorf("upload %s: %w", ManifestS3Key, err)
+	}
+	logf("uploaded %d creator catalogs and %s to s3://%s", len(catalogs), ManifestS3Key, opts.Bucket)
+
+	pruned, err := pruneStaleCreators(ctx, opts.S3Client, opts.Bucket, expectedKeys)
+	if err != nil {
+		return fmt.Errorf("prune stale creators: %w", err)
+	}
+	if pruned > 0 {
+		logf("pruned %d stale creator object(s) under %s/creators/", pruned, CatalogsS3Prefix)
+	}
+
+	if opts.CloudFrontClient != nil && strings.TrimSpace(opts.CloudFrontDistributionID) != "" {
+		callerRef := fmt.Sprintf("yt-catalogs-%d", time.Now().UnixNano())
+		_, err = opts.CloudFrontClient.CreateInvalidation(ctx, &cloudfront.CreateInvalidationInput{
+			DistributionId: aws.String(opts.CloudFrontDistributionID),
+			InvalidationBatch: &cftypes.InvalidationBatch{
+				CallerReference: aws.String(callerRef),
+				Paths: &cftypes.Paths{
+					Quantity: aws.Int32(1),
+					Items:    []string{"/reference/catalogs/*"},
+				},
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("cloudfront invalidation: %w", err)
+		}
+		logf("created CloudFront invalidation for /reference/catalogs/* on %s", opts.CloudFrontDistributionID)
+	}
+
+	return nil
+}
+
+func isS3NotFound(err error) bool {
+	var noSuchKey *s3types.NoSuchKey
+	if errors.As(err, &noSuchKey) {
+		return true
+	}
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		code := apiErr.ErrorCode()
+		return code == "NoSuchKey" || code == "NotFound"
+	}
+	return false
+}
+
+func fetchExistingManifest(ctx context.Context, s3c *s3.Client, bucket string) (*CatalogManifest, error) {
+	out, err := s3c.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(ManifestS3Key),
+	})
+	if err != nil {
+		if isS3NotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	defer out.Body.Close()
+
+	var m CatalogManifest
+	if err := json.NewDecoder(out.Body).Decode(&m); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func pruneStaleCreators(ctx context.Context, s3c *s3.Client, bucket string, expectedKeys map[string]struct{}) (int, error) {
+	prefix := CatalogsS3Prefix + "/creators/"
+	paginator := s3.NewListObjectsV2Paginator(s3c, &s3.ListObjectsV2Input{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String(prefix),
+	})
+
+	var stale []s3types.ObjectIdentifier
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return 0, err
+		}
+		for _, obj := range page.Contents {
+			key := aws.ToString(obj.Key)
+			if key == "" {
+				continue
+			}
+			if _, keep := expectedKeys[key]; !keep {
+				stale = append(stale, s3types.ObjectIdentifier{Key: aws.String(key)})
+			}
+		}
+	}
+
+	pruned := 0
+	for i := 0; i < len(stale); i += 1000 {
+		end := i + 1000
+		if end > len(stale) {
+			end = len(stale)
+		}
+		_, err := s3c.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(bucket),
+			Delete: &s3types.Delete{
+				Objects: stale[i:end],
+				Quiet:   aws.Bool(true),
+			},
+		})
+		if err != nil {
+			return pruned, err
+		}
+		pruned += end - i
+	}
+	return pruned, nil
+}
+
+func writeLocalCatalogs(outDir string, manifest *CatalogManifest, catalogs map[string]*CreatorCatalog) error {
+	creatorsDir := filepath.Join(outDir, "creators")
+	if err := os.MkdirAll(creatorsDir, 0755); err != nil {
+		return fmt.Errorf("create %s: %w", creatorsDir, err)
+	}
+	for slug, cat := range catalogs {
+		gz, err := marshalGzipJSON(cat)
+		if err != nil {
+			return fmt.Errorf("marshal creator %s: %w", slug, err)
+		}
+		if err := os.WriteFile(filepath.Join(creatorsDir, slug+".json.gz"), gz, 0644); err != nil {
+			return fmt.Errorf("write %s.json.gz: %w", slug, err)
+		}
+	}
+	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal manifest: %w", err)
+	}
+	return os.WriteFile(filepath.Join(outDir, "manifest.json"), manifestBytes, 0644)
+}
+
+func marshalGzipJSON(v any) ([]byte, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	gw := gzip.NewWriter(&buf)
+	if _, err := gw.Write(raw); err != nil {
+		_ = gw.Close()
+		return nil, err
+	}
+	if err := gw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}

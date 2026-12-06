@@ -38,6 +38,9 @@ func envOrDefault(key, fallback string) string {
 }
 
 func run(ctx context.Context, cfg runConfig) error {
+	if cfg.Bucket != "" && !cfg.DryRun && cfg.MaxPages > 0 {
+		return fmt.Errorf("refusing S3 publish when -max-pages=%d (>0); use -dry-run or -bucket \"\" with -out-dir", cfg.MaxPages)
+	}
 	start := time.Now()
 	logf := func(format string, args ...any) {
 		log.Printf(format, args...)

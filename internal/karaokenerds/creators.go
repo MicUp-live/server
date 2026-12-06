@@ -104,7 +104,7 @@ var (
 	trRe          = regexp.MustCompile(`(?is)<tr[^>]*>(.*?)</tr>`)
 	tdRe          = regexp.MustCompile(`(?is)<td[^>]*>(.*?)</td>`)
 	anchorRe      = regexp.MustCompile(`(?is)<a[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>`)
-	brandHrefRe   = regexp.MustCompile(`(?i)/Brand/([^/?"'#]+)/?`)
+	brandHrefRe   = regexp.MustCompile(`(?i)/Brand/([^/?#"]+)/?`)
 	stripTagsRe   = regexp.MustCompile(`(?s)<[^>]+>`)
 	dateOrdinalRe = regexp.MustCompile(`(\d+)(?:st|nd|rd|th),`)
 	youtubeIDRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
@@ -166,11 +166,10 @@ func ParseCommunityHTML(rawHTML string) (map[string]CreatorInfo, error) {
 		if len(brandMatch) < 3 {
 			continue
 		}
-		slugMatch := brandHrefRe.FindStringSubmatch(brandMatch[1])
-		if len(slugMatch) < 2 {
+		brandSlug := extractBrandSlugFromHref(brandMatch[1])
+		if brandSlug == "" {
 			continue
 		}
-		brandSlug := strings.TrimSpace(slugMatch[1])
 		trackCount := 0
 		if numStr := intDigitsRe.FindString(strings.ReplaceAll(cleanText(brandMatch[2]), ",", "")); numStr != "" {
 			trackCount, _ = strconv.Atoi(numStr)
@@ -190,6 +189,9 @@ func ParseCommunityHTML(rawHTML string) (map[string]CreatorInfo, error) {
 			Subscribers: cleanText(cells[3][1]),
 			TrackCount:  trackCount,
 		}
+	}
+	if len(creators) == 0 {
+		return nil, fmt.Errorf("community HTML parsed 0 creators (markup may have changed)")
 	}
 	return creators, nil
 }
@@ -228,8 +230,8 @@ func parseBrowseJsonPage(body []byte) (recordsTotal, rawCount int, rows []parsed
 		if len(brandAnchor) < 3 {
 			continue
 		}
-		slugMatch := brandHrefRe.FindStringSubmatch(brandAnchor[1])
-		if len(slugMatch) < 2 {
+		brandSlug := extractBrandSlugFromHref(brandAnchor[1])
+		if brandSlug == "" {
 			continue
 		}
 
@@ -238,7 +240,7 @@ func parseBrowseJsonPage(body []byte) (recordsTotal, rawCount int, rows []parsed
 			Artist:    cleanText(item[1]),
 			Title:     cleanText(item[2]),
 			Date:      normalizeOrdinalDate(item[3]),
-			BrandSlug: strings.TrimSpace(slugMatch[1]),
+			BrandSlug: brandSlug,
 			BrandName: cleanText(brandAnchor[2]),
 			YouTubeID: ytID,
 		})
@@ -279,7 +281,7 @@ func normalizeFetchOptions(opts FetchOptions) FetchOptions {
 		opts.UserAgent = DefaultUserAgent
 	}
 	if opts.HTTPClient == nil {
-		opts.HTTPClient = &http.Client{Timeout: 45 * time.Second}
+		opts.HTTPClient = &http.Client{Timeout: 75 * time.Second}
 	}
 	if opts.PageSize <= 0 {
 		opts.PageSize = DefaultPageSize
@@ -410,7 +412,14 @@ func allocateCreatorSlug(brandSlug, metaSlug string, used map[string]string) str
 		slug = Slugify(brandSlug)
 	}
 	if existing, taken := used[slug]; taken && existing != brandSlug {
-		slug = fmt.Sprintf("%s-%s", slug, sanitizeCollisionSuffix(brandSlug))
+		base := fmt.Sprintf("%s-%s", slug, sanitizeCollisionSuffix(brandSlug))
+		slug = base
+		for n := 2; ; n++ {
+			if prev, stillTaken := used[slug]; !stillTaken || prev == brandSlug {
+				break
+			}
+			slug = fmt.Sprintf("%s-%d", base, n)
+		}
 	}
 	used[slug] = brandSlug
 	return slug
@@ -451,24 +460,63 @@ func buildSingleCreatorCatalog(slug, brandSlug, name, channelURL, nowUTC string,
 	}
 }
 
+func extractBrandSlugFromHref(rawHref string) string {
+	unescaped := html.UnescapeString(strings.TrimSpace(rawHref))
+	m := brandHrefRe.FindStringSubmatch(unescaped)
+	if len(m) < 2 {
+		return ""
+	}
+	slug := m[1]
+	if decoded, err := url.PathUnescape(slug); err == nil {
+		slug = decoded
+	}
+	return strings.TrimSpace(slug)
+}
+
 func httpGet(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, error) {
+	const maxAttempts = 3
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			backoff := time.Duration(1<<(attempt-1)) * time.Second
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(backoff):
+			}
+		}
+		body, retryable, err := httpGetOnce(ctx, client, ua, targetURL)
+		if err == nil {
+			return body, nil
+		}
+		lastErr = err
+		if !retryable {
+			return nil, err
+		}
+	}
+	return nil, lastErr
+}
+
+func httpGetOnce(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, ctx.Err() == nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP %d from %s", resp.StatusCode, targetURL)
+		retryable := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
+		return nil, retryable, fmt.Errorf("HTTP %d from %s", resp.StatusCode, targetURL)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
+	return body, err != nil && ctx.Err() == nil, err
 }
 
 func cleanText(s string) string {

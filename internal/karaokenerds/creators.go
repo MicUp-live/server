@@ -119,12 +119,8 @@ func Slugify(s string) string {
 	prevHyphen := false
 	for i, r := range runes {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			if i > 0 && unicode.IsUpper(r) && !prevHyphen {
-				prev := runes[i-1]
-				nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
-				if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
-					b.WriteByte('-')
-				}
+			if shouldInsertHyphen(runes, i, prevHyphen) {
+				b.WriteByte('-')
 			}
 			b.WriteRune(unicode.ToLower(r))
 			prevHyphen = false
@@ -140,6 +136,15 @@ func Slugify(s string) string {
 		return "unknown"
 	}
 	return out
+}
+
+func shouldInsertHyphen(runes []rune, i int, prevHyphen bool) bool {
+	if i == 0 || prevHyphen || !unicode.IsUpper(runes[i]) {
+		return false
+	}
+	prev := runes[i-1]
+	nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+	return unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower)
 }
 
 // ParseCommunityHTML extracts creator metadata from https://karaokenerds.com/Community/.
@@ -244,38 +249,9 @@ func parseBrowseJsonPage(body []byte) (recordsTotal, rawCount int, rows []parsed
 // FetchCreatorCatalogs fetches /Community/ and pages through /Community/BrowseJson/ to build
 // per-creator catalogs and a manifest.
 func FetchCreatorCatalogs(ctx context.Context, opts FetchOptions) (*CatalogManifest, map[string]*CreatorCatalog, error) {
-	baseURL := strings.TrimRight(opts.BaseURL, "/")
-	if baseURL == "" {
-		baseURL = DefaultBaseURL
-	}
-	ua := opts.UserAgent
-	if ua == "" {
-		ua = DefaultUserAgent
-	}
-	client := opts.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 45 * time.Second}
-	}
-	pageSize := opts.PageSize
-	if pageSize <= 0 {
-		pageSize = DefaultPageSize
-	}
-	delay := opts.PageDelay
-	if delay == 0 {
-		delay = DefaultPageDelay
-	} else if delay < 0 {
-		delay = 0
-	}
-	nowFn := opts.Now
-	if nowFn == nil {
-		nowFn = time.Now
-	}
-	logf := opts.Logf
-	if logf == nil {
-		logf = func(string, ...any) {}
-	}
+	cfg := normalizeFetchOptions(opts)
 
-	communityBody, err := httpGet(ctx, client, ua, baseURL+"/Community/")
+	communityBody, err := httpGet(ctx, cfg.HTTPClient, cfg.UserAgent, cfg.BaseURL+"/Community/")
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetch /Community/: %w", err)
 	}
@@ -283,37 +259,72 @@ func FetchCreatorCatalogs(ctx context.Context, opts FetchOptions) (*CatalogManif
 	if err != nil {
 		return nil, nil, err
 	}
-	logf("discovered %d creators on /Community/", len(creatorsMeta))
+	cfg.Logf("discovered %d creators on /Community/", len(creatorsMeta))
 
+	allRows, err := fetchAllBrowsePages(ctx, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	nowUTC := cfg.Now().UTC().Format(time.RFC3339)
+	manifest, catalogs := buildCreatorOutputs(creatorsMeta, allRows, nowUTC)
+	return manifest, catalogs, nil
+}
+
+func normalizeFetchOptions(opts FetchOptions) FetchOptions {
+	if opts.BaseURL = strings.TrimRight(opts.BaseURL, "/"); opts.BaseURL == "" {
+		opts.BaseURL = DefaultBaseURL
+	}
+	if opts.UserAgent == "" {
+		opts.UserAgent = DefaultUserAgent
+	}
+	if opts.HTTPClient == nil {
+		opts.HTTPClient = &http.Client{Timeout: 45 * time.Second}
+	}
+	if opts.PageSize <= 0 {
+		opts.PageSize = DefaultPageSize
+	}
+	if opts.PageDelay == 0 {
+		opts.PageDelay = DefaultPageDelay
+	} else if opts.PageDelay < 0 {
+		opts.PageDelay = 0
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	if opts.Logf == nil {
+		opts.Logf = func(string, ...any) {
+			// No-op default logger when caller omits Logf.
+		}
+	}
+	return opts
+}
+
+func fetchAllBrowsePages(ctx context.Context, cfg FetchOptions) ([]parsedRow, error) {
 	allRows := make([]parsedRow, 0, 65000)
 	start := 0
-	page := 0
-	for {
-		if opts.MaxPages > 0 && page >= opts.MaxPages {
-			break
-		}
-		if page > 0 && delay > 0 {
+	for page := 0; cfg.MaxPages <= 0 || page < cfg.MaxPages; page++ {
+		if page > 0 && cfg.PageDelay > 0 {
 			select {
 			case <-ctx.Done():
-				return nil, nil, ctx.Err()
-			case <-time.After(delay):
+				return nil, ctx.Err()
+			case <-time.After(cfg.PageDelay):
 			}
 		}
 
-		endpoint := fmt.Sprintf("%s/Community/BrowseJson/?length=%d&start=%d", baseURL, pageSize, start)
-		body, err := httpGet(ctx, client, ua, endpoint)
+		endpoint := fmt.Sprintf("%s/Community/BrowseJson/?length=%d&start=%d", cfg.BaseURL, cfg.PageSize, start)
+		body, err := httpGet(ctx, cfg.HTTPClient, cfg.UserAgent, endpoint)
 		if err != nil {
-			return nil, nil, fmt.Errorf("fetch BrowseJson start=%d: %w", start, err)
+			return nil, fmt.Errorf("fetch BrowseJson start=%d: %w", start, err)
 		}
 
 		recordsTotal, rawCount, parsed, err := parseBrowseJsonPage(body)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 
 		allRows = append(allRows, parsed...)
-		page++
-		logf("fetched BrowseJson page=%d start=%d raw=%d kept=%d total=%d", page, start, rawCount, len(parsed), recordsTotal)
+		cfg.Logf("fetched BrowseJson page=%d start=%d raw=%d kept=%d total=%d", page+1, start, rawCount, len(parsed), recordsTotal)
 
 		if rawCount == 0 {
 			break
@@ -323,32 +334,12 @@ func FetchCreatorCatalogs(ctx context.Context, opts FetchOptions) (*CatalogManif
 			break
 		}
 	}
-
-	nowUTC := nowFn().UTC().Format(time.RFC3339)
-	manifest, catalogs := buildCreatorOutputs(creatorsMeta, allRows, nowUTC)
-	return manifest, catalogs, nil
+	return allRows, nil
 }
 
 func buildCreatorOutputs(creatorsMeta map[string]CreatorInfo, rows []parsedRow, nowUTC string) (*CatalogManifest, map[string]*CreatorCatalog) {
-	byBrand := make(map[string][]parsedRow)
-	brandNames := make(map[string]string)
-	seenByBrand := make(map[string]map[int64]struct{})
+	byBrand, brandNames := groupRowsByBrand(rows)
 
-	for _, r := range rows {
-		if _, ok := seenByBrand[r.BrandSlug]; !ok {
-			seenByBrand[r.BrandSlug] = make(map[int64]struct{})
-		}
-		if _, dup := seenByBrand[r.BrandSlug][r.ID]; dup {
-			continue
-		}
-		seenByBrand[r.BrandSlug][r.ID] = struct{}{}
-		byBrand[r.BrandSlug] = append(byBrand[r.BrandSlug], r)
-		if r.BrandName != "" {
-			brandNames[r.BrandSlug] = r.BrandName
-		}
-	}
-
-	// Ensure deterministic, collision-free file slugs.
 	brandSlugs := make([]string, 0, len(byBrand))
 	for bs := range byBrand {
 		brandSlugs = append(brandSlugs, bs)
@@ -361,54 +352,17 @@ func buildCreatorOutputs(creatorsMeta map[string]CreatorInfo, rows []parsedRow, 
 
 	for _, bs := range brandSlugs {
 		meta := creatorsMeta[bs]
-		slug := meta.Slug
-		if slug == "" {
-			slug = Slugify(bs)
-		}
-		if existing, taken := usedSlugs[slug]; taken && existing != bs {
-			slug = fmt.Sprintf("%s-%s", slug, sanitizeCollisionSuffix(bs))
-		}
-		usedSlugs[slug] = bs
+		slug := allocateCreatorSlug(bs, meta.Slug, usedSlugs)
+		name := firstNonEmpty(meta.Name, brandNames[bs], bs)
 
-		name := meta.Name
-		if name == "" {
-			name = brandNames[bs]
-		}
-		if name == "" {
-			name = bs
-		}
-
-		brandRows := byBrand[bs]
-		sort.Slice(brandRows, func(i, j int) bool {
-			if brandRows[i].Date != brandRows[j].Date {
-				return brandRows[i].Date > brandRows[j].Date
-			}
-			return brandRows[i].ID > brandRows[j].ID
-		})
-
-		tuples := make([][]any, len(brandRows))
-		for i, tr := range brandRows {
-			tuples[i] = []any{tr.ID, tr.Artist, tr.Title, tr.Date, tr.YouTubeID}
-		}
-
-		catalogs[slug] = &CreatorCatalog{
-			Slug:       slug,
-			BrandSlug:  bs,
-			Name:       name,
-			Kind:       "youtube_creator",
-			ChannelURL: meta.ChannelURL,
-			UpdatedAt:  nowUTC,
-			Source:     "karaokenerds.com",
-			Fields:     []string{"id", "artist", "title", "date", "yt"},
-			Tracks:     tuples,
-		}
-
+		cat := buildSingleCreatorCatalog(slug, bs, name, meta.ChannelURL, nowUTC, byBrand[bs])
+		catalogs[slug] = cat
 		entries = append(entries, ManifestEntry{
 			Slug:       slug,
 			BrandSlug:  bs,
 			Name:       name,
 			Kind:       "youtube_creator",
-			TrackCount: len(tuples),
+			TrackCount: len(cat.Tracks),
 			ChannelURL: meta.ChannelURL,
 			UpdatedAt:  nowUTC,
 			File:       "creators/" + slug + ".json.gz",
@@ -427,6 +381,74 @@ func buildCreatorOutputs(creatorsMeta map[string]CreatorInfo, rows []parsedRow, 
 		Providers:   []ManifestEntry{},
 	}
 	return manifest, catalogs
+}
+
+func groupRowsByBrand(rows []parsedRow) (map[string][]parsedRow, map[string]string) {
+	byBrand := make(map[string][]parsedRow)
+	brandNames := make(map[string]string)
+	seenByBrand := make(map[string]map[int64]struct{})
+
+	for _, r := range rows {
+		if _, ok := seenByBrand[r.BrandSlug]; !ok {
+			seenByBrand[r.BrandSlug] = make(map[int64]struct{})
+		}
+		if _, dup := seenByBrand[r.BrandSlug][r.ID]; dup {
+			continue
+		}
+		seenByBrand[r.BrandSlug][r.ID] = struct{}{}
+		byBrand[r.BrandSlug] = append(byBrand[r.BrandSlug], r)
+		if r.BrandName != "" {
+			brandNames[r.BrandSlug] = r.BrandName
+		}
+	}
+	return byBrand, brandNames
+}
+
+func allocateCreatorSlug(brandSlug, metaSlug string, used map[string]string) string {
+	slug := metaSlug
+	if slug == "" {
+		slug = Slugify(brandSlug)
+	}
+	if existing, taken := used[slug]; taken && existing != brandSlug {
+		slug = fmt.Sprintf("%s-%s", slug, sanitizeCollisionSuffix(brandSlug))
+	}
+	used[slug] = brandSlug
+	return slug
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func buildSingleCreatorCatalog(slug, brandSlug, name, channelURL, nowUTC string, brandRows []parsedRow) *CreatorCatalog {
+	sort.Slice(brandRows, func(i, j int) bool {
+		if brandRows[i].Date != brandRows[j].Date {
+			return brandRows[i].Date > brandRows[j].Date
+		}
+		return brandRows[i].ID > brandRows[j].ID
+	})
+
+	tuples := make([][]any, len(brandRows))
+	for i, tr := range brandRows {
+		tuples[i] = []any{tr.ID, tr.Artist, tr.Title, tr.Date, tr.YouTubeID}
+	}
+
+	return &CreatorCatalog{
+		Slug:       slug,
+		BrandSlug:  brandSlug,
+		Name:       name,
+		Kind:       "youtube_creator",
+		ChannelURL: channelURL,
+		UpdatedAt:  nowUTC,
+		Source:     "karaokenerds.com",
+		Fields:     []string{"id", "artist", "title", "date", "yt"},
+		Tracks:     tuples,
+	}
 }
 
 func httpGet(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, error) {

@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Build ARM64 YouTube creator catalog updater Lambda package"
-set -euo pipefail
-
-mkdir -p dist/youtube-catalog-updater
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o dist/youtube-catalog-updater/bootstrap ./cmd/youtube-catalog-updater
-(cd dist/youtube-catalog-updater && touch -t 198001010000 bootstrap && python3 -m zipfile -c ../youtube-catalog-updater.zip bootstrap)

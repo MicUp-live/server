@@ -35,4 +35,4 @@ jobs:
         run: |
           BUCKET=$(tofu -chdir=infra output -raw s3_bucket_name 2>/dev/null || echo "micup-app-production-936ec344")
           DIST_ID=$(tofu -chdir=infra output -raw cloudfront_distribution_id 2>/dev/null || echo "E1OYLRRPB0TCML")
-          exec go run ./cmd/youtube-catalog-updater -bucket "${BUCKET}" -cloudfront-id "${DIST_ID}"
+          S3_ENDPOINT="" exec go run ./cmd/youtube-catalog-updater -bucket "${BUCKET}" -cloudfront-id "${DIST_ID}"

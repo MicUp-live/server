@@ -70,7 +70,7 @@ func PublishCreatorCatalogs(ctx context.Context, manifest *CatalogManifest, cata
 		if err := checkPublishSanity(catalogs, opts); err != nil {
 			return err
 		}
-		existing, err := fetchExistingManifest(ctx, opts.S3Client, opts.Bucket)
+		existing, err := FetchExistingManifest(ctx, opts.S3Client, opts.Bucket)
 		if err != nil {
 			return fmt.Errorf("read existing %s: %w", ManifestS3Key, err)
 		}
@@ -108,7 +108,7 @@ func PublishCreatorCatalogs(ctx context.Context, manifest *CatalogManifest, cata
 		logf("pruned %d stale creator object(s) under %s/creators/", pruned, CatalogsS3Prefix)
 	}
 
-	if err := invalidateCloudFront(ctx, opts.CloudFrontClient, opts.CloudFrontDistributionID); err != nil {
+	if err := InvalidateCloudFront(ctx, opts.CloudFrontClient, opts.CloudFrontDistributionID); err != nil {
 		return err
 	}
 	if opts.CloudFrontClient != nil && strings.TrimSpace(opts.CloudFrontDistributionID) != "" {
@@ -149,7 +149,7 @@ func checkPublishSanity(catalogs map[string]*CreatorCatalog, opts PublishOptions
 func uploadCatalogsToS3(ctx context.Context, s3c S3API, bucket string, manifest *CatalogManifest, catalogs map[string]*CreatorCatalog) (map[string]struct{}, error) {
 	expectedKeys := make(map[string]struct{}, len(catalogs))
 	for slug, cat := range catalogs {
-		gz, err := marshalGzipJSON(cat)
+		gz, err := MarshalGzipJSON(cat)
 		if err != nil {
 			return nil, fmt.Errorf("marshal creator %s: %w", slug, err)
 		}
@@ -185,7 +185,8 @@ func uploadCatalogsToS3(ctx context.Context, s3c S3API, bucket string, manifest 
 	return expectedKeys, nil
 }
 
-func invalidateCloudFront(ctx context.Context, cfc CloudFrontInvalidator, distID string) error {
+// InvalidateCloudFront invalidates /reference/catalogs/* on the given CloudFront distribution.
+func InvalidateCloudFront(ctx context.Context, cfc CloudFrontInvalidator, distID string) error {
 	if cfc == nil || strings.TrimSpace(distID) == "" {
 		return nil
 	}
@@ -206,7 +207,8 @@ func invalidateCloudFront(ctx context.Context, cfc CloudFrontInvalidator, distID
 	return nil
 }
 
-func isS3NotFound(err error) bool {
+// IsS3NotFound reports whether err represents a missing S3 key/object.
+func IsS3NotFound(err error) bool {
 	var noSuchKey *s3types.NoSuchKey
 	if errors.As(err, &noSuchKey) {
 		return true
@@ -219,13 +221,14 @@ func isS3NotFound(err error) bool {
 	return false
 }
 
-func fetchExistingManifest(ctx context.Context, s3c S3API, bucket string) (*CatalogManifest, error) {
+// FetchExistingManifest reads reference/catalogs/manifest.json from S3, returning (nil, nil) if absent.
+func FetchExistingManifest(ctx context.Context, s3c S3API, bucket string) (*CatalogManifest, error) {
 	out, err := s3c.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(bucket),
 		Key:    aws.String(ManifestS3Key),
 	})
 	if err != nil {
-		if isS3NotFound(err) {
+		if IsS3NotFound(err) {
 			return nil, nil
 		}
 		return nil, err
@@ -295,7 +298,7 @@ func writeLocalCatalogs(outDir string, manifest *CatalogManifest, catalogs map[s
 		return fmt.Errorf("create %s: %w", creatorsDir, err)
 	}
 	for slug, cat := range catalogs {
-		gz, err := marshalGzipJSON(cat)
+		gz, err := MarshalGzipJSON(cat)
 		if err != nil {
 			return fmt.Errorf("marshal creator %s: %w", slug, err)
 		}
@@ -310,7 +313,8 @@ func writeLocalCatalogs(outDir string, manifest *CatalogManifest, catalogs map[s
 	return os.WriteFile(filepath.Join(outDir, "manifest.json"), manifestBytes, 0644)
 }
 
-func marshalGzipJSON(v any) ([]byte, error) {
+// MarshalGzipJSON marshals v to gzip-compressed JSON.
+func MarshalGzipJSON(v any) ([]byte, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil, err

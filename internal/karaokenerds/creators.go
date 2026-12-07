@@ -253,7 +253,7 @@ func parseBrowseJsonPage(body []byte) (recordsTotal, rawCount int, rows []parsed
 func FetchCreatorCatalogs(ctx context.Context, opts FetchOptions) (*CatalogManifest, map[string]*CreatorCatalog, error) {
 	cfg := normalizeFetchOptions(opts)
 
-	communityBody, err := httpGet(ctx, cfg.HTTPClient, cfg.UserAgent, cfg.BaseURL+"/Community/")
+	communityBody, err := HTTPGet(ctx, cfg.HTTPClient, cfg.UserAgent, cfg.BaseURL+"/Community/")
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetch /Community/: %w", err)
 	}
@@ -315,7 +315,7 @@ func fetchAllBrowsePages(ctx context.Context, cfg FetchOptions) ([]parsedRow, er
 		}
 
 		endpoint := fmt.Sprintf("%s/Community/BrowseJson/?length=%d&start=%d", cfg.BaseURL, cfg.PageSize, start)
-		body, err := httpGet(ctx, cfg.HTTPClient, cfg.UserAgent, endpoint)
+		body, err := HTTPGet(ctx, cfg.HTTPClient, cfg.UserAgent, endpoint)
 		if err != nil {
 			return nil, fmt.Errorf("fetch BrowseJson start=%d: %w", start, err)
 		}
@@ -473,7 +473,8 @@ func extractBrandSlugFromHref(rawHref string) string {
 	return strings.TrimSpace(slug)
 }
 
-func httpGet(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, error) {
+// HTTPGet fetches targetURL with retries and exponential backoff on transient errors (429, 5xx, network).
+func HTTPGet(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, error) {
 	const maxAttempts = 3
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {

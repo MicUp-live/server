@@ -59,14 +59,19 @@ func run(ctx context.Context, cfg runConfig) error {
 	var s3c *s3.Client
 	var cfc *cloudfront.Client
 	if cfg.Bucket != "" {
+		s3Endpoint := cfg.S3Endpoint
+		if !strings.Contains(strings.ToLower(cfg.Bucket), "local") &&
+			(strings.Contains(s3Endpoint, "127.0.0.1") || strings.Contains(s3Endpoint, "localhost")) {
+			s3Endpoint = ""
+		}
 		awsCfg, err := awsclient.Load(ctx, awsclient.Config{
 			Region:     cfg.Region,
-			S3Endpoint: cfg.S3Endpoint,
+			S3Endpoint: s3Endpoint,
 		})
 		if err != nil {
 			return fmt.Errorf("load aws config: %w", err)
 		}
-		s3c = awsclient.NewS3(awsCfg, cfg.S3Endpoint)
+		s3c = awsclient.NewS3(awsCfg, s3Endpoint)
 		if cfg.CloudFrontDistributionID != "" {
 			cfc = cloudfront.NewFromConfig(awsCfg)
 		}

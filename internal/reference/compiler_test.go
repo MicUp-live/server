@@ -235,6 +235,16 @@ func TestParseKaraFunCSV(t *testing.T) {
 
 	// Check Queen track
 	queen := tracks[3]
+	if queen.DiscCode != "KV12617" {
+		t.Errorf("expected DiscCode KV12617, got %q", queen.DiscCode)
+	}
+	_, discs, _, err := ParseRawSource(SourceConfig{ID: "karafun", Format: "karafun_csv"}, []byte(csvData))
+	if err != nil {
+		t.Fatalf("ParseRawSource karafun_csv failed: %v", err)
+	}
+	if d, ok := discs["KV12617"]; !ok || d.Source != "Karaoke Version" || d.Artist != "Queen" || d.Title != "Bohemian Rhapsody" {
+		t.Errorf("expected KV12617 in discs labeled 'Karaoke Version', got %+v (exists=%v)", d, ok)
+	}
 	if queen.Title != "Bohemian Rhapsody" {
 		t.Errorf("expected noise stripped, got %q", queen.Title)
 	}

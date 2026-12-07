@@ -50,7 +50,16 @@ func ParseRawSource(src SourceConfig, rawBytes []byte) (tracks []CanonicalTrack,
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		return tracks, nil, rawBytes, nil
+		discs = make(map[string]CanonicalTrack, len(tracks))
+		for _, t := range tracks {
+			if t.DiscCode == "" {
+				continue
+			}
+			dt := t
+			dt.Source = "Karaoke Version"
+			discs[t.DiscCode] = dt
+		}
+		return tracks, discs, rawBytes, nil
 
 	case "zoom_csv":
 		tracks, err = ParseZoomCSV(bytes.NewReader(rawBytes))

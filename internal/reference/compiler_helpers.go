@@ -56,6 +56,13 @@ func parseKaraFunRecord(record []string, colIndex map[string]int) (CanonicalTrac
 		Source: "karafun",
 	}
 
+	if val, ok := csvField(record, colIndex, "id"); ok {
+		rawID := strings.Trim(val, `" `)
+		if _, err := strconv.ParseInt(rawID, 10, 64); err == nil && rawID != "" {
+			track.DiscCode = "KV" + rawID
+		}
+	}
+
 	if val, ok := csvField(record, colIndex, "styles"); ok {
 		track.Genre = strings.Trim(val, `" `)
 	}

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -471,53 +470,6 @@ func extractBrandSlugFromHref(rawHref string) string {
 		slug = decoded
 	}
 	return strings.TrimSpace(slug)
-}
-
-// HTTPGet fetches targetURL with retries and exponential backoff on transient errors (429, 5xx, network).
-func HTTPGet(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, error) {
-	const maxAttempts = 3
-	var lastErr error
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		if attempt > 0 {
-			backoff := time.Duration(1<<(attempt-1)) * time.Second
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(backoff):
-			}
-		}
-		body, retryable, err := httpGetOnce(ctx, client, ua, targetURL)
-		if err == nil {
-			return body, nil
-		}
-		lastErr = err
-		if !retryable {
-			return nil, err
-		}
-	}
-	return nil, lastErr
-}
-
-func httpGetOnce(ctx context.Context, client *http.Client, ua, targetURL string) ([]byte, bool, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
-	if err != nil {
-		return nil, false, err
-	}
-	req.Header.Set("User-Agent", ua)
-	req.Header.Set("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, ctx.Err() == nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		retryable := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
-		return nil, retryable, fmt.Errorf("HTTP %d from %s", resp.StatusCode, targetURL)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
-	return body, err != nil && ctx.Err() == nil, err
 }
 
 func cleanText(s string) string {

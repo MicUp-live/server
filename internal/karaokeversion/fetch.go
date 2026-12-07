@@ -274,8 +274,13 @@ func (s *workerState) recordError(err error) {
 func (s *workerState) processArtist(path string) {
 	tracks, err := fetchArtistAllPages(s.workCtx, s.cfg, path)
 	if err != nil {
-		s.recordError(fmt.Errorf("artist %s: %w", path, err))
-		return
+		if karaokenerds.IsHTTPNotFound(err) {
+			s.cfg.Logf("warning: skipping missing artist %s (%v)", path, err)
+			tracks = nil
+		} else {
+			s.recordError(fmt.Errorf("artist %s: %w", path, err))
+			return
+		}
 	}
 
 	var snap *BackfillCheckpoint

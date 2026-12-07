@@ -79,6 +79,14 @@ func TestParseSitemapURLs(t *testing.T) {
 	}
 }
 
+const sampleSongDetailHTML = `<!DOCTYPE html><html><body>
+<h1 class="song-details__title" data-prodsongid="12617-2" itemprop="name">Bohemian Rhapsody Karaoke - Queen</h1>
+<h2 class="song-details__description--title">
+  This title is a cover of <b>Bohemian Rhapsody</b> as made famous by <b><a data-prodartistid='2225' href='/karaoke/queen/'>Queen</a></b>
+</h2>
+<div class="song-view__infos"><h2 class="song__name m0"><a class="text-gray-tundora" data-prodsongid="99999-2" href="/karaoke/queen/related.html"><span>Related Song</span></a></h2><div><span class="song__artist artist__name" data-prodartistid="2225">Queen</span></div></div>
+</body></html>`
+
 func TestIncrementalUpdateAndBackfill(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -90,10 +98,11 @@ func TestIncrementalUpdateAndBackfill(t *testing.T) {
 				<url><loc>https://www.karaoke-version.com/karaoke/queen/bohemian-rhapsody.html</loc></url>
 			</urlset>`))
 		case "/karaoke/queen/bohemian-rhapsody.html":
-			_, _ = w.Write([]byte(sampleArtistPage2HTML))
+			_, _ = w.Write([]byte(sampleSongDetailHTML))
 		case "/sitemap-kv-en-artists.xml":
 			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><urlset>
 				<url><loc>https://www.karaoke-version.com/karaoke/queen/</loc></url>
+				<url><loc>https://www.karaoke-version.com/karaoke/deleted-artist/</loc></url>
 			</urlset>`))
 		case "/karaoke/queen/":
 			if r.URL.Query().Get("page") == "2" {
@@ -123,18 +132,36 @@ func TestIncrementalUpdateAndBackfill(t *testing.T) {
 	if cat.Tracks[0][0] != "KV114902" {
 		t.Fatalf("expected newest KV ID first, got %v", cat.Tracks[0][0])
 	}
+	// Verify song detail page picked KV12617 ("Bohemian Rhapsody") and not the related-song card (KV99999).
+	foundBohemian := false
+	for _, row := range cat.Tracks {
+		if row[0] == "KV12617" && row[2] == "Bohemian Rhapsody" && row[1] == "Queen" {
+			foundBohemian = true
+		}
+	}
+	if !foundBohemian {
+		t.Fatalf("expected KV12617 Bohemian Rhapsody from song detail page, got %+v", cat.Tracks)
+	}
 
+	var savedCP *BackfillCheckpoint
 	bfCat, err := Backfill(context.Background(), FetchOptions{
 		BaseURL: srv.URL,
 		Workers: 2,
 		Delay:   -1,
 		Now:     func() time.Time { return fixedNow },
+		SaveCheckpoint: func(_ context.Context, cp *BackfillCheckpoint) error {
+			savedCP = cp
+			return nil
+		},
 	})
 	if err != nil {
-		t.Fatalf("Backfill: %v", err)
+		t.Fatalf("Backfill (with 404 artist): %v", err)
 	}
 	if len(bfCat.Tracks) != 2 {
 		t.Fatalf("got %d backfilled tracks across 2 pages, want 2", len(bfCat.Tracks))
+	}
+	if savedCP == nil || !savedCP.CompletedArtists["/karaoke/deleted-artist/"] || !savedCP.CompletedArtists["/karaoke/queen/"] {
+		t.Fatalf("expected 404 artist and valid artist marked completed in checkpoint, got %+v", savedCP)
 	}
 }
 

@@ -49,9 +49,10 @@ var (
 	stripTagsRe      = regexp.MustCompile(`(?s)<[^>]+>`)
 	pagTotalRe       = regexp.MustCompile(`(?is)\bdata-total\s*=\s*["'](\d+)["']`)
 	pagPerPageRe     = regexp.MustCompile(`(?is)\bdata-per-page\s*=\s*["'](\d+)["']`)
-	// Song detail page fallback: <a ... data-prodsongid="12345-2"> or songid="12345" + h1/title.
+	// Song detail page: <h1 class="song-details__title" data-prodsongid="114902-2">Orbit Karaoke - Miley Cyrus</h1>
 	songDetailArtistRe = regexp.MustCompile(`(?is)<a\b[^>]*data-prodartistid\s*=\s*["']\d+["'][^>]*>(.*?)</a>`)
-	songDetailTitleRe  = regexp.MustCompile(`(?is)<h1[^>]*>(.*?)</h1>`)
+	songDetailH1Re     = regexp.MustCompile(`(?is)<h1\b[^>]*data-prodsongid\s*=\s*["'](\d+)-2["'][^>]*>(.*?)</h1>`)
+	coverTitleRe       = regexp.MustCompile(`(?is)This title is a cover of\s*<b>(.*?)</b>`)
 )
 
 type sitemapURLSet struct {
@@ -162,32 +163,43 @@ func parseTrackBlock(block string) (Track, bool) {
 }
 
 // ParseSongDetailPage extracts a single Track from an individual /karaoke/<artist>/<song>.html page.
+// Does not fall back to ParseTrackCards so related-song cards further down the page are never picked.
 func ParseSongDetailPage(rawHTML, fallbackPath string) (Track, bool) {
-	if tracks := ParseTrackCards(rawHTML); len(tracks) > 0 {
-		return tracks[0], true
-	}
-	tagMatch := prodSongAnchorRe.FindStringSubmatch(rawHTML)
-	if len(tagMatch) < 2 {
-		return Track{}, false
-	}
-	artistMatch := songDetailArtistRe.FindStringSubmatch(rawHTML)
-	titleMatch := songDetailTitleRe.FindStringSubmatch(rawHTML)
-	if len(artistMatch) < 2 || len(titleMatch) < 2 {
-		return Track{}, false
-	}
-	artist := cleanHTMLText(artistMatch[1])
-	title := cleanHTMLText(titleMatch[1])
-	title = strings.TrimSuffix(title, " Karaoke")
-	title = strings.TrimSpace(title)
-	if artist == "" || title == "" {
-		return Track{}, false
-	}
 	songURL := normalizeKaraokeURL(fallbackPath)
 	if songURL == "" {
 		return Track{}, false
 	}
+
+	h1Match := songDetailH1Re.FindStringSubmatch(rawHTML)
+	if len(h1Match) < 3 {
+		return Track{}, false
+	}
+	id := h1Match[1]
+
+	artistMatch := songDetailArtistRe.FindStringSubmatch(rawHTML)
+	if len(artistMatch) < 2 {
+		return Track{}, false
+	}
+	artist := cleanHTMLText(artistMatch[1])
+	if artist == "" {
+		return Track{}, false
+	}
+
+	title := cleanHTMLText(h1Match[2])
+	title = strings.TrimSuffix(title, " Karaoke - "+artist)
+	title = strings.TrimSuffix(title, " Karaoke")
+	title = strings.TrimSpace(title)
+	if title == "" {
+		if cm := coverTitleRe.FindStringSubmatch(rawHTML); len(cm) >= 2 {
+			title = cleanHTMLText(cm[1])
+		}
+	}
+	if title == "" {
+		return Track{}, false
+	}
+
 	return Track{
-		Code:   "KV" + tagMatch[1],
+		Code:   "KV" + id,
 		Artist: artist,
 		Title:  title,
 		URL:    songURL,

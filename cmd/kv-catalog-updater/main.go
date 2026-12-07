@@ -15,7 +15,6 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/karaokenerds"
 	"micup.live/server/internal/karaokeversion"
@@ -197,9 +196,6 @@ func loadS3Checkpoint(ctx context.Context, s3c karaokenerds.S3API, bucket string
 	}
 	return cp, save, nil
 }
-
-// Keep unused s3 import satisfied if initAWS changes; s3.Client is returned via awsclient.NewS3.
-var _ *s3.Client
 
 func main() {
 	ctx := context.Background()

@@ -58,7 +58,6 @@ run = [
     "build:catalog-gc",
     "build:import-reconciler",
     "build:youtube-catalog-updater",
-    "build:kv-catalog-updater",
   ] },
 ]
 

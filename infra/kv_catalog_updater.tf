@@ -26,6 +26,16 @@ resource "aws_iam_role_policy" "kv_catalog_updater_policy" {
         Resource = ["${aws_cloudwatch_log_group.kv_catalog_updater.arn}:*"]
       },
       {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = [aws_s3_bucket.app.arn]
+        Condition = {
+          StringLike = {
+            "s3:prefix" = ["reference/catalogs/*"]
+          }
+        }
+      },
+      {
         Effect = "Allow"
         Action = ["s3:GetObject", "s3:PutObject"]
         Resource = [

@@ -28,6 +28,15 @@ migrations must stay compatible with the code that is still running. That task
 runs `cmd/pg-migrate` using IAM token auth (`STORE_BACKEND=postgres`,
 `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<endpoint>`, `AWS_REGION=us-east-2`),
 executing one DDL statement at a time and rewriting index creation to `ASYNC`.
+Applied migrations are tracked in `schema_migrations` (`version`, SHA-256 `checksum`, `applied_at`):
+recorded files are skipped, and a recorded file whose checksum changed fails the deploy before anything
+else runs (error names the version, recorded checksum, and file checksum). Never edit a released
+migration; add a new numbered file. Inspect without changing anything:
+`mise run db:migrate:production -- -status` (exit 1 if any applied file was modified).
+First run after this tracking shipped: production has no `schema_migrations`, so the task creates it,
+replays `0001_initial.sql` and `0002_show_policies.sql` (every statement is `IF NOT EXISTS`, so no
+schema or row changes), and records both checksums. Later runs skip them. A rollback to an older
+release ignores recorded migrations it does not embed.
 No static database passwords or VPC are used. The only application secret is
 `AUTH_SECRET`, held in SSM; see [Secrets](#secrets-ssm-parameter-store).
 

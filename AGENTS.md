@@ -29,7 +29,7 @@ Go 1.26 BFF + workers | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL p
 
 ## Pre-Commit Gate
 - Run `mise install` and `mise exec -- lefthook install` after cloning.
-- `mise run check` = hook gate and the PR `Verify application` job (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go + web tests). Needs `mise run db:up`.
+- `mise run check` = hook gate and the PR `Verify application` job (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go, deploy-guard, and web tests). Needs `mise run db:up`.
 - `mise run lint:sonar` scans staged files: secrets block, quality warns. Resolve actionable findings. Never `--no-verify`.
 
 ## Verification

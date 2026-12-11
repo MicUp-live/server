@@ -47,11 +47,10 @@ Manage them with your administrator AWS credentials. No task prints a value;
 values travel only through pipes, never argv, shell history, or disk.
 
 - `mise run secrets:status`: parameter name, type, version, last modified; the
-  API's `AUTH_SECRET_PARAM` and whether the legacy `AUTH_SECRET` variable is
-  still set (key name only); recent `[SECRETS] ... source=` cold-start lines.
-  Exits non-zero when a known secret is missing.
-- `mise run secrets:migrate`: one-time copy of the live API's legacy
-  `AUTH_SECRET` into SSM, so existing sessions and tokens stay valid.
+  API's `AUTH_SECRET_PARAM` and whether a plaintext `AUTH_SECRET` variable is
+  set (key name only; it must be absent); recent `[SECRETS] ... source=`
+  cold-start lines. Exits non-zero when a known secret is missing or a
+  plaintext `AUTH_SECRET` variable is present.
 - `mise run secrets:generate auth-secret`: create a random 48-character value.
   `--force` rotates it, which signs every user out and invalidates cancel,
   verification, and reset links.
@@ -66,27 +65,36 @@ Rotation takes effect on each container's next cold start. Force it by
 re-running the deploy (`gh workflow run main.yml --ref main`); the API logs
 `[SECRETS] loaded /micup/production/auth-secret from SSM (version N)`.
 
-**Resolution order.** With `AUTH_SECRET_PARAM` set, the API reads SSM first. If
-SSM fails (parameter missing, IAM not yet propagated, timeout after 5s) and the
-legacy `AUTH_SECRET` variable is still set, it logs
-`[SECRETS] WARNING using legacy environment value ...` and serves with the
-legacy value. Without the legacy variable it refuses to start, so a missing
-parameter is a failed deploy smoke test, never a silent fallback.
+**Resolution order.** With `AUTH_SECRET_PARAM` set (every deployed Lambda), SSM
+is the only source: any `AUTH_SECRET` environment value is ignored, and if SSM
+fails (parameter missing, access denied, timeout after 5s) the API refuses to
+start. A missing parameter is a failed deploy smoke test, never a silent
+fallback to plaintext. Without `AUTH_SECRET_PARAM` (local development, the
+local SAM production simulation, tests) `AUTH_SECRET` comes from the
+environment and AWS is never called.
 
 ### SSM cutover (one-time)
 
-1. Merge the SSM loader PR. The deploy adds `AUTH_SECRET_PARAM` and
-   `ssm:GetParameter`, keeps `AUTH_SECRET`; the API logs `source=legacy-env`.
-2. `mise run secrets:migrate`, then `gh workflow run main.yml --ref main` to
-   recycle containers.
-3. `mise run secrets:status`: the parameter exists and recent lines say
-   `source=ssm`. Do not continue while any line says `source=legacy-env`.
-4. Merge the Phase 2 PR: drops the `AUTH_SECRET` variable and forgets
+1. Done (v1.33.0, 2026-12-11): the SSM loader shipped with a legacy
+   environment fallback, the value was copied from the Lambda into SSM with a
+   one-time `secrets:migrate` task (since removed), and the API logged
+   `source=ssm`.
+2. Phase 2A (`chore/remove-legacy-auth-secret`): drops the `AUTH_SECRET`
+   Lambda variable and the fallback code, and forgets
    `random_password.auth_secret` from state with a `removed` block
-   (`destroy = false`, so `deploy:guard` sees no deletion).
-5. Old S3 state versions still contain the legacy value. Once Phase 2 is live,
-   rotate with `mise run secrets:generate auth-secret --force` (signs everyone
-   out once) or purge the old state object versions.
+   (`destroy = false`). The plan shows `random_password.auth_secret` as
+   `forget`, which `deploy:guard` allows and lists; nothing is destroyed.
+   After it deploys, `mise run secrets:status` must show
+   `no plaintext AUTH_SECRET variable` and `source=ssm`.
+3. Apply the hardened `micup-production-github-actions-plan` role in
+   `../aws-accounts` (`mise run apply` in `micup-production`): trusts only
+   same-repository pull requests and denies SSM/Secrets Manager reads,
+   `kms:Decrypt`, and old state object versions.
+4. Phase 2B: add the read-only PR `tofu plan` job to `ci.yml`
+   ([CI/CD](docs/CI_CD.md#pull-requests-ci)).
+5. Old S3 state versions still contain the legacy value. Rotate once with
+   `mise run secrets:generate auth-secret --force` (signs everyone out once)
+   or purge the old state object versions.
 
 ## Production smoke flow
 

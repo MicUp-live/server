@@ -2,7 +2,7 @@
 
 This directory describes a local-only simulation of the AWS runtime. It does
 not add resources to AWS and must not be passed to `sam deploy`. PostgreSQL 16
-(`postgres:16-alpine`, container `micup-postgres` on `127.0.0.1:5432`) provides
+(`postgres:16-alpine`, container `micup-postgres` on `127.0.0.1:5434`) provides
 the Aurora DSQL-compatible operational database, while LocalStack configured by
 `docker-compose.yml` provides S3, SQS, and classic SES-compatible endpoints.
 The API and workers use the same entrypoints and Amazon Linux 2023 custom
@@ -158,8 +158,10 @@ Use `mise run local:down` to stop the stack without deleting state. The
 explicitly destructive `mise run local:reset` task removes both emulator
 volumes and recreates them; it never targets AWS.
 
-## Port conflicts and stalled tests
+## PostgreSQL host port
 
-`127.0.0.1:5432` is shared with any other local PostgreSQL (for example bout.day's `jamline-pg16`). If `mise run db:up` reports the port is allocated, stop the other container or point `DATABASE_URL` at a different PostgreSQL 16 in an ignored `.mise.local.toml` and set `MICUP_SKIP_DB_UP=1`.
+MicUp's local PostgreSQL is published on `127.0.0.1:5434`, not the default 5432, so it never clashes with another project's PostgreSQL (for example bout.day's `jamline-pg16` on 5432). The container itself still listens on 5432, so the SAM local containers reach it as `postgres:5432` over the compose network.
+
+To use another host port, export `MICUP_PG_PORT` in the shell before running mise tasks (for example `MICUP_PG_PORT=5435 mise run db:up`). `docker-compose.yml` and `DATABASE_URL` both follow it. A value set inside `.mise.local.toml` does not reach the derived `DATABASE_URL`, so prefer the shell export.
 
 If a test stalls, check connectivity first and rerun a focused package with a bounded `-timeout` before launching another full suite. Never use `local:reset` or remove persistent volumes merely to make tests pass.

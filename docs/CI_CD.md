@@ -63,7 +63,7 @@ Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.
 - `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 40 seconds.
 - `mise run lint:sonar`: SonarQube CLI over staged files. The secrets scan is local and blocks the commit. Code-quality analysis needs network, `sonar auth login`, and a Sonar Vortex subscription on the SonarCloud org; when unavailable it skips with a message and never blocks. Set `SONAR_BLOCK=1` to also block on new quality issues. The CLI is pinned in `.mise.toml`.
 
-If another project holds `127.0.0.1:5432` (for example bout.day's `jamline-pg16`), `db:up` fails. Point `DATABASE_URL` in an ignored `.mise.local.toml` at another PostgreSQL 16 and set `MICUP_SKIP_DB_UP=1`.
+`test` needs local PostgreSQL, which `db:up` starts on `127.0.0.1:5434` (override with `MICUP_PG_PORT`); see [local simulation](LOCAL_PRODUCTION_SIMULATION.md#postgresql-host-port).
 
 ## Authoring mise tasks
 

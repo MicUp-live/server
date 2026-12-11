@@ -116,6 +116,7 @@ the runner also writes the unified multi-page Help Center to `web/public/docs/he
 - `web/public/docs/help/<section>.html` — 10 static Reference Guides (Quick Start, Live Queue, Songbooks, OpenKJ, VirtualDJ, Developer API, etc.)
 - `web/public/docs/help/<vignette>.html` — 12 standalone step-by-step Visual Walkthroughs (no QA tables or local URLs)
 - `web/public/docs/help/shots/<vignette>/*.webp` — WebP screenshots
+- `web/public/sitemap.xml` — site sitemap (`/`, `/why`, and every Help Center page at its canonical URL; `index.html` is `/docs/help/`)
 
 Songbook invitation acceptance and permission changes are documented as a
 [manual vignette](COVERAGE.md#manual-vignette-songbook-collaboration); they do

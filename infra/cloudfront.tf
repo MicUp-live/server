@@ -18,26 +18,9 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 resource "aws_cloudfront_function" "spa_rewrite" {
   name    = "micup-${var.environment}-spa-rewrite"
   runtime = "cloudfront-js-2.0"
-  comment = "SPA client-side routing fallback: rewrite non-file and non-API requests to /index.html"
+  comment = "Canonical redirects (www, /index.html, /docs, /docs/help), Help Center index rewrite, SPA fallback"
   publish = true
-  code    = <<-EOT
-    function handler(event) {
-        var request = event.request;
-        var uri = request.uri;
-
-        // Do not rewrite API requests
-        if (uri.indexOf('/api') === 0) {
-            return request;
-        }
-
-        // If URI does not contain a file extension, rewrite to /index.html for SPA routing
-        if (uri.indexOf('.') === -1) {
-            request.uri = '/index.html';
-        }
-
-        return request;
-    }
-  EOT
+  code    = file("${path.module}/functions/spa-rewrite.js")
 }
 
 resource "aws_cloudfront_distribution" "site" {

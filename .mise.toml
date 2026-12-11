@@ -71,7 +71,7 @@ description = "Verify public OpenAPI assets match canonical docs/openapi.yaml wi
 run = [{ task = "openapi:sync --check" }]
 
 [tasks.check]
-description = "Run fast pre-commit gates in parallel (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go, deploy guard, and frontend unit tests; excludes builds, vignettes, Sonar)"
+description = "Run fast pre-commit gates in parallel (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go, deploy guard, CloudFront function tests, and frontend unit tests; excludes builds, vignettes, Sonar)"
 run = [
   { tasks = [
     "check:fitness",
@@ -81,6 +81,7 @@ run = [
     "ci:infra:validate",
     "test",
     "test:guard",
+    "test:edge",
     "web:test",
   ] },
 ]

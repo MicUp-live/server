@@ -110,6 +110,14 @@ Record the date, account, event code, and result after each release.
    the host queue to accept, reorder, and complete a request.
 5. Confirm the singer queue reflects each host change and the stage view loads.
 
+## SEO and edge routing
+
+- `infra/functions/spa-rewrite.js` (CloudFront viewer-request, default behavior; `mise run test:edge`): `www.` and `/index.html`, `/docs`, `/docs/`, `/docs/help`, `/docs/help/index.html` 301 to the apex or `/docs/help/` in one hop (query kept); `/docs/help/` serves `docs/help/index.html`; other extensionless paths serve the SPA shell (soft 404 kept by decision).
+- Help Center canonical URL is `/docs/help/`; `sitemap.xml` and every help page's `<link rel="canonical">` agree with it. `sitemap.xml` is regenerated with the Help Center (`rebuildPublishedIndexAndNav`); re-run it without browsers via `node -e "import('./scripts/vignettes/lib/walkthrough-html.mjs').then(m=>m.rebuildPublishedIndexAndNav({docsHelpDir:'web/public/docs/help',sitemapPath:'web/public/sitemap.xml'}))"`.
+- `web/src/utils/seo.js` sets `<title>`, `noindex, nofollow`, and canonical per client route. Only `/` and `/why` are indexable; `/e/*`, `/book/*`, auth, host, stage, kiosk, and favorites are noindex.
+- `web/public/og-image.png` comes from `scripts/seo/render-og-image.mjs` (set `CHROMIUM_PATH` if Playwright's browser build differs).
+- `deploy:smoke` checks `/docs/help/` content, `robots.txt`, `sitemap.xml`, and the `www` 301.
+
 ## Recovery
 
 ### Roll back a release

@@ -23,6 +23,7 @@ import * as songbookImportManagement from './vignettes/songbook-import-managemen
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const DOCS_HELP_DIR = path.join(REPO_ROOT, 'web', 'public', 'docs', 'help')
+const SITEMAP_PATH = path.join(REPO_ROOT, 'web', 'public', 'sitemap.xml')
 const AUTH_DIR = process.env.MICUP_AUTH_DIR
   ? path.resolve(process.env.MICUP_AUTH_DIR)
   : path.join(__dirname, '.auth')
@@ -241,6 +242,7 @@ async function runSingleVignette(vignette, args, savedCreds) {
         report,
         outDir,
         docsHelpDir: DOCS_HELP_DIR,
+        sitemapPath: SITEMAP_PATH,
         vignetteMeta: vignette.meta || {},
       })
       console.log(`Published docs : ${path.join(DOCS_HELP_DIR, `${vignette.name}.html`)}`)
@@ -300,6 +302,7 @@ async function main() {
   if (args.all && args.publishDocs) {
     const entries = rebuildPublishedIndexAndNav({
       docsHelpDir: DOCS_HELP_DIR,
+      sitemapPath: SITEMAP_PATH,
     })
     console.log(`\nRebuilt Help Center index and navigation for ${entries.length} walkthroughs in ${DOCS_HELP_DIR}`)
   }

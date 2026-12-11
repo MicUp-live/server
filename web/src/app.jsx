@@ -20,6 +20,7 @@ import { WhyMicUp } from './pages/WhyMicUp'
 import { Favorites } from './pages/Favorites'
 import { NotFound } from './pages/NotFound'
 import { loading, restoreSession } from './auth/store'
+import { applyRouteSeo, routeSeo } from './utils/seo'
 
 function HostQueue({ id, event_id, songbook_id }) {
   const targetId = id || event_id || songbook_id || ''
@@ -31,6 +32,9 @@ export function App() {
   useEffect(() => {
     void restoreSession()
   }, [])
+  useEffect(() => {
+    applyRouteSeo(document, routeSeo(path))
+  }, [path])
 
   if (loading.value) {
     return (

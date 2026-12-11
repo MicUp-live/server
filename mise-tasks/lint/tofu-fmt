@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Check OpenTofu formatting"
+set -euo pipefail
+
+exec tofu fmt -check -recursive -diff infra "$@"

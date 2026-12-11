@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #MISE description="Install locked frontend dependencies"
 #MISE dir="web"
+#MISE sources=["package-lock.json"]
+#MISE outputs=["node_modules/.package-lock.json"]
 set -euo pipefail
 
 exec npm ci "$@"

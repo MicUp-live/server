@@ -5,7 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -14,9 +14,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+
 	"micup.live/server/internal/account"
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 	"micup.live/server/internal/store/backend"
@@ -58,23 +60,25 @@ func initRuntime(ctx context.Context) (*gcRuntime, error) {
 }
 
 func main() {
+	logging.Init("catalog-gc")
 	ctx := context.Background()
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		rt, err := initRuntime(ctx)
 		if err != nil {
-			log.Fatalf("catalog-gc: init runtime: %v", err)
+			logging.Fatal("init runtime", "error", err)
 		}
 		grace := 24 * time.Hour
 		if g := os.Getenv("GC_GRACE_PERIOD"); g != "" {
 			if d, err := time.ParseDuration(g); err == nil {
 				grace = d
 			} else {
-				log.Printf("invalid GC_GRACE_PERIOD %q, using default: %v", g, err)
+				slog.Warn("invalid GC_GRACE_PERIOD; using default", "value", g, "error", err)
 			}
 		}
 		dryRun := os.Getenv("GC_DRY_RUN") == "true"
 		lambda.Start(func(ctx context.Context) error {
-			log.Printf("starting catalog-gc (dryRun=%v, grace=%v)", dryRun, grace)
+			ctx = logging.WithInvocation(ctx)
+			logging.FromContext(ctx).Info("starting catalog-gc", "dry_run", dryRun, "grace", grace)
 			return executeGC(ctx, rt.store, rt.s3c, rt.bucket, dryRun, grace)
 		})
 		return
@@ -89,7 +93,7 @@ func main() {
 
 	rt, err := initRuntime(ctx)
 	if err != nil {
-		log.Fatal(err)
+		logging.Fatal("init runtime", "error", err)
 	}
 	defer rt.store.Close()
 
@@ -101,14 +105,14 @@ func main() {
 
 	if opOpts.ListDeletingAccounts || opOpts.RecoverDeletingAccounts || opOpts.RecoverAccount != "" {
 		if err := ExecuteOperatorAction(ctx, rt.store, rt.s3c, rt.bucket, opOpts); err != nil {
-			log.Fatal(err)
+			logging.Fatal("operator action failed", "error", err)
 		}
 		return
 	}
 
-	log.Printf("starting catalog-gc (dryRun=%v, grace=%v)", *dryRun, *grace)
+	slog.Info("starting catalog-gc", "dry_run", *dryRun, "grace", *grace)
 	if err := executeGC(ctx, rt.store, rt.s3c, rt.bucket, *dryRun, *grace); err != nil {
-		log.Fatal(err)
+		logging.Fatal("catalog-gc failed", "error", err)
 	}
 }
 
@@ -172,35 +176,36 @@ func ExecuteOperatorAction(ctx context.Context, s operatorAccountStore, s3c s3Cl
 			return fmt.Errorf("list deleting users: %w", err)
 		}
 		if len(users) == 0 {
-			log.Printf("[OPERATOR] No accounts currently undergoing deletion")
+			logging.FromContext(ctx).Info("no accounts currently undergoing deletion", "category", "operator")
 			return nil
 		}
-		log.Printf("[OPERATOR] Found %d accounts undergoing deletion:", len(users))
+		logging.FromContext(ctx).Info("found accounts undergoing deletion", "category", "operator", "count", len(users))
 		for _, u := range users {
-			log.Printf("  - User ID: %s | Email: %s | Step: %s | Error: %s | StartedAt: %s | PendingCatalogs: %d",
-				u.ID, u.Email, u.DeletionStep, u.DeletionError, u.DeletionStartedAt.Format(time.RFC3339), len(u.PendingCatalogVersions))
+			logging.FromContext(ctx).Info("account undergoing deletion", "category", "operator",
+				"user_id", u.ID, "step", u.DeletionStep, "deletion_error", u.DeletionError,
+				"started_at", u.DeletionStartedAt.Format(time.RFC3339), "pending_catalogs", len(u.PendingCatalogVersions))
 		}
 		return nil
 	}
 
 	if opts.RecoverAccount != "" {
 		userID := strings.TrimSpace(opts.RecoverAccount)
-		log.Printf("[OPERATOR] Resuming account deletion for user: %s", userID)
+		logging.FromContext(ctx).Info("resuming account deletion", "category", "operator", "user_id", userID)
 		if err := svc.ResumeAccountDeletion(ctx, userID); err != nil {
 			return fmt.Errorf("recover account %s: %w", userID, err)
 		}
-		log.Printf("[OPERATOR] Successfully completed account deletion for user: %s", userID)
+		logging.FromContext(ctx).Info("completed account deletion", "category", "operator", "user_id", userID)
 		return nil
 	}
 
 	if opts.RecoverDeletingAccounts {
-		log.Printf("[OPERATOR] Recovering all deleting accounts...")
+		logging.FromContext(ctx).Info("recovering all deleting accounts", "category", "operator")
 		completed, err := svc.RecoverDeletingAccounts(ctx)
 		if err != nil {
-			log.Printf("[OPERATOR WARNING] RecoverDeletingAccounts partially completed (%d accounts purged): %v", completed, err)
+			logging.FromContext(ctx).Warn("recovering deleting accounts partially completed", "category", "operator", "purged", completed, "error", err)
 			return err
 		}
-		log.Printf("[OPERATOR] Successfully completed deletion recovery for %d accounts", completed)
+		logging.FromContext(ctx).Info("completed deletion recovery", "category", "operator", "count", completed)
 		return nil
 	}
 
@@ -245,8 +250,9 @@ func executeGC(ctx context.Context, s gcStore, s3c s3Client, bucket string, dryR
 		return err
 	}
 
-	log.Printf("catalog-gc completed (dryRun=%v, grace=%v): %d unreferenced catalogs, %d orphan prefixes, %d orphan imports, %d stale import jobs, %d orphan private objects",
-		dryRun, grace, unrefCount, orphanPrefixCount, orphanImportCount, staleJobCount, orphanPrivateCount)
+	logging.FromContext(ctx).Info("catalog-gc completed",
+		"dry_run", dryRun, "grace", grace, "unreferenced_catalogs", unrefCount, "orphan_prefixes", orphanPrefixCount,
+		"orphan_imports", orphanImportCount, "stale_import_jobs", staleJobCount, "orphan_private_objects", orphanPrivateCount)
 	return nil
 }
 

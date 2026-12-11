@@ -2,19 +2,21 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+
 	"micup.live/server/internal/app"
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/config"
 	"micup.live/server/internal/email"
 	"micup.live/server/internal/importjob"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/reference"
 	"micup.live/server/internal/secrets"
 	"micup.live/server/internal/store"
@@ -22,19 +24,20 @@ import (
 )
 
 func main() {
+	logging.Init("api")
 	cfg, err := loadConfig(context.Background())
 	if err != nil {
-		log.Fatalf("configure application: %v", err)
+		logging.Fatal("configure application", "error", err)
 	}
 	dependencies, closeStore, err := loadStore(cfg)
 	if err != nil {
-		log.Fatalf("configure store: %v", err)
+		logging.Fatal("configure store", "error", err)
 	}
 	defer closeStore()
 
 	handler, err := app.NewRouter(cfg, dependencies)
 	if err != nil {
-		log.Fatalf("configure router: %v", err)
+		logging.Fatal("configure router", "error", err)
 	}
 
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
@@ -43,10 +46,10 @@ func main() {
 		return
 	}
 
-	log.Printf("Starting server on port %s", cfg.Port)
+	slog.Info("starting server", "port", cfg.Port)
 	server := app.NewHTTPServer(cfg, handler)
 	if err := server.ListenAndServe(); err != nil {
-		log.Fatalf("server failed: %v", err)
+		logging.Fatal("server failed", "error", err)
 	}
 }
 
@@ -60,11 +63,11 @@ func loadConfig(ctx context.Context) (config.Config, error) {
 			return nil, err
 		}
 		return awsclient.NewSSM(awsCfg), nil
-	}, log.Printf)
+	}, logging.Logf(slog.Default(), slog.LevelInfo))
 	return config.LoadEnvironmentWithSecrets(ctx, func(ctx context.Context, name string) (string, error) {
 		value, err := store.Get(ctx, name)
 		if err == nil {
-			log.Printf("[SECRETS] AUTH_SECRET source=ssm parameter=%s", name)
+			slog.Info("loaded AUTH_SECRET", "category", "secrets", "source", "ssm", "parameter", name)
 		}
 		return value, err
 	})
@@ -140,7 +143,7 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 			return nil, nil, nil, awsErr
 		}
 		if cfg.EmailTransport == "ses" {
-			log.Printf("[EMAIL WARN] Failed to load AWS config for SES, falling back to LogSender: %v", awsErr)
+			slog.Warn("failed to load AWS config for SES; falling back to log sender", "category", "email", "error", awsErr)
 		}
 		return nil, nil, emailSender, nil
 	}
@@ -155,7 +158,7 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 	if cfg.EmailTransport == "ses" {
 		sesClient := awsclient.NewSES(awsCfg, cfg.SESEndpoint)
 		emailSender = email.NewSESSender(sesClient, "MicUp.live <noreply@micup.live>")
-		log.Printf("[EMAIL] Configured AWS SESv2 sender for region %s", cfg.AWSRegion)
+		slog.Info("configured AWS SESv2 sender", "category", "email", "region", cfg.AWSRegion)
 	}
 	var sqsClient *sqs.Client
 	if needsSQS {

@@ -8,7 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"os"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -20,6 +20,7 @@ import (
 	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/config"
 	"micup.live/server/internal/importjob"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 	"micup.live/server/internal/store/backend"
@@ -77,8 +78,11 @@ func initRuntime(ctx context.Context) (*workerRuntime, error) {
 }
 
 func (w *workerRuntime) handle(ctx context.Context, event events.SQSEvent) error {
+	ctx = logging.WithInvocation(ctx)
 	for _, record := range event.Records {
-		if err := processRecord(ctx, record.Body, w.db, w.s3c, w.jobs, w.cfg.CatalogBucket); err != nil {
+		recordCtx := logging.With(ctx, "message_id", record.MessageId)
+		if err := processRecord(recordCtx, record.Body, w.db, w.s3c, w.jobs, w.cfg.CatalogBucket); err != nil {
+			logging.FromContext(recordCtx).Error("failed to process import record", "error", err)
 			return err
 		}
 	}
@@ -86,11 +90,12 @@ func (w *workerRuntime) handle(ctx context.Context, event events.SQSEvent) error
 }
 
 func main() {
+	logging.Init("import-worker")
 	ctx := context.Background()
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		rt, err := initRuntime(ctx)
 		if err != nil {
-			log.Fatalf("import-worker: init runtime: %v", err)
+			logging.Fatal("init runtime", "error", err)
 		}
 		lambda.Start(rt.handle)
 		return
@@ -100,21 +105,21 @@ func main() {
 	flag.Parse()
 
 	if !*poll {
-		log.Fatal("import-worker runs as Lambda (use -poll to poll SQS locally)")
+		logging.Fatal("import-worker runs as Lambda (use -poll to poll SQS locally)")
 	}
 
 	rt, err := initRuntime(ctx)
 	if err != nil {
-		log.Fatalf("import-worker: init runtime: %v", err)
+		logging.Fatal("init runtime", "error", err)
 	}
 	defer rt.db.Close()
 
 	if rt.cfg.ImportJobQueueURL == "" {
-		log.Fatal("IMPORT_JOB_QUEUE_URL is required to poll")
+		logging.Fatal("IMPORT_JOB_QUEUE_URL is required to poll")
 	}
-	log.Println("import-worker: polling SQS for import jobs...")
+	slog.Info("polling SQS for import jobs")
 	if err := awsclient.PollSQS(ctx, rt.sqsc, rt.cfg.ImportJobQueueURL, "import-worker", rt.handle); err != nil {
-		log.Fatalf("poll SQS: %v", err)
+		logging.Fatal("poll SQS", "error", err)
 	}
 }
 
@@ -123,6 +128,7 @@ func processRecord(ctx context.Context, recordBody string, db store.ImportJobSto
 	if err := json.Unmarshal([]byte(recordBody), &job); err != nil {
 		return err
 	}
+	ctx = logging.With(ctx, "job_id", job.ID)
 	status, err := db.ClaimImportJobProcessing(ctx, job.ID)
 	if isImportJobFinishedErr(err) {
 		// Completed-job redelivery is an idempotent no-op; terminal failed jobs cannot resume.
@@ -132,6 +138,7 @@ func processRecord(ctx context.Context, recordBody string, db store.ImportJobSto
 		return fmt.Errorf("claim import job %s processing: %w", job.ID, err)
 	}
 
+	logging.FromContext(ctx).Info("processing import job", "songbook_id", status.SongbookID, "manifest_key", job.ManifestKey)
 	m, ok, err := loadManifest(ctx, db, s3c, bucket, job)
 	if err != nil {
 		return err

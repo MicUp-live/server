@@ -3,10 +3,10 @@ package catalog
 import (
 	"context"
 	"errors"
-	"log"
 	"os"
 	"strings"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 )
 
@@ -19,7 +19,7 @@ func (s *Service) triggerCompaction(ctx context.Context, songbookID string) {
 		SongbookID: songbookID,
 		Compaction: true,
 	}); err != nil {
-		log.Printf("catalog: failed to enqueue compaction job for songbook %s: %v", songbookID, err)
+		logging.FromContext(ctx).Error("failed to enqueue compaction job", "songbook_id", songbookID, "error", err)
 	}
 }
 

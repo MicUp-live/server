@@ -3,13 +3,13 @@ package app
 
 import (
 	"context"
-	"log"
 	"net"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/store"
 )
 
@@ -77,7 +77,8 @@ func (l *rateLimiter) allow(ctx context.Context, key string) (bool, int, time.Du
 			}
 			return res.Allowed, res.Remaining, retryAfter
 		}
-		log.Printf("[RATE LIMIT WARN] Distributed rate limit check failed for scope=%s key=%s: %v; falling back to in-memory", l.scope, key, err)
+		logging.FromContext(ctx).Warn("distributed rate limit check failed; falling back to in-memory",
+			"category", "rate_limit", "scope", l.scope, "key", key, "error", err)
 	}
 
 	return l.allowInMemory(key)

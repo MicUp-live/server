@@ -5,15 +5,17 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strconv"
 
 	"github.com/aws/aws-lambda-go/lambda"
+
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/config"
 	"micup.live/server/internal/importjob"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store/backend"
 )
@@ -58,11 +60,12 @@ func initService(ctx context.Context) (*catalog.Service, func(), error) {
 }
 
 func main() {
+	logging.Init("import-reconciler")
 	ctx := context.Background()
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		svc, _, err := initService(ctx)
 		if err != nil {
-			log.Fatalf("import-reconciler: init: %v", err)
+			logging.Fatal("init", "error", err)
 		}
 		maxAttempts := 5
 		if envMax := os.Getenv("RECONCILE_MAX_ATTEMPTS"); envMax != "" {
@@ -83,50 +86,51 @@ func main() {
 
 	svc, closeFn, err := initService(ctx)
 	if err != nil {
-		log.Fatalf("import-reconciler: %v", err)
+		logging.Fatal("init", "error", err)
 	}
 	defer closeFn()
 
 	if *resetJobID != "" {
 		if err := svc.ResetImportJobDispatch(ctx, *resetJobID); err != nil {
-			log.Fatalf("import-reconciler: reset job %s failed: %v", *resetJobID, err)
+			logging.Fatal("reset job failed", "job_id", *resetJobID, "error", err)
 		}
-		log.Printf("import-reconciler: successfully reset dispatch attempts for job %s", *resetJobID)
+		slog.Info("reset dispatch attempts for job", "job_id", *resetJobID)
 		return
 	}
 
 	if *listExhausted {
 		exhausted, err := svc.ListExhaustedImportJobs(ctx, *maxAttempts)
 		if err != nil {
-			log.Fatalf("import-reconciler: list exhausted jobs failed: %v", err)
+			logging.Fatal("list exhausted jobs failed", "error", err)
 		}
-		log.Printf("import-reconciler: found %d exhausted jobs (maxAttempts=%d)", len(exhausted), *maxAttempts)
+		slog.Info("found exhausted jobs", "count", len(exhausted), "max_attempts", *maxAttempts)
 		for _, j := range exhausted {
-			log.Printf(" - Job %s (songbook: %s, attempts: %d, status: %s, error: %s)", j.ID, j.SongbookID, j.DispatchAttempts, j.Status, j.Error)
+			slog.Info("exhausted job", "job_id", j.ID, "songbook_id", j.SongbookID, "attempts", j.DispatchAttempts, "status", j.Status, "job_error", j.Error)
 		}
 		return
 	}
 
 	if err := runReconciliation(ctx, svc, *maxAttempts); err != nil {
-		log.Fatalf("import-reconciler: %v", err)
+		logging.Fatal("reconciliation failed", "error", err)
 	}
 }
 
 func runReconciliation(ctx context.Context, svc reconcilerService, maxAttempts int) error {
+	ctx = logging.WithInvocation(ctx)
 	reconciled, err := svc.ReconcileUndispatchedJobs(ctx, maxAttempts)
 	if err != nil {
 		return fmt.Errorf("reconcile undispatched jobs: %w", err)
 	}
-	log.Printf("import-reconciler: reconciled and dispatched %d jobs", reconciled)
+	logging.FromContext(ctx).Info("reconciled and dispatched jobs", "count", reconciled)
 
 	exhausted, err := svc.ListExhaustedImportJobs(ctx, maxAttempts)
 	if err != nil {
 		return fmt.Errorf("list exhausted import jobs: %w", err)
 	}
 	if len(exhausted) > 0 {
-		log.Printf("import-reconciler: ALERT: %d jobs have reached attempt limit (%d) and require operator attention", len(exhausted), maxAttempts)
+		logging.FromContext(ctx).Error("import jobs reached attempt limit and require operator attention", "alert", true, "count", len(exhausted), "max_attempts", maxAttempts)
 		for _, j := range exhausted {
-			log.Printf(" - Exhausted job %s (songbook %s, %d attempts): %s", j.ID, j.SongbookID, j.DispatchAttempts, j.Error)
+			logging.FromContext(ctx).Error("exhausted import job", "job_id", j.ID, "songbook_id", j.SongbookID, "attempts", j.DispatchAttempts, "job_error", j.Error)
 		}
 	}
 	return nil

@@ -4,38 +4,40 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/url"
 	"os"
 	"strings"
 
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/logging"
 	pgstore "micup.live/server/internal/store/postgres"
 )
 
 func main() {
+	logging.Init("local-bootstrap")
 	cfg, err := config.LoadWorkerEnvironment()
 	if err != nil {
-		log.Fatalf("load local configuration: %v", err)
+		logging.Fatal("load local configuration", "error", err)
 	}
 	if cfg.PostgresDSQLMode {
-		log.Fatal("refusing to run local-bootstrap with POSTGRES_DSQL_MODE=true")
+		logging.Fatal("refusing to run local-bootstrap with POSTGRES_DSQL_MODE=true")
 	}
 	if err := requireLocalDatabaseURL(cfg.DatabaseURL); err != nil {
-		log.Fatal(err)
+		logging.Fatal("refusing to continue", "error", err)
 	}
 
 	ctx := context.Background()
 	store, err := pgstore.New(ctx, pgstore.Config{DSN: cfg.DatabaseURL})
 	if err != nil {
-		log.Fatalf("connect to PostgreSQL: %v", err)
+		logging.Fatal("connect to PostgreSQL", "error", err)
 	}
 	defer func() { _ = store.Close() }()
 
 	if err := store.EnsureSchema(ctx); err != nil {
-		log.Fatalf("apply local PostgreSQL schema: %v", err)
+		logging.Fatal("apply local PostgreSQL schema", "error", err)
 	}
-	log.Printf("local PostgreSQL schema is ready")
+	slog.Info("local PostgreSQL schema is ready")
 }
 
 func requireLocalDatabaseURL(raw string) error {

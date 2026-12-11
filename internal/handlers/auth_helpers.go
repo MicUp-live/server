@@ -7,11 +7,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 )
 
@@ -46,23 +47,25 @@ func (h *AuthHandler) clearRefreshCookie(w http.ResponseWriter) {
 }
 
 // SendVerificationEmailSafe generates a token and delivers the verification email with a short timeout.
+// logCtx supplies only the request-scoped logger; the send uses its own timeout context.
 // Running synchronously ensures execution completes in serverless runtimes (AWS Lambda) before the container freezes.
-func (h *AuthHandler) SendVerificationEmailSafe(baseURL string, user *models.User) {
+func (h *AuthHandler) SendVerificationEmailSafe(logCtx context.Context, baseURL string, user *models.User) {
 	if h == nil || h.EmailSender == nil || user == nil || user.Email == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	logger := logging.FromContext(logCtx).With("category", "auth", "user_id", user.ID)
 	token, err := h.newVerificationToken(user.ID, user.Email)
 	if err != nil {
-		log.Printf("[AUTH ERROR] failed to generate verification token for %s: %v", user.Email, err)
+		logger.Error("failed to generate verification token", "error", err)
 		return
 	}
 	verifyURL := fmt.Sprintf("%s/verify-email?token=%s", baseURL, token)
 	if err := h.EmailSender.SendVerificationEmail(ctx, user.Email, user.DisplayName, verifyURL); err != nil {
-		log.Printf("[EMAIL WARN] failed to send verification email to %s: %v", user.Email, err)
+		logger.Warn("failed to send verification email", "error", err)
 	} else {
-		log.Printf("[AUTH] Verification email sent to %s", user.Email)
+		logger.Info("verification email sent")
 	}
 }
 
@@ -91,9 +94,9 @@ func writeAuthJSON(w http.ResponseWriter, status int, value interface{}) {
 
 func writeAuthError(w http.ResponseWriter, status int, detail string) {
 	if status >= 500 {
-		log.Printf("[AUTH ERROR] %d %s", status, detail)
+		slog.Error("auth request failed", "category", "auth", "status", status, "detail", detail)
 	} else if status >= 400 {
-		log.Printf("[AUTH WARN]  %d %s", status, detail)
+		slog.Warn("auth request rejected", "category", "auth", "status", status, "detail", detail)
 	}
 	writeAuthJSON(w, status, map[string]string{"detail": detail})
 }

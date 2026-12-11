@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -30,7 +30,7 @@ func (t gcTarget) pruneUnreferencedCatalogs(ctx context.Context, books []*models
 	}
 
 	if len(books) == 0 && len(versions) > 0 {
-		log.Printf("[GC SAFETY WARNING] 0 songbooks found but %d catalog versions exist; skipping unreferenced catalog pruning to avoid accidental data loss", len(versions))
+		logging.FromContext(ctx).Warn("0 songbooks found but catalog versions exist; skipping unreferenced catalog pruning to avoid accidental data loss", "category", "gc_safety", "catalog_versions", len(versions))
 		return 0
 	}
 
@@ -45,7 +45,7 @@ func (t gcTarget) pruneUnreferencedCatalogs(ctx context.Context, books []*models
 			continue
 		}
 		unrefCount++
-		log.Printf("candidate unreferenced catalog=%s status=%s prefix=%s", v.ID, v.Status, prefix)
+		logging.FromContext(ctx).Info("candidate unreferenced catalog", "catalog_version_id", v.ID, "status", v.Status, "prefix", prefix)
 		if !t.dryRun {
 			t.purgeCatalogVersion(ctx, v.ID)
 		}
@@ -74,10 +74,10 @@ func (t gcTarget) purgeCatalogVersion(ctx context.Context, versionID string) {
 		return
 	}
 	if errors.Is(err, store.ErrCatalogVersionInUse) {
-		log.Printf("candidate catalog=%s is in use, skipped deletion", versionID)
+		logging.FromContext(ctx).Info("candidate catalog is in use; skipped deletion", "catalog_version_id", versionID)
 		return
 	}
-	log.Printf("purge catalog %s: %v", versionID, err)
+	logging.FromContext(ctx).Error("failed to purge catalog version", "catalog_version_id", versionID, "error", err)
 }
 
 func (t gcTarget) pruneOrphanPrefixes(ctx context.Context, versions []*models.CatalogVersion) (int, error) {
@@ -99,15 +99,15 @@ func (t gcTarget) pruneOrphanPrefixes(ctx context.Context, versions []*models.Ca
 		}
 		withinGrace, err := isPrefixWithinGrace(ctx, t.s3c, t.bucket, prefix, t.cutoff)
 		if err != nil {
-			log.Printf("[GC WARN] check grace for prefix %s: %v; skipping", prefix, err)
+			logging.FromContext(ctx).Warn("failed to check grace period for prefix; skipping", "prefix", prefix, "error", err)
 			continue
 		}
 		if withinGrace {
-			log.Printf("orphan catalog prefix %s is within grace period (%v); skipping", prefix, t.grace)
+			logging.FromContext(ctx).Debug("orphan catalog prefix is within grace period; skipping", "prefix", prefix, "grace", t.grace)
 			continue
 		}
 		orphanPrefixCount++
-		log.Printf("candidate orphan catalog prefix=%s", prefix)
+		logging.FromContext(ctx).Info("candidate orphan catalog prefix", "prefix", prefix)
 		if !t.dryRun {
 			t.purgeOrphanPrefix(ctx, prefix)
 		}
@@ -123,10 +123,10 @@ func (t gcTarget) purgeOrphanPrefix(ctx context.Context, prefix string) {
 		return
 	}
 	if errors.Is(err, store.ErrCatalogDeletionConflict) || errors.Is(err, store.ErrCatalogVersionInUse) {
-		log.Printf("orphan catalog prefix %s is active or referenced, skipped deletion: %v", prefix, err)
+		logging.FromContext(ctx).Info("orphan catalog prefix is active or referenced; skipped deletion", "prefix", prefix, "error", err)
 		return
 	}
-	log.Printf("delete orphan assets %s: %v", prefix, err)
+	logging.FromContext(ctx).Error("failed to delete orphan assets", "prefix", prefix, "error", err)
 }
 
 func (t gcTarget) pruneOrphanImports(ctx context.Context, jobs []*models.ImportJob) (int, error) {
@@ -147,16 +147,16 @@ func (t gcTarget) pruneOrphanImports(ctx context.Context, jobs []*models.ImportJ
 			continue
 		}
 		if object.LastModified.After(t.cutoff) {
-			log.Printf("orphan import %s is within grace period (%v); skipping", object.Key, t.grace)
+			logging.FromContext(ctx).Debug("orphan import is within grace period; skipping", "key", object.Key, "grace", t.grace)
 			continue
 		}
 		orphanImportCount++
-		log.Printf("candidate orphan import=%s", object.Key)
+		logging.FromContext(ctx).Info("candidate orphan import", "key", object.Key)
 		if t.dryRun {
 			continue
 		}
 		if err := deleteObject(ctx, t.s3c, t.bucket, object.Key); err != nil {
-			log.Printf("delete orphan import %s: %v", object.Key, err)
+			logging.FromContext(ctx).Error("failed to delete orphan import", "key", object.Key, "error", err)
 		}
 	}
 	return orphanImportCount, nil
@@ -169,12 +169,12 @@ func (t gcTarget) pruneStaleImportJobs(ctx context.Context, jobs []*models.Impor
 			continue
 		}
 		staleJobCount++
-		log.Printf("candidate stale import job=%s status=%s manifest=%s", job.ID, job.Status, job.ManifestKey)
+		logging.FromContext(ctx).Info("candidate stale import job", "job_id", job.ID, "status", job.Status, "manifest_key", job.ManifestKey)
 		if t.dryRun {
 			continue
 		}
 		if err := t.store.DeleteImportJob(ctx, job.ID); err != nil {
-			log.Printf("delete stale import job %s: %v", job.ID, err)
+			logging.FromContext(ctx).Error("failed to delete stale import job", "job_id", job.ID, "error", err)
 		}
 	}
 	return staleJobCount
@@ -203,12 +203,12 @@ func (t gcTarget) pruneOrphanPrivateObjects(ctx context.Context, books []*models
 			continue
 		}
 		orphanPrivateCount++
-		log.Printf("candidate orphan private=%s", object.Key)
+		logging.FromContext(ctx).Info("candidate orphan private object", "key", object.Key)
 		if t.dryRun {
 			continue
 		}
 		if err := deleteObject(ctx, t.s3c, t.bucket, object.Key); err != nil {
-			log.Printf("delete orphan private object %s: %v", object.Key, err)
+			logging.FromContext(ctx).Error("failed to delete orphan private object", "key", object.Key, "error", err)
 		}
 	}
 	return orphanPrivateCount, nil

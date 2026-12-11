@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"micup.live/server/internal/event"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/queue"
 	"micup.live/server/internal/songbook"
@@ -105,7 +105,7 @@ func (h *OpenKJHandler) HandleAction(w http.ResponseWriter, r *http.Request) {
 	case "clearrequests":
 		h.ClearRequests(w, r)
 	default:
-		log.Printf("[OPENKJ WARN] unknown action=%q method=%s path=%s content_type=%q", action, r.Method, r.URL.Path, r.Header.Get("Content-Type"))
+		logging.FromContext(r.Context()).Warn("unknown openkj action", "category", "openkj", "action", action, "content_type", r.Header.Get("Content-Type"))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(map[string]any{

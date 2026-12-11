@@ -28,7 +28,7 @@ Go 1.26 BFF + workers | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL p
 
 ## Pre-Commit Gate
 - Run `mise install` and `mise exec -- lefthook install` after cloning.
-- `mise run check` = hook gate (fitness, shellcheck, tofu fmt, infra validate, Go + web tests). Needs `mise run db:up`.
+- `mise run check` = hook gate and the PR `Verify application` job (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go + web tests). Needs `mise run db:up`.
 - `mise run lint:sonar` scans staged files: secrets block, quality warns. Resolve actionable findings. Never `--no-verify`.
 
 ## Verification
@@ -47,5 +47,6 @@ Go 1.26 BFF + workers | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL p
 ## Commits
 - Review the diff first. Conventional Commits via `mise exec -- convco commit`; validate with `mise run release:check`.
 
-## Releases
-- Tag only from `main`: `mise exec -- convco version --bump --print-prefix`; notes via `convco changelog`. See docs/CI_CD.md.
+## Releases and deploys
+- Every merge to `main` deploys to production via `.github/workflows/main.yml` (verify, build, guarded plan/apply, smoke), then tags only if convco bumps. Never tag or release by hand.
+- Commit types decide the release: `feat` minor; `fix`/`perf`/`security` patch; others none. Preview: `mise run release:publish --dry-run`. See docs/CI_CD.md.

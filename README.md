@@ -113,6 +113,10 @@ Use `mise exec -- <command>` when the shell has not loaded repository tool versi
 
 Run `mise install` and `mise exec -- lefthook install` after cloning. The hook runs `mise run check` and `mise run lint:sonar` in parallel. See [CI/CD](docs/CI_CD.md#pre-commit-gate).
 
+### Deploys and Releases
+
+There is no manual deploy step: every merge to `main` is verified, deployed to production, and smoke-tested by the `Main` workflow, which then tags a release when the merged commits bump the version (`feat`, `fix`, `perf`, `security`). See [CI/CD](docs/CI_CD.md#main-verify-build-deploy-release).
+
 ### Testing Notes
 
 - **Only contract tests survive in the repository.** Persistent tests verify observable behavior promised to a user (KJ host, singer, or API consumer): Playwright browser vignettes, HTTP/router/API contract tests, and real PostgreSQL persistence/concurrency contract tests.

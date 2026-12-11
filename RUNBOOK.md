@@ -9,13 +9,22 @@ If API Gateway still has a `$default` route, follow the
 before running a full production apply. This lets the new routes become
 active before removing the catch-all.
 
-Preview the production OpenTofu plan from GitHub Actions with
-`gh workflow run deploy.yml --ref main -f plan_only=true`. Review the completed
-run before applying with `gh workflow run deploy.yml --ref main -f plan_only=false`.
+Every merge to `main` deploys automatically through the `Main` workflow
+(`.github/workflows/main.yml`): verify and build, then plan, destructive-change
+guard, database migrations, apply of the saved plan, web sync, and a smoke test
+(`/` returns 200, `/api/v1/healthz` returns 204). A release tag is created
+afterwards only when the merged commits bump the version. Details:
+[CI/CD](docs/CI_CD.md#main-verify-build-deploy-release).
 
-`mise run deploy:production` automatically applies embedded schema migrations to
-Aurora DSQL (`infra/dsql.tf`) before running `tofu apply` by invoking
-`mise run db:migrate:production` (which can also be run standalone). That task
+- Watch a deploy: `gh run list --workflow main.yml` then `gh run watch <id>`.
+- Preview the plan without deploying: `gh workflow run main.yml --ref main -f plan_only=true`.
+- Re-deploy the current `main`: `gh workflow run main.yml --ref main`.
+- If the guard blocks a run, nothing was migrated or applied. Read the plan in
+  the run log. If the destruction is intended, take backups and re-run with
+  `-f allow_destructive="destroy stateful resources"`.
+
+The deploy runs `mise run db:migrate:production` before `tofu apply`, so
+migrations must stay compatible with the code that is still running. That task
 runs `cmd/pg-migrate` using IAM token auth (`STORE_BACKEND=postgres`,
 `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<endpoint>`, `AWS_REGION=us-east-2`),
 executing one DDL statement at a time and rewriting index creation to `ASYNC`.
@@ -52,21 +61,24 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
 
 #### 2. Rollback and Forward-Recovery Procedures
 
-> **Important (`.github/workflows/deploy.yml` constraint)**: `.github/workflows/deploy.yml` hardcodes `actions/checkout@v5` with `ref: main`. Dispatching `deploy.yml` with `--ref <tag>` or from a non-`main` branch still checks out and deploys `main`—it **cannot** deploy a historical tag directly.
+> **Deploys always ship `main`.** `Main` deploys the commit that was pushed to
+> (or dispatched from) `main`, and the `production` environment accepts only
+> `main`. To run an older revision in production, either revert on `main` or
+> apply the old tag locally.
 
 - **Rolling back to a compatible revision**:
   1. Confirm that no incompatible persisted-state, IAM, or schema boundary was crossed between the target and current release. Prefer forward recovery whenever a release introduced new database tables, columns, or S3 layout invariants.
   2. Stop and verify drain of writers using the matrix above if in-flight writes could conflict with the target revision.
-  3. Because `deploy.yml` always checks out `main`, either:
-     - **Local operator apply from the target tag**: check out the target git tag locally (`git checkout <tag>`), rebuild all artifacts from that working tree (`mise run build:all`; OpenTofu packages `dist/*.zip` directly from the workspace), inspect `tofu -chdir=infra plan`, apply the reviewed plan (`tofu -chdir=infra apply`), and run `mise run deploy:web` to sync `web/dist` to S3 and invalidate CloudFront (`/*`); or
-     - **Advance `main` to a revert commit**: commit a revert on `main` and dispatch `deploy.yml` from `main`.
+  3. Either:
+     - **Revert on `main` (preferred)**: open and merge a PR that reverts the bad commits. `Main` verifies, deploys, and smoke-tests it like any other merge. Merging pauses nothing, so stop writers first if step 2 applies; or
+     - **Local operator apply from the target tag**: check out the target tag (`git checkout <tag>`), then run `mise run deploy:production` with production credentials. It rebuilds `dist/*.zip` and `web/dist` from that tree and runs the same plan, guard, migrate, apply, web sync, and smoke steps as CI. Review the plan output; the guard still blocks stateful deletions. The next merge to `main` deploys `main` again.
   4. Re-enable EventBridge rules, SQS event-source mappings, and `micup-production-api` concurrency, then execute the production smoke flow.
 
 - **Forward-Recovery Procedure (Required Across Any Incompatible State Boundary)**:
   When a regression cannot be safely rolled back without crossing an incompatible persisted-state or schema boundary:
   1. **Contain**: If an active code path is corrupting data, pause the affected writer(s) and verify drain using the matrix above (`put-function-concurrency --reserved-concurrent-executions 0` on `micup-production-api`, `disable-rule` on EventBridge schedules, or `--no-enabled` on SQS event-source mappings).
-  2. **Patch & Verify Forward**: Author a forward fix on top of `HEAD` that preserves all persisted schema state (`deleting*`, `pending_catalog_versions`, `dispatch_*`, `catalog_generation`, `metadata_version`, `auth_epoch`, `catalogs/epochs/*`, and `event_requests`). Verify locally with `mise run ci:verify`.
-  3. **Deploy Forward**: Merge the fix to `main` (and tag a new release), preview via `gh workflow run deploy.yml --ref main -f plan_only=true`, and apply via `gh workflow run deploy.yml --ref main -f plan_only=false` (or reviewed local `mise run build:all`, `tofu -chdir=infra apply`, and `mise run deploy:web`).
+  2. **Patch & Verify Forward**: Author a forward fix on top of `HEAD` that preserves all persisted schema state (`deleting*`, `pending_catalog_versions`, `dispatch_*`, `catalog_generation`, `metadata_version`, `auth_epoch`, `catalogs/epochs/*`, and `event_requests`). Verify locally with `mise run ci:verify` (or `mise run check` plus `mise run build:all`).
+  3. **Deploy Forward**: Merge the fix to `main`; `Main` deploys it and tags a patch release for a `fix:` commit. To check the plan before merging, run `mise run build:all && mise run deploy:plan` locally from the fix branch with production credentials (`plan_only=true` on `main` previews only what is already merged).
   4. **Reconcile & Resume**: Run the applicable idempotent operator recovery commands below (`cmd/import-reconciler`, `cmd/catalog-gc`) against the production Aurora DSQL environment (`STORE_BACKEND=postgres`, `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<cluster-endpoint>`, `AWS_REGION=us-east-2`), re-enable any paused EventBridge/SQS/Lambda triggers, and verify with the production smoke flow.
 
   For local schema bootstrapping against PostgreSQL 16 (`micup-postgres`), run `go run ./cmd/pg-migrate` (or `mise run local:bootstrap`). Note: `scripts/local/rehearse-m9-recovery.py` is the legacy DynamoDB-era rehearsal script and has not been ported to PostgreSQL 16.
@@ -170,10 +182,10 @@ AWS can take up to 24 hours to activate the tag.
 [AWS cost allocation tag activation](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html)
 
 Set the production GitHub environment variable `MICUP_BUDGET_PROJECT_FILTER` to
-`true` after verifying billing data. Run the production deployment with
-`plan_only=true` and check that the budget gains the `TagKeyValue` filter and
-retains both notification thresholds. Apply the reviewed change through the
-normal production deployment. AWS resets the calculated spend when the budget
+`true` after verifying billing data. Run `gh workflow run main.yml --ref main -f
+plan_only=true` and check that the budget gains the `TagKeyValue` filter and
+retains both notification thresholds. Then apply it with a normal run
+(`gh workflow run main.yml --ref main`) or the next merge. AWS resets the calculated spend when the budget
 is updated. After billing data refreshes, verify that the live budget reports
 `Project=MicUp` spend and that both alerts are configured. Forecast alerts
 require sufficient usage history.

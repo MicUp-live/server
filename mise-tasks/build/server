@@ -2,4 +2,4 @@
 #MISE description="Build production Go binary"
 set -euo pipefail
 
-exec go build -ldflags="-s -w" -o dist/micup-server main.go
+exec go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o dist/micup-server main.go

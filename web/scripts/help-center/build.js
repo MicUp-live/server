@@ -63,7 +63,7 @@ export function referencedScreenshots(entries) {
         if (entry.previewImage) files.add(entry.previewImage)
         for (const step of entry.steps || []) for (const shot of step.shots || []) files.add(shot.file)
     }
-    return [...files].sort()
+    return [...files].sort((a, b) => a.localeCompare(b))
 }
 
 export function findMissingScreenshots(entries, helpDir) {

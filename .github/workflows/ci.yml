@@ -1,90 +1,109 @@
 name: CI
 
+# Pull-request gate. Everything that can be checked without production
+# credentials runs here, in parallel, so a green PR is a strong signal that the
+# main pipeline (main.yml) will deploy cleanly. Security scans run only here.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
-# A new push to a PR supersedes its previous verification run. Deployment has a
-# separate concurrency group and is never cancelled.
+# A new push to a PR supersedes its previous run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   verify:
+    # Required status check name: keep in sync with the "Protect main" ruleset.
     name: Verify application
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
         with:
-          fetch-depth: 0
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-      - name: Run application checks
-        run: mise run ci:verify
+          go-build-cache: check
+      # Same gate as the lefthook pre-commit hook: fitness (OpenAPI drift,
+      # tokens, gofmt, go vet, hotspots), shellcheck, tofu fmt + validate, Go
+      # tests with -race against PostgreSQL 16 (docker compose, port 5434) and
+      # frontend tests. The Go tests need no LocalStack.
+      - name: mise run check
+        run: mise run check
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          go-build-cache: build
+      # Exactly what the main pipeline ships: the production web bundle and the
+      # reproducible linux/arm64 Lambda zips that OpenTofu hashes.
+      - name: mise run build:all
+        run: mise run build:all
 
   conventional-commits:
+    # Required status check name: keep in sync with the "Protect main" ruleset.
     name: Validate conventional commits
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: Check pull request commit range
-        if: github.event_name == 'pull_request'
-        run: mise run release:check -- ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-      - name: Check main branch history
-        if: github.event_name == 'push'
-        shell: bash
+        run: mise run release:check -- "${BASE_SHA}..${HEAD_SHA}"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # Informational: what the main pipeline will tag after this PR deploys.
+      # Runs on the PR merge commit, so it accounts for main's latest tag.
+      - name: Release preview
         run: |
-          if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
-            mise run release:check -- "${{ github.sha }}"
-          else
-            mise run release:check -- "${{ github.event.before }}..${{ github.sha }}"
-          fi
+          {
+            echo "### Release preview"
+            echo
+            current=$(convco --config .versionrc version)
+            next=$(convco --config .versionrc version --bump)
+            if [ "$current" = "$next" ]; then
+              echo "No release: merging this PR deploys to production but does not tag (only non-releasing commit types since v${current})."
+            else
+              echo "Merging this PR deploys to production, then tags **v${next}** (from v${current}) with these notes:"
+              echo
+              convco --config .versionrc changelog -m 1 -u "v${next}" | sed '1{/^# Changelog$/d}'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
 
   infrastructure:
+    # Required status check name: keep in sync with the "Protect main" ruleset.
     name: Validate infrastructure
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-      - name: Validate OpenTofu configuration (no cloud credentials)
-        run: mise run ci:infra:validate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # No cloud credentials: format, offline validate, and trivy
+      # misconfiguration scan (HIGH/CRITICAL) of infra/.
+      - name: tofu fmt + validate
+        run: mise run lint:tofu-fmt && mise run ci:infra:validate
+      - name: trivy IaC scan
+        run: mise run lint:iac
 
   security:
     name: Security scans
-    # govulncheck and trivy download vulnerability data; no AWS credentials or secrets.
+    # PR only (not re-run on main). govulncheck downloads the vulnerability DB;
+    # shellcheck already runs inside `check` and trivy in "Validate infrastructure".
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-      - name: Run shellcheck, govulncheck, and trivy IaC scans
-        run: mise run lint:security
-
-  plan:
-    name: Plan infrastructure
-    # Pushes to main only (already-reviewed code). Pull requests never get an
-    # OIDC token: a PR branch can edit this workflow, and the plan role's
-    # ReadOnlyAccess can read Terraform state and Lambda environment secrets.
-    # The plan role trusts only the refs/heads/main subject to match.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: infrastructure
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
-        with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
-          aws-region: us-east-2
-      - name: Preview production plan (read-only, no lock)
-        run: mise run ci:infra:plan
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: govulncheck
+        run: mise run lint:vuln

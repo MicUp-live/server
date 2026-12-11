@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
-import { renderWalkthroughHtml } from './walkthrough-html.mjs'
+import { renderWalkthroughHtml } from '../../../web/scripts/help-center/render.js'
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,

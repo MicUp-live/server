@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "node --test 'src/**/*.test.js' 'scripts/**/*.test.js'",
     "check:tokens": "node scripts/check-tokens.js",
+    "help:check": "node scripts/help-center/cli.js",
     "preview": "vite preview"
   },
   "dependencies": {

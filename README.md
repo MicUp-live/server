@@ -98,6 +98,7 @@ mise run db:up                 # Local PostgreSQL 16 (alias: mise run pg:up)
 mise run local:up              # Full local emulator setup (PostgreSQL 16 + LocalStack)
 mise run dev                   # Backend
 mise run web:dev               # Frontend
+mise run docs:help              # Validate the build-time Help Center and sitemap.xml (no browser)
 mise run test:packages         # All Go package tests against local PostgreSQL 16
 mise run test:postgres         # PostgreSQL store & backend tests only
 mise run test                  # Full backend test suite (~8s against local PostgreSQL 16)

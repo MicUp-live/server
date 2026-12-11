@@ -47,13 +47,15 @@ func (h *AuthHandler) clearRefreshCookie(w http.ResponseWriter) {
 }
 
 // SendVerificationEmailSafe generates a token and delivers the verification email with a short timeout.
-// logCtx supplies only the request-scoped logger; the send uses its own timeout context.
+// logCtx supplies the request-scoped logger. The send detaches from logCtx
+// cancellation, so a client that disconnects early does not abort delivery,
+// while the 5-second timeout still bounds it.
 // Running synchronously ensures execution completes in serverless runtimes (AWS Lambda) before the container freezes.
 func (h *AuthHandler) SendVerificationEmailSafe(logCtx context.Context, baseURL string, user *models.User) {
 	if h == nil || h.EmailSender == nil || user == nil || user.Email == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(logCtx), 5*time.Second)
 	defer cancel()
 	logger := logging.FromContext(logCtx).With("category", "auth", "user_id", user.ID)
 	token, err := h.newVerificationToken(user.ID, user.Email)

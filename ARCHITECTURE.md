@@ -150,6 +150,15 @@ Operational state uses a 15-table Aurora DSQL-compatible PostgreSQL schema defin
 - **Zero Singer Exposure:** Singers do not need passwords or account registration to use full repertoire, favorites, pitch transposition, or notifications.
 - **Show Lifecycle Protection:** Request submissions check show status (`409 Conflict` when paused, `410 Gone` when ended).
 
+## Code Ownership & Boundaries
+
+Current capability owners are `internal/queue`, `internal/event`, `internal/songbook`, `internal/catalog`, `internal/account`, and `internal/auth` (password reset). HTTP routing and middleware live in `internal/app`; protocol adapters in `internal/handlers`; persistence contracts in `internal/store` and the PostgreSQL / Aurora DSQL implementation in `internal/store/postgres`. Frontend pages, components, hooks, and search workers live under `web/src`.
+
+- Transport adapters translate input, authorization, and output. Business orchestration belongs in a testable application capability; persistence owns atomic commit behavior. Browser, developer, and compatibility adapters share canonical mutation decisions. Ownership can span several cohesive services without creating competing implementations of the same operation.
+- Choose package, component, and state-management boundaries that make behavior clear and testable. Pure policy functions suit ordering and validation; explicit time and other inputs make those decisions reproducible. Shared polling behavior keeps host, singer, stage, and modal views consistent. A reducer helps when it clarifies related transitions but is not required for every multi-value workflow.
+- Large files, repeated mutations, hard-to-test dependencies, and components owning several workflows are signals to consider extraction. File length and call counts are not automatic refactoring requirements. Narrow fixes can stay narrow; extract a coherent responsibility when it improves the change. Follow nearby Go/Preact conventions and use the existing formatter and test frameworks.
+- These are current architecture choices. Routine maintenance follows them; explicitly requested redesigns can revisit them with contract, migration, and operational evidence.
+
 ## Why this Architecture?
 1. **Speed & Resilience:** Static catalog browsing operates with zero database hits; MiniSearch indexes locally on the device in <100ms. Large imports avoid one database write per song.
 2. **Decoupled Operation:** A KJ maintains their curated master library once, then spins up isolated shows with simple join codes without duplicating song collections.

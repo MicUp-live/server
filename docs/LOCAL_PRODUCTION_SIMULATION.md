@@ -157,3 +157,9 @@ for the local emulator.
 Use `mise run local:down` to stop the stack without deleting state. The
 explicitly destructive `mise run local:reset` task removes both emulator
 volumes and recreates them; it never targets AWS.
+
+## Port conflicts and stalled tests
+
+`127.0.0.1:5432` is shared with any other local PostgreSQL (for example bout.day's `jamline-pg16`). If `mise run db:up` reports the port is allocated, stop the other container or point `DATABASE_URL` at a different PostgreSQL 16 in an ignored `.mise.local.toml` and set `MICUP_SKIP_DB_UP=1`.
+
+If a test stalls, check connectivity first and rerun a focused package with a bounded `-timeout` before launching another full suite. Never use `local:reset` or remove persistent volumes merely to make tests pass.

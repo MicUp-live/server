@@ -56,6 +56,21 @@ Restrict manual deployment and release workflows to maintainers.
   generates notes, and the workflow creates the annotated `v*` tag and GitHub
   release. Run it only after the target commit is on `main`.
 
+## Pre-commit gate
+
+Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.yml` runs two jobs in parallel on every commit:
+
+- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 40 seconds.
+- `mise run lint:sonar`: SonarQube CLI over staged files. The secrets scan is local and blocks the commit. Code-quality analysis needs network, `sonar auth login`, and a Sonar Vortex subscription on the SonarCloud org; when unavailable it skips with a message and never blocks. Set `SONAR_BLOCK=1` to also block on new quality issues. The CLI is pinned in `.mise.toml`.
+
+If another project holds `127.0.0.1:5432` (for example bout.day's `jamline-pg16`), `db:up` fails. Point `DATABASE_URL` in an ignored `.mise.local.toml` at another PostgreSQL 16 and set `MICUP_SKIP_DB_UP=1`.
+
+## Authoring mise tasks
+
+- **File-based tasks (`mise-tasks/`)**: Put executable leaf tasks under `mise-tasks/` (`chmod +x`). Subdirectory paths map to `:` namespaces (for example, `mise-tasks/db/migrate/production` becomes `db:migrate:production`), and `_default` adopts its parent directory name (`mise-tasks/dev/_default` becomes `dev`). Declare task metadata with `#MISE` headers (`description`, `depends`, `dir`, `sources`, `outputs`, `alias`).
+- **Shell and script conventions**: For Bash tasks, start with `#!/usr/bin/env bash` and `set -euo pipefail`, use `exec` for leaf commands so signals propagate cleanly, forward `"$@"` when arguments are supported, and validate changes with `mise run lint:shell` (shellcheck, managed in `.mise.toml`). Standalone Python or other interpreter scripts can live directly in `mise-tasks/` with their own shebang and `#MISE` headers; `lint:shell` checks only bash scripts.
+- **Composite tasks (`.mise.toml`)**: Reserve `[tasks.*]` definitions in `.mise.toml` for tasks-of-tasks that orchestrate other tasks via `depends`, sequential `run = [{ task = "..." }]`, or parallel `run = [{ tasks = [...] }]`.
+
 ## Conventional commits
 
 Use `convco commit` locally to create commits, and `mise run release:check` to

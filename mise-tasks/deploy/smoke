@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Smoke-test production: app, API health, SEO redirects, Help Center, robots.txt, and sitemap.xml"
+#MISE description="Smoke-test production: prerendered pages, API health, SEO redirects, Help Center, robots.txt, and sitemap.xml"
 set -euo pipefail
 
 BASE_URL="${SMOKE_BASE_URL:-$(tofu -chdir=infra output -raw website_url)}"
@@ -59,7 +59,10 @@ probe_redirect() {
   return 1
 }
 
-probe / 200
+probe_body / 200 "Clock out."
+probe_body /why 200 '<link rel="canonical" href="https://micup.live/why" />'
+probe_body /why 200 "Your library. Your rotation."
+probe_redirect "${BASE_URL}/why/" "${BASE_URL}/why"
 probe /api/v1/healthz 204
 probe_body /docs/help/ 200 "MicUp.live Help Center"
 probe_body /robots.txt 200 "Sitemap:"

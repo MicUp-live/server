@@ -2,6 +2,10 @@
 // Tested by infra/functions/spa-rewrite.test.mjs (mise run test:edge).
 
 var HELP_ROOT = '/docs/help/';
+// Prerendered public pages: build output lives at /home/index.html and /why/index.html.
+var HOME_PAGE = '/home/index.html';
+var WHY_PATH = '/why';
+var WHY_PAGE = '/why/index.html';
 
 function buildQuery(querystring) {
     var parts = [];
@@ -19,7 +23,8 @@ function buildQuery(querystring) {
 
 // Returns the canonical path when the requested one is an alias, else the input.
 function canonicalPath(uri) {
-    if (uri === '/index.html') return '/';
+    if (uri === '/index.html' || uri === HOME_PAGE) return '/';
+    if (uri === WHY_PATH + '/' || uri === WHY_PAGE) return WHY_PATH;
     if (uri === HELP_ROOT + 'index.html') return HELP_ROOT;
     if (uri === '/docs' || uri === '/docs/' || uri === '/docs/help') return HELP_ROOT;
     return uri;
@@ -63,6 +68,16 @@ function handler(event) {
 
     if (uri === HELP_ROOT) {
         request.uri = HELP_ROOT + 'index.html';
+        return request;
+    }
+
+    if (uri === '/') {
+        request.uri = HOME_PAGE;
+        return request;
+    }
+
+    if (uri === WHY_PATH) {
+        request.uri = WHY_PAGE;
         return request;
     }
 

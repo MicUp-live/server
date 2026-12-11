@@ -7,7 +7,7 @@ import { useState, useEffect } from 'preact/hooks'
 import './ConnectionStatus.css'
 
 export function ConnectionStatus() {
-    const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
+    const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
 
     useEffect(() => {
         const goOnline = () => setOnline(true)

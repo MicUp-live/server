@@ -2,11 +2,22 @@ export const SITE_ORIGIN = 'https://micup.live'
 const SITE_TITLE = 'MicUp.live — Karaoke song requests and live queue'
 const NOT_FOUND_TITLE = 'Page not found — MicUp.live'
 const FALLBACK_TITLE = 'MicUp.live'
+const WHY_TITLE = 'Why MicUp.live? | Karaoke songbooks and live show control'
 
 // The only client routes meant for search results. Everything else is noindex.
 const INDEXABLE_ROUTES = {
     '/': SITE_TITLE,
-    '/why': 'Why MicUp.live? | Karaoke songbooks and live show control',
+    '/why': WHY_TITLE,
+}
+
+// Head metadata the build stamps into prerendered pages whose copy differs from the app shell.
+export const PRERENDERED_PAGE_META = {
+    '/why': {
+        title: WHY_TITLE,
+        description:
+            'Turn the karaoke library you already own into a searchable songbook. Import from VirtualDJ, OpenKJ, and more, run the live queue with fair rotation, and drive stage displays from one place.',
+        ogDescription: 'Turn your karaoke library into a searchable songbook and run the live queue from one place.',
+    },
 }
 
 // Routes the router knows about but that are private or ephemeral, by first path segment.

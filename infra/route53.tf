@@ -79,7 +79,9 @@ resource "aws_route53_record" "email_spf" {
   type    = "TXT"
   ttl     = 300
   records = [
-    "v=spf1 include:spf.improvmx.com include:amazonses.com ~all"
+    "v=spf1 include:spf.improvmx.com include:amazonses.com ~all",
+    # Google Search Console domain verification (added outside OpenTofu; recorded here so plans keep it).
+    "google-site-verification=4mARYHY77aWBpIwCP5UFlfGnrgIw1ahIOBTYFFcta-c",
   ]
 }
 

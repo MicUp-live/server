@@ -26,17 +26,6 @@ const DefaultTimeout = 5 * time.Second
 // ErrNotFound reports that the configured parameter does not exist yet.
 var ErrNotFound = errors.New("ssm parameter not found")
 
-// Source names where a resolved secret came from. It is safe to log.
-type Source string
-
-const (
-	// SourceSSM means the value was read from SSM Parameter Store.
-	SourceSSM Source = "ssm"
-	// SourceLegacyEnv means SSM was unavailable and the legacy plaintext
-	// environment variable was used as a migration fallback.
-	SourceLegacyEnv Source = "legacy-env"
-)
-
 // ParameterAPI is the subset of the SSM client used by Store.
 type ParameterAPI interface {
 	GetParameter(ctx context.Context, params *ssm.GetParameterInput, optFns ...func(*ssm.Options)) (*ssm.GetParameterOutput, error)
@@ -110,24 +99,6 @@ func (s *Store) Get(ctx context.Context, name string) (string, error) {
 	s.cache[name] = value
 	s.logf("[SECRETS] loaded %s from SSM (version %d)", name, out.Parameter.Version)
 	return value, nil
-}
-
-// Resolve returns the secret stored at paramName. While a secret is being
-// migrated out of Lambda environment variables, legacyValue holds the old
-// plaintext variable: if SSM cannot supply the value (the parameter is not
-// seeded yet, IAM is still propagating, or SSM is unreachable) and
-// legacyValue is non-empty, Resolve logs a warning and returns legacyValue so
-// the function keeps serving. With no legacy value every failure is fatal.
-func (s *Store) Resolve(ctx context.Context, paramName, legacyValue string) (string, Source, error) {
-	value, err := s.Get(ctx, paramName)
-	if err == nil {
-		return value, SourceSSM, nil
-	}
-	if legacyValue == "" {
-		return "", "", err
-	}
-	s.logf("[SECRETS] WARNING using legacy environment value for %s: %v", paramName, err)
-	return legacyValue, SourceLegacyEnv, nil
 }
 
 func (s *Store) clientLocked(ctx context.Context) (ParameterAPI, error) {

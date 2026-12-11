@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+#MISE description="Tag and publish a GitHub release when conventional commits imply a new version; skip cleanly otherwise (--dry-run to preview)"
+set -euo pipefail
+
+# Called by the main pipeline after a successful production deploy, so a tag
+# always means "this commit is live". Safe to re-run: it never recreates an
+# existing tag (the Dec 6 2026 'tag v1.31.0 already exists' failure).
+#
+#   mise run release:publish             # tag HEAD, push the tag, create the release
+#   mise run release:publish --dry-run   # print the decision and notes only
+DRY_RUN=false
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=true
+fi
+
+output() {
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "$1=$2" >> "${GITHUB_OUTPUT}"
+  fi
+}
+
+current=$(convco --config .versionrc version)
+next=$(convco --config .versionrc version --bump)
+tag="v${next}"
+output current "${current}"
+output version "${next}"
+
+if [[ "${next}" == "${current}" ]]; then
+  echo "No release: commits since v${current} only contain non-releasing types (docs, ci, chore, refactor, test, build, style)."
+  output released false
+  exit 0
+fi
+
+if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null \
+  || git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+  echo "No release: ${tag} already exists."
+  output released false
+  exit 0
+fi
+
+notes=$(mktemp)
+if [[ "${DRY_RUN}" == "true" ]]; then
+  # -u names the not-yet-tagged section so the preview never says "Unreleased".
+  convco --config .versionrc changelog -m 1 -u "${tag}" > "${notes}"
+else
+  # Tag locally first so -m 1 renders exactly this release with a tag-to-tag
+  # compare link. Nothing is pushed until the notes exist.
+  git tag -a "${tag}" -m "Release ${tag}"
+  convco --config .versionrc changelog -m 1 "${tag}" > "${notes}"
+fi
+sed -i '1{/^# Changelog$/d}' "${notes}"
+
+echo "Release ${tag} (previous v${current}) for $(git rev-parse --short HEAD):"
+cat "${notes}"
+
+if [[ "${DRY_RUN}" == "true" ]]; then
+  echo "--dry-run: not tagging or publishing."
+  output released false
+  exit 0
+fi
+
+git push origin "refs/tags/${tag}"
+gh release create "${tag}" --title "${tag}" --notes-file "${notes}" --verify-tag
+output released true

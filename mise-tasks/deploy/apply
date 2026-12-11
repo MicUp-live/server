@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Apply the saved, guarded production plan (infra/tfplan) exactly as planned"
+#MISE depends=["tofu:init"]
+set -euo pipefail
+
+if [[ ! -f infra/tfplan ]]; then
+  echo "infra/tfplan is missing. Run 'mise run deploy:plan' and 'mise run deploy:guard' first." >&2
+  exit 1
+fi
+
+# A saved plan applies without a prompt and fails if state changed since plan.
+exec tofu -chdir=infra apply -input=false -no-color -compact-warnings tfplan

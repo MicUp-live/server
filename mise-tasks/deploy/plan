@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Plan production infrastructure into infra/tfplan (+ infra/tfplan.json) from prebuilt dist/ artifacts"
+#MISE depends=["tofu:init"]
+set -euo pipefail
+
+# Lambda resources hash dist/*.zip. Planning without them would plan to drop
+# the code hash, so refuse instead of producing a misleading plan.
+for zip in lambda catalog-worker import-worker compaction-dispatcher catalog-gc import-reconciler; do
+  if [[ ! -f "dist/${zip}.zip" ]]; then
+    echo "dist/${zip}.zip is missing. Run 'mise run build:all' (or download the build artifact) first." >&2
+    exit 1
+  fi
+done
+
+tofu -chdir=infra plan -input=false -no-color -compact-warnings -out=tfplan "$@"
+tofu -chdir=infra show -json tfplan > infra/tfplan.json

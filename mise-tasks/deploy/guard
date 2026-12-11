@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+#MISE description="Fail if the saved production plan deletes or replaces a stateful resource (override: ALLOW_DESTRUCTIVE=true)"
+"""Destructive-change guard for the production deploy.
+
+Reads infra/tfplan.json (written by `mise run deploy:plan`) and fails when any
+resource of a stateful type would be deleted or replaced. Data in these
+resources (DSQL rows, S3 objects, queued messages, DNS, certificates, signing
+secrets) cannot be recreated by re-applying, so an automatic deploy must never
+destroy them. Stateless resources (Lambda code, IAM policies, log retention
+tweaks, routes) may still be replaced freely.
+
+Override deliberately with ALLOW_DESTRUCTIVE=true. In CI this is only set by a
+manual `workflow_dispatch` run of the main pipeline whose confirm input matches
+exactly; see docs/CI_CD.md.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+PLAN_JSON = Path(os.environ.get("TFPLAN_JSON", "infra/tfplan.json"))
+
+# Resource types whose deletion loses data or identity. Prefix entries end
+# with "_" and match whole families (e.g. every aws_kms_* resource).
+STATEFUL_TYPES = {
+    "aws_dsql_cluster",
+    "aws_s3_bucket",
+    "aws_sqs_queue",
+    "aws_cloudfront_distribution",
+    "aws_route53_zone",
+    "aws_acm_certificate",
+    "aws_sesv2_email_identity",
+    "aws_dynamodb_table",
+    "aws_db_instance",
+    "aws_rds_cluster",
+    "aws_secretsmanager_secret",
+    "aws_ssm_parameter",
+    "aws_cloudwatch_log_group",
+    "random_password",
+    "random_id",
+}
+STATEFUL_PREFIXES = ("aws_kms_", "aws_cognito_", "aws_efs_", "aws_backup_")
+
+
+def is_stateful(resource_type: str) -> bool:
+    return resource_type in STATEFUL_TYPES or resource_type.startswith(STATEFUL_PREFIXES)
+
+
+def summarize(plan: dict) -> tuple[list[str], list[str], dict[str, int]]:
+    blocked: list[str] = []
+    allowed: list[str] = []
+    counts = {"create": 0, "update": 0, "delete": 0, "replace": 0}
+    for change in plan.get("resource_changes", []):
+        if change.get("mode") != "managed":
+            continue
+        actions = change.get("change", {}).get("actions", [])
+        if "delete" in actions and "create" in actions:
+            kind = "replace"
+        elif "delete" in actions:
+            kind = "delete"
+        elif "create" in actions:
+            kind = "create"
+        elif "update" in actions:
+            kind = "update"
+        else:
+            continue
+        counts[kind] += 1
+        if kind in ("delete", "replace"):
+            line = f"{kind:7} {change['address']}"
+            (blocked if is_stateful(change.get("type", "")) else allowed).append(line)
+    return blocked, allowed, counts
+
+
+def write_summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+
+
+def main() -> int:
+    if not PLAN_JSON.exists():
+        print(f"{PLAN_JSON} is missing. Run 'mise run deploy:plan' first.", file=sys.stderr)
+        return 1
+    plan = json.loads(PLAN_JSON.read_text(encoding="utf-8"))
+    blocked, allowed, counts = summarize(plan)
+    override = os.environ.get("ALLOW_DESTRUCTIVE", "").strip().lower() == "true"
+
+    headline = (
+        f"Plan: {counts['create']} to create, {counts['update']} to update, "
+        f"{counts['replace']} to replace, {counts['delete']} to delete."
+    )
+    print(headline)
+    for line in allowed:
+        print(f"  allowed  {line}")
+    for line in blocked:
+        print(f"  STATEFUL {line}")
+
+    summary = ["### Production plan guard", "", headline, ""]
+    summary += [f"- `{line}` (stateless, allowed)" for line in allowed]
+    summary += [f"- **`{line}` (stateful)**" for line in blocked]
+
+    if blocked and not override:
+        summary += ["", "**Blocked:** the plan destroys stateful resources. Nothing was applied."]
+        write_summary("\n".join(summary))
+        print(
+            "\nRefusing to deploy: the plan deletes or replaces stateful resources listed above.\n"
+            "Nothing was migrated or applied. If this is intended, follow the destructive-change\n"
+            "override in docs/CI_CD.md (manual run with the explicit confirmation input).",
+            file=sys.stderr,
+        )
+        return 1
+    if blocked:
+        summary += ["", "**Override:** ALLOW_DESTRUCTIVE=true; stateful deletions are permitted for this run."]
+        print("\nALLOW_DESTRUCTIVE=true: permitting the stateful deletions above.")
+    write_summary("\n".join(summary))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

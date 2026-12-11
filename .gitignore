@@ -67,6 +67,7 @@ override.tf.json
 terraform.rc
 *.tfplan
 tfplan
+tfplan.json
 
 # Assistant / Agent customizations
 .agents/

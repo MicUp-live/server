@@ -2,5 +2,8 @@
 #MISE description="Compile canonical reference catalog (reusing cached immutable sources and checking rolling sources)"
 set -euo pipefail
 
-export REFERENCE_S3_BUCKET="${REFERENCE_S3_BUCKET:-$(tofu -chdir=infra output -raw s3_bucket_name 2>/dev/null || echo "micup-app-production-936ec344")}"
+# Production bucket when infra is initialized (reference:update runs tofu:init
+# first); otherwise empty, so the compiler falls back to CATALOG_ASSET_BUCKET
+# (the LocalStack bucket from .mise.toml) instead of a hardcoded production name.
+export REFERENCE_S3_BUCKET="${REFERENCE_S3_BUCKET:-$(tofu -chdir=infra output -raw s3_bucket_name 2>/dev/null || true)}"
 exec go run ./cmd/compile-reference -out ./web/public/reference/v1 -archive-dir ./dist/reference/v1/sources "$@"

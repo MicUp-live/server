@@ -92,8 +92,7 @@ after that it validates changes since the latest release tag.
 
 Create a GitHub ruleset for `main` that requires the `CI` checks:
 `Verify application`, `Validate conventional commits`, `Validate infrastructure`,
-and `Security scans`, and
-infrastructure`. Require at least one review and require branches to be current
+and `Security scans`. Require at least one review and require branches to be current
 before merging. Do not grant pull-request runs `id-token: write` or write permissions, and do
 not trust the `pull_request` OIDC subject in any AWS role. A same-repository
 pull request can change the workflow it runs, and even read-only AWS access

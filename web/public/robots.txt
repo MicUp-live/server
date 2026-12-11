@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /verify-email
+Disallow: /reset-password
+Disallow: /invitations/
+Disallow: /kj/
+Disallow: /stage/
+Disallow: /kiosk/
+Disallow: /favorites
+Disallow: /e/
+Disallow: /event/
+Disallow: /book/
+Disallow: /swagger.html
+
+Sitemap: https://micup.live/sitemap.xml

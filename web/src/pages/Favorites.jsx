@@ -152,14 +152,6 @@ export function Favorites() {
     const pendingFocusRef = useRef(null)
 
     useEffect(() => {
-        const prevTitle = document.title
-        document.title = 'My Favorites — MicUp.live'
-        return () => {
-            document.title = prevTitle
-        }
-    }, [])
-
-    useEffect(() => {
         const sync = () => {
             setSongs(getFavoriteSongs())
             setArtists(getFavoriteArtists())

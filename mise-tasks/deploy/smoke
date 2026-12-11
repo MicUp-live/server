@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Smoke-test production: / returns 200 and /api/v1/healthz returns 204"
+#MISE description="Smoke-test production: app, API health, SEO redirects, Help Center, robots.txt, and sitemap.xml"
 set -euo pipefail
 
 BASE_URL="${SMOKE_BASE_URL:-$(tofu -chdir=infra output -raw website_url)}"
@@ -22,5 +22,46 @@ probe() {
   return 1
 }
 
+# Like probe, but also asserts the response body contains a string.
+probe_body() {
+  local path=$1 want=$2 needle=$3 got="" body
+  body=$(mktemp)
+  for ((i = 1; i <= ATTEMPTS; i++)); do
+    got=$(curl -sS -o "${body}" -w '%{http_code}' --max-time 15 "${BASE_URL}${path}" || echo "000")
+    if [[ "${got}" == "${want}" ]] && grep -qF -- "${needle}" "${body}"; then
+      echo "ok   ${BASE_URL}${path} -> ${got} (contains '${needle}')"
+      rm -f "${body}"
+      return 0
+    fi
+    echo "wait ${BASE_URL}${path} -> ${got} (want ${want} containing '${needle}', attempt ${i}/${ATTEMPTS})"
+    sleep "${DELAY}"
+  done
+  rm -f "${body}"
+  echo "FAIL ${BASE_URL}${path} -> ${got} (want ${want} containing '${needle}')" >&2
+  return 1
+}
+
+# Asserts a 301 to the given Location without following it.
+probe_redirect() {
+  local url=$1 want_location=$2 out="" code="" location=""
+  for ((i = 1; i <= ATTEMPTS; i++)); do
+    out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 "${url}" || echo "000 ")
+    code=${out%% *}
+    location=${out#* }
+    if [[ "${code}" == "301" && "${location}" == "${want_location}" ]]; then
+      echo "ok   ${url} -> 301 ${location}"
+      return 0
+    fi
+    echo "wait ${url} -> ${code} ${location} (want 301 ${want_location}, attempt ${i}/${ATTEMPTS})"
+    sleep "${DELAY}"
+  done
+  echo "FAIL ${url} -> ${code} ${location} (want 301 ${want_location})" >&2
+  return 1
+}
+
 probe / 200
 probe /api/v1/healthz 204
+probe_body /docs/help/ 200 "MicUp.live Help Center"
+probe_body /robots.txt 200 "Sitemap:"
+probe_body /sitemap.xml 200 "<loc>https://micup.live/</loc>"
+probe_redirect "${BASE_URL%%://*}://www.${BASE_URL#*://}/" "${BASE_URL}/"

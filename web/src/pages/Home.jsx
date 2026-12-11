@@ -136,7 +136,7 @@ export function Home() {
                         <span>Why MicUp?</span>
                         <span class="home-footer-arrow" aria-hidden="true">→</span>
                     </a>
-                    <a href="/docs/help/index.html" data-native class="home-footer-link">
+                    <a href="/docs/help/" data-native class="home-footer-link">
                         <span>Host guides &amp; docs</span>
                         <span class="home-footer-arrow" aria-hidden="true">→</span>
                     </a>

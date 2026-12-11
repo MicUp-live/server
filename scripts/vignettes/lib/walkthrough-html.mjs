@@ -12,6 +12,57 @@ export const CATEGORY_ORDER = [
   'Account & Privacy',
 ]
 
+export const SITE_ORIGIN = 'https://micup.live'
+export const HELP_ROOT_PATH = '/docs/help/'
+const HELP_INDEX_DESCRIPTION =
+  'Guides and visual walkthroughs for MicUp.live: run a karaoke night as a host, manage songbooks, and request songs as a singer.'
+
+export function helpCanonicalPath(slug) {
+  return !slug || slug === 'index' ? HELP_ROOT_PATH : `${HELP_ROOT_PATH}${slug}.html`
+}
+
+export function truncateDescription(text, max = 160) {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (clean.length <= max) return clean
+  const cut = clean.slice(0, max - 1)
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:.-]+$/, '')}…`
+}
+
+function renderHelpHeadMeta({ title, description, slug }) {
+  const url = `${SITE_ORIGIN}${helpCanonicalPath(slug)}`
+  const desc = escapeHtml(truncateDescription(description || HELP_INDEX_DESCRIPTION))
+  const safeTitle = escapeHtml(title)
+  return `<meta name="description" content="${desc}" />
+  <link rel="canonical" href="${url}" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MicUp.live" />
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="${desc}" />
+  <meta property="og:url" content="${url}" />
+  <meta property="og:image" content="${SITE_ORIGIN}/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />`
+}
+
+export function renderSitemapXml(entries = []) {
+  const sorted = [...entries].sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+  const paths = [
+    '/',
+    '/why',
+    helpCanonicalPath('index'),
+    ...REFERENCE_PAGES.map((p) => helpCanonicalPath(p.slug)),
+    ...sorted.map((e) => helpCanonicalPath(e.slug)),
+  ]
+  const urls = paths.map((loc) => `  <url><loc>${SITE_ORIGIN}${loc}</loc></url>`).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -1206,7 +1257,7 @@ function renderHelpSidebarInner(activeSlug, entries = []) {
     <div class="sidebar-group">
       <div class="sidebar-heading">Overview</div>
       <ul class="sidebar-list">
-        ${linkItem('./index.html', 'Help Center Home', 'index')}
+        ${linkItem('./', 'Help Center Home', 'index')}
       </ul>
     </div>
     <div class="sidebar-group">
@@ -1224,7 +1275,7 @@ function renderHelpSidebarInner(activeSlug, entries = []) {
   `
 }
 
-function renderHelpPageShell({ title, activeSlug, entries = [], mainHtml }) {
+function renderHelpPageShell({ title, description, activeSlug, entries = [], mainHtml }) {
   const sidebarInner = renderHelpSidebarInner(activeSlug, entries)
   return `<!doctype html>
 <html lang="en">
@@ -1232,6 +1283,7 @@ function renderHelpPageShell({ title, activeSlug, entries = [], mainHtml }) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
+  ${renderHelpHeadMeta({ title, description, slug: activeSlug })}
   <link rel="stylesheet" href="./walkthrough.css" />
 </head>
 <body>
@@ -1241,7 +1293,7 @@ function renderHelpPageShell({ title, activeSlug, entries = [], mainHtml }) {
       <span class="badge">Help Center</span>
     </a>
     <nav class="topbar-nav" aria-label="Help navigation">
-      <a class="nav-btn" href="./index.html">Help Home</a>
+      <a class="nav-btn" href="./">Help Home</a>
       <a class="nav-btn" href="/swagger.html">Swagger API</a>
       <a class="nav-btn" href="/">Open App</a>
     </nav>
@@ -1383,7 +1435,7 @@ export function renderWalkthroughHtml(
           ${nav?.next ? `<a class="nav-btn" href="./${escapeHtml(nav.next.slug)}.html">${escapeHtml(nav.next.title)} →</a>` : ''}
         </div>
         <div class="footer-nav-group">
-          <a class="nav-btn" href="./index.html">Help Center Home</a>
+          <a class="nav-btn" href="./">Help Center Home</a>
         </div>
       </footer>`
     : ''
@@ -1409,6 +1461,7 @@ export function renderWalkthroughHtml(
   if (isDocs) {
     return renderHelpPageShell({
       title: `${title} — MicUp.live Help`,
+      description: summary,
       activeSlug: report.vignette,
       entries: allEntries || [],
       mainHtml: articleHtml,
@@ -1462,7 +1515,7 @@ export function renderReferencePageHtml(page, entries = [], nav = null) {
       ${nav?.next ? `<a class="nav-btn" href="./${escapeHtml(nav.next.slug)}.html">${escapeHtml(nav.next.title)} →</a>` : ''}
     </div>
     <div class="footer-nav-group">
-      <a class="nav-btn" href="./index.html">Help Center Home</a>
+      <a class="nav-btn" href="./">Help Center Home</a>
     </div>
   </footer>`
 
@@ -1484,6 +1537,7 @@ export function renderReferencePageHtml(page, entries = [], nav = null) {
 
   return renderHelpPageShell({
     title: `${page.title} — MicUp.live Help`,
+    description: page.summary,
     activeSlug: page.slug,
     entries,
     mainHtml,
@@ -1604,7 +1658,7 @@ function buildSanitizedSteps(beats = [], assetMap) {
   }))
 }
 
-export function rebuildPublishedIndexAndNav({ docsHelpDir }) {
+export function rebuildPublishedIndexAndNav({ docsHelpDir, sitemapPath = '' }) {
   const manifestPath = path.join(docsHelpDir, 'manifest.json')
   if (!fs.existsSync(manifestPath)) return []
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
@@ -1662,11 +1716,12 @@ export function rebuildPublishedIndexAndNav({ docsHelpDir }) {
   fs.writeFileSync(path.join(docsHelpDir, 'walkthrough.css'), getWalkthroughCss())
   fs.writeFileSync(path.join(docsHelpDir, 'walkthrough.js'), getWalkthroughJs())
   fs.writeFileSync(path.join(docsHelpDir, 'index.html'), renderWalkthroughIndexHtml(entries))
+  if (sitemapPath) fs.writeFileSync(sitemapPath, renderSitemapXml(entries))
   fs.writeFileSync(manifestPath, JSON.stringify({ walkthroughs: entries }, null, 2) + '\n')
   return entries
 }
 
-export function publishWalkthrough({ report, outDir, docsHelpDir, vignetteMeta = {} }) {
+export function publishWalkthrough({ report, outDir, docsHelpDir, sitemapPath = '', vignetteMeta = {} }) {
   fs.mkdirSync(docsHelpDir, { recursive: true })
   const slug = report.vignette
   const shotDir = path.join(docsHelpDir, 'shots', slug)
@@ -1720,5 +1775,5 @@ export function publishWalkthrough({ report, outDir, docsHelpDir, vignetteMeta =
   filtered.sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
   fs.writeFileSync(manifestPath, JSON.stringify({ walkthroughs: filtered }, null, 2) + '\n')
 
-  return rebuildPublishedIndexAndNav({ docsHelpDir })
+  return rebuildPublishedIndexAndNav({ docsHelpDir, sitemapPath })
 }

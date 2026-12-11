@@ -31,7 +31,7 @@ function resolveHelpTarget(section) {
     const hash = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : ''
     const raw = (section || hash || '').trim()
     if (HELP_PAGES.has(raw)) return `/docs/help/${raw}.html`
-    return '/docs/help/index.html'
+    return '/docs/help/'
 }
 
 export function Docs({ section }) {

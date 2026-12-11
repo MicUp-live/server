@@ -1,4 +1,3 @@
-import { useEffect } from 'preact/hooks'
 import { BrandIcon } from '../components/BrandIcon'
 import './WhyMicUp.css'
 
@@ -80,14 +79,6 @@ const DETAILS = [
 ]
 
 export function WhyMicUp() {
-    useEffect(() => {
-        const previousTitle = document.title
-        document.title = 'Why MicUp.live? | Karaoke songbooks and live show control'
-        return () => {
-            document.title = previousTitle
-        }
-    }, [])
-
     return (
         <div class="why-page">
             <section class="why-hero" aria-labelledby="why-title">
@@ -102,7 +93,7 @@ export function WhyMicUp() {
                 </p>
                 <div class="why-hero-actions">
                     <a class="btn btn-primary" href="/login">Set up a host account</a>
-                    <a class="why-text-link" href="/docs/help/index.html" data-native>Read the field manual <span aria-hidden="true">→</span></a>
+                    <a class="why-text-link" href="/docs/help/" data-native>Read the field manual <span aria-hidden="true">→</span></a>
                 </div>
             </section>
 
@@ -169,7 +160,7 @@ export function WhyMicUp() {
                 <h2 id="why-closing-title">The mic is hot. The room is ready.</h2>
                 <div class="why-hero-actions">
                     <a class="btn btn-primary" href="/login">Get started</a>
-                    <a class="btn btn-secondary" href="/docs/help/index.html" data-native>Browse documentation</a>
+                    <a class="btn btn-secondary" href="/docs/help/" data-native>Browse documentation</a>
                 </div>
             </section>
         </div>

@@ -8,6 +8,8 @@ opentofu = "1.12.6"
 watchexec = "2.5.1"
 shellcheck = "0.11.0"
 "github:convco/convco" = "0.6.2"
+lefthook = "2.2.4"
+"aqua:SonarSource/sonarqube-cli" = "1.13.1.18209"
 
 [env]
 _.python.venv = { path = ".venv", create = true }

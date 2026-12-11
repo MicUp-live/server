@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run shellcheck on the bash mise task scripts"
+#MISE description="Run shellcheck on the bash mise task scripts and their sourced helpers"
 set -euo pipefail
 
 # Python and other interpreter tasks share the directory; lint only bash ones.
@@ -10,5 +10,8 @@ for script in "${scripts[@]}"; do
     bash_scripts+=("${script}")
   fi
 done
+
+# Shared helpers sourced by bash tasks.
+bash_scripts+=(scripts/secrets/lib.sh)
 
 exec shellcheck --shell=bash "${bash_scripts[@]}"

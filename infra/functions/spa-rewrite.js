@@ -44,13 +44,20 @@ function handler(event) {
         return request;
     }
 
-    var host = ((request.headers.host && request.headers.host.value) || '').toLowerCase();
-    var isWww = host.indexOf('www.') === 0;
+    var hostHeader = request.headers.host;
+    var host = '';
+    if (hostHeader && hostHeader.value) {
+        host = hostHeader.value.toLowerCase();
+    }
+    var isWww = host.startsWith('www.');
     var target = canonicalPath(uri);
 
     if (isWww || target !== uri) {
         // One hop to the final URL; stay on the current host unless it is www.
-        var origin = host ? 'https://' + (isWww ? host.slice(4) : host) : '';
+        var origin = '';
+        if (host) {
+            origin = 'https://' + (isWww ? host.slice(4) : host);
+        }
         return redirect(origin + target + buildQuery(request.querystring));
     }
 
@@ -61,7 +68,7 @@ function handler(event) {
 
     // Extensionless paths are client-side routes served by the SPA shell.
     var lastSegment = uri.slice(uri.lastIndexOf('/') + 1);
-    if (lastSegment.indexOf('.') === -1) {
+    if (!lastSegment.includes('.')) {
         request.uri = '/index.html';
     }
 

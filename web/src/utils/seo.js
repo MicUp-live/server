@@ -27,8 +27,9 @@ const NOINDEX_TITLES = {
 
 export function normalizePath(rawPath) {
     const path = String(rawPath || '/').split(/[?#]/)[0] || '/'
-    const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path
-    return trimmed || '/'
+    let end = path.length
+    while (end > 1 && path.charAt(end - 1) === '/') end--
+    return path.slice(0, end)
 }
 
 /** Describes the head metadata a client route should expose to crawlers. */

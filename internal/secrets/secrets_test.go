@@ -16,9 +16,8 @@ import (
 )
 
 const (
-	testParam  = "/micup/test/auth-secret"
-	testValue  = "ssm-value-that-is-long-enough-for-signing-0001"
-	testLegacy = "legacy-env-value-that-is-long-enough-000000001"
+	testParam = "/micup/test/auth-secret"
+	testValue = "ssm-value-that-is-long-enough-for-signing-0001"
 )
 
 type fakeSSM struct {
@@ -217,52 +216,17 @@ func (blockingSSM) GetParameter(ctx context.Context, _ *ssm.GetParameterInput, _
 	return nil, ctx.Err()
 }
 
-func TestResolvePrefersSSM(t *testing.T) {
-	store := newTestStore(&fakeSSM{value: testValue}, &logSink{})
-	got, source, err := store.Resolve(context.Background(), testParam, testLegacy)
-	if err != nil || got != testValue || source != SourceSSM {
-		t.Fatalf("Resolve source=%s err=%v; want SSM value", source, err)
-	}
-}
-
-func TestResolveFallsBackToLegacyDuringMigration(t *testing.T) {
-	for name, fail := range map[string]error{
-		"not seeded":    &types.ParameterNotFound{},
-		"access denied": errors.New("AccessDeniedException: not authorized"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			logs := &logSink{}
-			store := newTestStore(&fakeSSM{err: fail}, logs)
-			got, source, err := store.Resolve(context.Background(), testParam, testLegacy)
-			if err != nil || got != testLegacy || source != SourceLegacyEnv {
-				t.Fatalf("Resolve source=%s err=%v; want legacy fallback", source, err)
-			}
-			out := logs.joined()
-			if !strings.Contains(out, "WARNING") || !strings.Contains(out, testParam) {
-				t.Fatalf("log = %q; want a warning naming the parameter", out)
-			}
-			if strings.Contains(out, testLegacy) {
-				t.Fatal("log leaked the legacy secret value")
-			}
-		})
-	}
-}
-
-func TestResolveFailsClosedWithoutLegacy(t *testing.T) {
-	store := newTestStore(&fakeSSM{err: &types.ParameterNotFound{}}, &logSink{})
-	if _, _, err := store.Resolve(context.Background(), testParam, ""); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("Resolve error = %v; want ErrNotFound", err)
-	}
-}
-
 func TestLogsNeverContainSecretValues(t *testing.T) {
 	logs := &logSink{}
 	store := newTestStore(&fakeSSM{value: testValue}, logs)
-	if _, _, err := store.Resolve(context.Background(), testParam, testLegacy); err != nil {
-		t.Fatalf("Resolve: %v", err)
+	if _, err := store.Get(context.Background(), testParam); err != nil {
+		t.Fatalf("Get: %v", err)
 	}
 	out := logs.joined()
-	if strings.Contains(out, testValue) || strings.Contains(out, testLegacy) {
+	if strings.Contains(out, testValue) {
 		t.Fatal("log leaked a secret value")
+	}
+	if !strings.Contains(out, testParam) {
+		t.Fatalf("log = %q; want the parameter name", out)
 	}
 }

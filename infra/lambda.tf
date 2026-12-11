@@ -3,11 +3,16 @@
 
 data "aws_caller_identity" "current" {}
 
-# Legacy AUTH_SECRET source. Kept until SSM is seeded and the API reports
-# source=ssm; Phase 2 forgets it with a removed block (see RUNBOOK.md).
-resource "random_password" "auth_secret" {
-  length  = 48
-  special = false
+# AUTH_SECRET now lives only in the SSM SecureString named in secrets.tf. The
+# old generated value is dropped from state without destroying anything (a
+# random_password has no remote object). Keep this block until every
+# environment has applied it; see RUNBOOK.md "SSM cutover".
+removed {
+  from = random_password.auth_secret
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # IAM Role for Lambda
@@ -301,7 +306,6 @@ resource "aws_lambda_function" "api" {
       WEBAUTHN_RP_ID           = var.domain_name
       WEBAUTHN_ORIGINS         = "https://${var.domain_name},https://www.${var.domain_name}"
       AUTH_SECRET_PARAM        = local.auth_secret_parameter_name
-      AUTH_SECRET              = random_password.auth_secret.result # legacy fallback until Phase 2
       CORS_ALLOW_ORIGIN        = "https://${var.domain_name},https://www.${var.domain_name},https://player.${var.domain_name}"
       CATALOG_ASSET_BUCKET     = aws_s3_bucket.app.id
       CATALOG_BUILD_QUEUE_URL  = aws_sqs_queue.catalog_build.url

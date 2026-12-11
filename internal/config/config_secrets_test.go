@@ -24,7 +24,7 @@ func setSecretTestEnv(t *testing.T, legacy, param string) {
 func TestLoadEnvironmentWithSecretsSkipsResolverWithoutParam(t *testing.T) {
 	setSecretTestEnv(t, testAuthSecret, "")
 	called := false
-	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string, string) (string, error) {
+	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string) (string, error) {
 		called = true
 		return "", errors.New("unexpected")
 	})
@@ -41,9 +41,9 @@ func TestLoadEnvironmentWithSecretsSkipsResolverWithoutParam(t *testing.T) {
 
 func TestLoadEnvironmentWithSecretsResolvesParam(t *testing.T) {
 	setSecretTestEnv(t, testAuthSecret, " /micup/production/auth-secret ")
-	var gotName, gotLegacy string
-	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(_ context.Context, name, legacy string) (string, error) {
-		gotName, gotLegacy = name, legacy
+	var gotName string
+	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(_ context.Context, name string) (string, error) {
+		gotName = name
 		return testResolvedSecret, nil
 	})
 	if err != nil {
@@ -52,9 +52,6 @@ func TestLoadEnvironmentWithSecretsResolvesParam(t *testing.T) {
 	if gotName != "/micup/production/auth-secret" {
 		t.Fatalf("resolver name = %q; want trimmed parameter name", gotName)
 	}
-	if gotLegacy != testAuthSecret {
-		t.Fatal("resolver did not receive the legacy AUTH_SECRET for migration fallback")
-	}
 	if cfg.AuthSecret != testResolvedSecret {
 		t.Fatal("AuthSecret not replaced by the resolved value")
 	}
@@ -62,7 +59,7 @@ func TestLoadEnvironmentWithSecretsResolvesParam(t *testing.T) {
 
 func TestLoadEnvironmentWithSecretsWorksWithoutLegacyEnv(t *testing.T) {
 	setSecretTestEnv(t, "", "/micup/production/auth-secret")
-	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string, string) (string, error) {
+	cfg, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string) (string, error) {
 		return testResolvedSecret, nil
 	})
 	if err != nil || cfg.AuthSecret != testResolvedSecret {
@@ -77,17 +74,31 @@ func TestLoadEnvironmentWithSecretsErrors(t *testing.T) {
 		t.Fatalf("LoadEnvironment error = %v; want missing resolver error", err)
 	}
 
-	_, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string, string) (string, error) {
+	_, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string) (string, error) {
 		return "", errors.New("ParameterNotFound")
 	})
 	if err == nil || !strings.Contains(err.Error(), "/micup/production/auth-secret") || !strings.Contains(err.Error(), "ParameterNotFound") {
 		t.Fatalf("error = %v; want wrapped resolver error naming the parameter", err)
 	}
 
-	_, err = LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string, string) (string, error) {
+	_, err = LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string) (string, error) {
 		return "too-short", nil
 	})
 	if err == nil || !strings.Contains(err.Error(), "AUTH_SECRET must be at least 32 bytes") {
 		t.Fatalf("error = %v; want length validation of the resolved secret", err)
+	}
+}
+
+func TestLoadEnvironmentWithSecretsFailsClosedIgnoringPlaintextEnv(t *testing.T) {
+	// A leftover AUTH_SECRET environment value must never mask an SSM failure.
+	setSecretTestEnv(t, testAuthSecret, "/micup/production/auth-secret")
+	_, err := LoadEnvironmentWithSecrets(context.Background(), func(context.Context, string) (string, error) {
+		return "", errors.New("AccessDeniedException")
+	})
+	if err == nil || !strings.Contains(err.Error(), "AccessDeniedException") {
+		t.Fatalf("error = %v; want the resolver error, not a plaintext fallback", err)
+	}
+	if strings.Contains(err.Error(), testAuthSecret) {
+		t.Fatal("error leaked the AUTH_SECRET environment value")
 	}
 }

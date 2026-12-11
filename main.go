@@ -61,10 +61,10 @@ func loadConfig(ctx context.Context) (config.Config, error) {
 		}
 		return awsclient.NewSSM(awsCfg), nil
 	}, log.Printf)
-	return config.LoadEnvironmentWithSecrets(ctx, func(ctx context.Context, name, legacy string) (string, error) {
-		value, source, err := store.Resolve(ctx, name, legacy)
+	return config.LoadEnvironmentWithSecrets(ctx, func(ctx context.Context, name string) (string, error) {
+		value, err := store.Get(ctx, name)
 		if err == nil {
-			log.Printf("[SECRETS] AUTH_SECRET source=%s parameter=%s", source, name)
+			log.Printf("[SECRETS] AUTH_SECRET source=ssm parameter=%s", name)
 		}
 		return value, err
 	})

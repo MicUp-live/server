@@ -36,7 +36,9 @@ type Config struct {
 	AuthSecret  string
 	// AuthSecretParam names the SSM SecureString parameter holding
 	// AUTH_SECRET (AUTH_SECRET_PARAM). When set, the secret is resolved at
-	// startup through a SecretResolver instead of the environment.
+	// startup through a SecretResolver and that parameter is the only source:
+	// any AUTH_SECRET environment value is ignored, so a failed read fails
+	// closed instead of falling back to plaintext configuration.
 	AuthSecretParam string
 	AllowedOrigins  []string
 	AWSRegion       string
@@ -64,10 +66,8 @@ type Config struct {
 }
 
 // SecretResolver returns the value of the secret stored in the named external
-// parameter. legacyValue is the plaintext environment value, if any, which a
-// resolver may use as a migration fallback. Implementations must never log
-// either value.
-type SecretResolver func(ctx context.Context, paramName, legacyValue string) (string, error)
+// parameter. Implementations must never log the value.
+type SecretResolver func(ctx context.Context, paramName string) (string, error)
 
 // LoadEnvironment resolves and validates full HTTP server configuration from
 // environment variables only. It fails when AUTH_SECRET_PARAM is set, because
@@ -78,15 +78,19 @@ func LoadEnvironment() (Config, error) {
 
 // LoadEnvironmentWithSecrets resolves and validates full HTTP server
 // configuration, reading AUTH_SECRET through resolve when AUTH_SECRET_PARAM
-// names an SSM parameter. Without AUTH_SECRET_PARAM (local development and
-// tests) AUTH_SECRET is read from the environment and resolve is not called.
+// names an SSM parameter (deployed Lambdas). The parameter is then the sole
+// source: an AUTH_SECRET environment value is discarded and any resolver error
+// is fatal. Without AUTH_SECRET_PARAM (local development, the local SAM
+// production simulation, and tests) AUTH_SECRET is read from the environment
+// and resolve is not called.
 func LoadEnvironmentWithSecrets(ctx context.Context, resolve SecretResolver) (Config, error) {
 	cfg := loadBaseEnvironment()
 	if cfg.AuthSecretParam != "" {
 		if resolve == nil {
 			return Config{}, errors.New("AUTH_SECRET_PARAM is set but no secret resolver is configured")
 		}
-		secret, err := resolve(ctx, cfg.AuthSecretParam, cfg.AuthSecret)
+		cfg.AuthSecret = ""
+		secret, err := resolve(ctx, cfg.AuthSecretParam)
 		if err != nil {
 			return Config{}, fmt.Errorf("resolve AUTH_SECRET from %s: %w", cfg.AuthSecretParam, err)
 		}

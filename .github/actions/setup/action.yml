@@ -1,0 +1,73 @@
+name: Set up toolchain
+description: >-
+  Install the pinned mise toolchain and restore Go module/build and npm caches.
+  Caches are written only by main-branch runs; pull requests restore them
+  read-only, so every PR starts warm without each PR adding its own copies to
+  the 10 GB repository cache.
+
+inputs:
+  go-build-cache:
+    description: >-
+      Key prefix for the Go build cache (GOCACHE). Jobs that compile different
+      things (race-enabled tests vs. linux/arm64 Lambda builds) use different
+      prefixes so they do not evict each other. Empty skips the build cache.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+    # Nested actions keep their post-job hooks inside composite actions, so
+    # actions/cache saves at job end on main; PRs use the restore-only action.
+    - name: Go module cache (read/write on main)
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+        restore-keys: gomod-${{ runner.os }}-
+    - name: Go module cache (read-only)
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+        restore-keys: gomod-${{ runner.os }}-
+
+    # The build cache is content-addressed and grows with every source change,
+    # so main saves a fresh copy per commit and everything restores the newest.
+    - name: Go build cache (read/write on main)
+      if: inputs.go-build-cache != '' && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-
+    - name: Go build cache (read-only)
+      if: inputs.go-build-cache != '' && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          gobuild-${{ inputs.go-build-cache }}-${{ runner.os }}-
+
+    - name: npm download cache (read/write on main)
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-
+    - name: npm download cache (read-only)
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-

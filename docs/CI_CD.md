@@ -1,8 +1,18 @@
 # CI/CD and releases
 
-GitHub Actions is intentionally a thin runner: application checks, infrastructure
-validation, releases, and deployment behavior live in `.mise.toml`. This makes
-the commands runnable locally and in CI without separate shell-script logic.
+GitHub Actions is a thin runner: checks, builds, deploy steps, and release
+logic are mise tasks, so every step runs the same way locally and in CI.
+
+Three workflows:
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `CI` (`ci.yml`) | pull request | Proves the change is shippable. No AWS credentials. |
+| `Main` (`main.yml`) | push to `main` (+ manual) | Verify, build, deploy to production, then tag/release. |
+| `Catalogs` (`catalogs.yml`) | Wednesdays 06:00 UTC (+ manual) | Refresh the reference and YouTube catalogs on the CDN. |
+
+There is no separate deploy or release workflow: **every merge to `main` is
+deployed to production**, and it is tagged when its commits warrant a version.
 
 ## One-time AWS and GitHub setup
 
@@ -17,55 +27,113 @@ cd ../../server
 mise run tofu:init
 ```
 
-Confirm OpenTofu's migration prompt to move the existing
-`infra/terraform.tfstate` into the encrypted, versioned S3 backend with S3
-lockfiles. Do not commit a state file. No AWS access keys are stored in GitHub,
-and this repository cannot modify the credential boundary that grants it
-deployment access.
+Do not commit a state file. No AWS access keys are stored in GitHub, and this
+repository cannot modify the credential boundary that grants it deployment
+access. The deploy role trusts only the `environment:production` OIDC subject.
 
-In GitHub, create a `production` environment, require the desired reviewers,
-and set its `AWS_DEPLOY_ROLE_ARN` variable to that externally managed role ARN.
-Restrict manual deployment and release workflows to maintainers.
+In GitHub, the `production` environment allows deployments from `main` only and
+holds the `AWS_DEPLOY_ROLE_ARN` variable (optional: `MICUP_BUDGET_PROJECT_FILTER`).
+It has **no required reviewers**: merging the PR is the approval. Adding
+reviewers would pause every `Main` run (and the weekly catalogs) until approved.
 
-## Workflows
+## Pull requests: `CI`
 
-- `CI` runs `mise run ci:verify`, `mise run release:check`, and
-  `mise run ci:infra:validate`, and cancels stale runs when new commits arrive.
-  The application, commit, and infrastructure-validation jobs use no AWS
-  credentials or repository secrets. The infrastructure job runs on pull requests
-  and `main` pushes alike, with no cloud access: it initializes OpenTofu with
-  `-backend=false` and runs `tofu validate`, so it needs no OIDC token or
-  `production` environment.
-- `CI` also has a `Security scans` job that runs `mise run lint:security`:
-  shellcheck, govulncheck (pinned `go run ...@v1.11.0`), and trivy
-  (pinned `trivy@0.77.0`) over `infra` for HIGH/CRITICAL misconfigurations.
-  These scans need network access, so they are CI-only and not part of the
-  pre-commit `check`. Justified trivy exceptions live in `.trivyignore`.
-- `CI` also has a `Plan infrastructure` job that runs only on pushes to `main`,
-  never on pull requests. Only that job requests `id-token: write`. It assumes
-  the read-only plan role in the `AWS_PLAN_ROLE_ARN` repository variable, whose
-  trust policy accepts only the `ref:refs/heads/main` OIDC subject, and runs
-  `mise run ci:infra:plan` (a production plan with `-lock=false` that writes
-  nothing). To preview a plan for unmerged changes, an administrator runs
-  `tofu -chdir=infra plan` locally, or a maintainer dispatches `Deploy production`
-  with `plan_only=true` (protected `production` environment, deploy role).
-- `Deploy production` is manual, waits for the protected environment approval,
-  exchanges the GitHub OIDC token for the deploy role, then calls
-  `mise run deploy:production`. With `plan_only=true` it runs
-  `mise run build:all` and `mise run tofu:plan` instead of deploying. It always
-  checks out `main`.
-- `Update Canonical Reference Catalog` runs every Wednesday at 06:00 UTC (and on
-  manual dispatch) in the `production` environment and calls
-  `mise run reference:update`.
-- `Release` is manual. Convco validates history, calculates the SemVer bump,
-  generates notes, and the workflow creates the annotated `v*` tag and GitHub
-  release. Run it only after the target commit is on `main`.
+All jobs run in parallel with read-only `contents` permission; a new push
+cancels the previous run.
+
+| Job | Runs | Required |
+| --- | --- | --- |
+| `Verify application` | `mise run check`: fitness (OpenAPI drift, tokens, gofmt, `go vet`, hotspots), shellcheck, actionlint, `tofu fmt`, `tofu validate`, Go tests with `-race` against PostgreSQL 16 (compose), web tests | yes |
+| `Validate conventional commits` | `release:check` on the PR range, plus a release preview in the job summary (the version and notes `Main` will publish) | yes |
+| `Validate infrastructure` | `tofu fmt`, offline `tofu validate`, trivy IaC scan (HIGH/CRITICAL; exceptions in `.trivyignore`) | yes |
+| `Build` | `mise run build:all`: production web bundle and the reproducible linux/arm64 Lambda zips | recommended |
+| `Security scans` | govulncheck (pinned `@v1.11.0`) | recommended |
+
+Security scans run only on pull requests; `Main` does not repeat them.
+The Go tests need PostgreSQL but not LocalStack (verified with S3/SQS
+endpoints pointed at a closed port), so CI starts only the `postgres` service.
+
+**No PR plan.** Pull requests never get an OIDC token. Any role that can run
+`tofu plan` can read the state file and Lambda configuration, which hold
+`AUTH_SECRET`, and a same-repository PR can edit the workflow it runs. The
+production plan runs in `Main` and is checked by the destructive-change guard
+before anything is applied. To preview a plan for an unmerged branch, an
+administrator runs `mise run build:all && mise run deploy:plan` locally.
+
+Vignettes (`scripts/vignettes`) are not in CI: they need the full local stack
+(API, workers, LocalStack, Vite dev server), Chrome, and bootstrapped bot
+accounts. Run them locally for UI changes.
+
+## Main: verify, build, deploy, release
+
+`Main` runs on every push to `main`. One run at a time (`concurrency:
+production`, never cancelled). If several merges land during a run, GitHub keeps
+only the newest pending run; it contains the earlier commits, so nothing is lost.
+
+1. **`Verify main`** and **`Build artifacts`** run in parallel. `Verify main`
+   repeats `mise run check` because the ruleset does not require branches to be
+   up to date and rebase merges create new commits, so the merged tree was never
+   tested as a whole. `Build artifacts` uploads `dist/*.zip` and `web/dist`.
+2. **`Deploy production`** (environment `production`, deploy role via OIDC)
+   ships exactly those artifacts:
+   - `deploy:plan`: `tofu plan -out=tfplan` (+ `tfplan.json`).
+   - `deploy:guard`: fails before anything changes if the plan deletes or
+     replaces a stateful resource (DSQL, S3 bucket, SQS queue, CloudFront
+     distribution, Route 53 zone, ACM certificate, SES identity, log groups,
+     `random_password`/`random_id`, and any KMS, Cognito, DynamoDB, RDS, or
+     Secrets Manager resource).
+   - `db:migrate:production`: embedded, additive schema migrations on DSQL.
+   - `deploy:apply`: applies the saved plan exactly as guarded.
+   - `deploy:web:sync`: S3 sync of `web/dist` and a CloudFront invalidation.
+   - `deploy:smoke`: `/` returns 200 and `/api/v1/healthz` returns 204, with retries.
+3. **`Release`** runs only after a successful deploy, so a tag means "live in
+   production". `release:publish` computes `convco version --bump`. If no
+   `feat`/`fix`/`perf`/`security`/breaking commit landed since the last tag, or
+   the tag already exists, it skips with a message. Otherwise it creates the
+   annotated `vX.Y.Z` tag, pushes it, and creates the GitHub release with notes
+   for that version only.
+
+A failed deploy is not tagged; the next successful run tags everything since
+the last release. Re-running a failed `Release` job is safe.
+
+### Manual runs
+
+`gh workflow run main.yml --ref main` re-runs the whole pipeline (for example,
+after a transient failure). Inputs:
+
+- `plan_only=true`: verify, build, plan, and guard only (no migrate, apply, web
+  sync, or release). Use this to preview the production plan, for example
+  after changing `MICUP_BUDGET_PROJECT_FILTER`.
+- `allow_destructive`: the destructive override. Only the exact text
+  `destroy stateful resources` sets `ALLOW_DESTRUCTIVE=true` for the guard;
+  anything else leaves the guard on. Use it only after reviewing the blocked
+  run's plan and taking backups; prefer a `plan_only=true` run first.
+
+Locally, `mise run deploy:production` runs `build:all` then the same
+`deploy:ship` steps (plan, guard, migrate, apply, web sync, smoke) with your
+credentials; `ALLOW_DESTRUCTIVE=true` overrides the guard there too.
+
+## Catalogs
+
+`Catalogs` runs both refreshes in parallel every Wednesday at 06:00 UTC in the
+`production` environment: `mise run reference:update` (vendor reference
+dictionary) and `mise run reference:youtube` (KaraokeNerds YouTube creators).
+Both read the bucket and distribution from `tofu output`; dispatch with
+`catalog=reference|youtube|all` to run one. They publish only under
+`reference/`, which web deploys exclude.
+
+## Caching
+
+`.github/actions/setup` installs the pinned mise toolchain (mise-action caches
+it) and restores the Go module cache, a per-job Go build cache, and the npm
+download cache. Only `main` runs save caches; pull requests restore them
+read-only, so PRs start warm without filling the 10 GB repository cache.
 
 ## Pre-commit gate
 
 Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.yml` runs two jobs in parallel on every commit:
 
-- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages with `-race` against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 40 seconds.
+- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:actions` (actionlint over workflows), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages with `-race` against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 30–40 seconds warm. CI's `Verify application` runs the same task.
 - `mise run lint:sonar`: SonarQube CLI over staged files. The secrets scan is local and blocks the commit. Code-quality analysis needs network, `sonar auth login`, and a Sonar Vortex subscription on the SonarCloud org; when unavailable it skips with a message and never blocks. Set `SONAR_BLOCK=1` to also block on new quality issues. The CLI is pinned in `.mise.toml`.
 
 `test` needs local PostgreSQL, which `db:up` starts on `127.0.0.1:5434` (override with `MICUP_PG_PORT`); see [local simulation](LOCAL_PRODUCTION_SIMULATION.md#postgresql-host-port).
@@ -79,23 +147,24 @@ Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.
 ## Conventional commits
 
 Use `convco commit` locally to create commits, and `mise run release:check` to
-validate them. Convco maps `feat` to a minor release, `fix` to a patch release,
-and breaking changes to a major release. Chores, CI, documentation, tests, and
-refactors appear as non-version-bumping changes by default.
+validate them. Convco maps `feat` to a minor release; `fix`, `perf`, and
+`security` to a patch release; and breaking changes to a major release. `build`,
+`chore`, `ci`, `docs`, `refactor`, `style`, and `test` do not bump the version,
+so merging only those deploys without a new tag.
 
 Three pre-existing nonconforming commits are retained as historical record, so
-CI validates only each pull request or push range. The first release workflow
-uses commit `922e623` as the baseline until the first `v*` release tag exists;
-after that it validates changes since the latest release tag.
+CI validates only each pull request range. Preview the next release locally with
+`mise run release:publish --dry-run`.
 
 ## Pull request protection
 
-Create a GitHub ruleset for `main` that requires the `CI` checks:
-`Verify application`, `Validate conventional commits`, `Validate infrastructure`,
-and `Security scans`. Require at least one review and require branches to be current
-before merging. Do not grant pull-request runs `id-token: write` or write permissions, and do
-not trust the `pull_request` OIDC subject in any AWS role. A same-repository
-pull request can change the workflow it runs, and even read-only AWS access
-exposes Terraform state and Lambda environment secrets such as `AUTH_SECRET`.
-Only the protected `production` environment may obtain deploy credentials; the
-read-only plan role is limited to `main`.
+The `Protect main` ruleset requires one approving review (plus code-owner
+review), linear history with rebase merges, and these status checks:
+`Verify application`, `Validate conventional commits`, and
+`Validate infrastructure`. It does not require branches to be up to date, which
+is why `Main` re-runs `check`. `Build` and `Security scans` run on every PR but
+are not required until they are added to the ruleset.
+
+Do not grant pull-request runs `id-token: write` or write permissions, and do
+not trust the `pull_request` OIDC subject in any AWS role. Only the `production`
+environment (deployments from `main`) may obtain deploy credentials.

@@ -14,7 +14,9 @@ MicUp.live solves the "binder problem" for local KJs by turning messy local medi
 | 💻 [**Local Production Simulation**](./docs/LOCAL_PRODUCTION_SIMULATION.md) | Zero-cost offline simulation with PostgreSQL 16, LocalStack, and SAM Lambda emulation. |
 | 📋 [**Tasks & Roadmap**](./TASKS.md) | Active priorities, open roadmap items, and explicit non-goals. |
 | 🚨 [**Production Runbook**](./RUNBOOK.md) | Deployment, logs, incident recovery, and release rollbacks. |
-| 🤖 [**Agent & Contributor Guide**](./AGENTS.md) | Development workflows, mise task commands, code style, and test conventions. |
+| 🤖 [**Agent Rules**](./AGENTS.md) | Terse hard rules, testing, pre-commit gate, and verification table for agents and contributors. |
+| 🤝 [**Contributing**](./docs/CONTRIBUTING.md) | Working on a change, reading order, and evidence reporting. |
+| 🔁 [**CI/CD & mise tasks**](./docs/CI_CD.md) | Workflows, pre-commit gate, task authoring, and releases. |
 | 🎨 [**Branding & Design System Guide**](./docs/BRANDING_GUIDE.md) | Brand essence, "Stage Obsidian & Neon Spotlight" design system, logo anatomy, typography, and copywriting guidelines. |
 
 ## The Vision: "Easy Sharing & Live Stage Control"
@@ -85,6 +87,41 @@ The backend uses PostgreSQL 16 locally (`micup-postgres` on `127.0.0.1:5432` via
 ### Database Tests
 
 Run `mise run test` (or `mise run ci:verify` for the full local verification suite). `mise run test` ensures local PostgreSQL 16 (`micup-postgres` on `127.0.0.1:5432`) is running via `mise run pg:up` and runs the full Go test suite against `DATABASE_URL` in ~8s. Run `mise run test:postgres` to execute only the `internal/store/postgres` and `internal/store/backend` test packages.
+
+### Common Commands
+
+```bash
+mise install
+mise tasks ls                  # List all available tasks
+mise run python:install        # Python dependencies in the mise-managed .venv
+mise run db:up                 # Local PostgreSQL 16 (alias: mise run pg:up)
+mise run local:up              # Full local emulator setup (PostgreSQL 16 + LocalStack)
+mise run dev                   # Backend
+mise run web:dev               # Frontend
+mise run test:packages         # All Go package tests against local PostgreSQL 16
+mise run test:postgres         # PostgreSQL store & backend tests only
+mise run test                  # Full backend test suite (~8s against local PostgreSQL 16)
+mise run test:all              # Backend + frontend test suites
+mise run check                 # Fast pre-commit gate (see docs/CI_CD.md)
+mise run check:fitness
+mise run openapi:check
+```
+
+Use `mise exec -- <command>` when the shell has not loaded repository tool versions/environment.
+
+### Pre-commit Gate
+
+Run `mise install` and `mise exec -- lefthook install` after cloning. The hook runs `mise run check` and `mise run lint:sonar` in parallel. See [CI/CD](docs/CI_CD.md#pre-commit-gate).
+
+### Testing Notes
+
+- **Only contract tests survive in the repository.** Persistent tests verify observable behavior promised to a user (KJ host, singer, or API consumer): Playwright browser vignettes, HTTP/router/API contract tests, and real PostgreSQL persistence/concurrency contract tests.
+- **Unit tests can be temporary.** Fine-grained unit tests (mock-DOM component tests, internal helper tests) are useful during TDD or debugging. Name them `*_local_test.go`, `*.local.test.js`, or `*.local.test.jsx` (gitignored), or `rm` them once the work is complete and the user-facing contract checks pass. Do not commit temporary TDD tests that mirror implementation details instead of user promises.
+- For bugs, add a focused contract-level regression that shows the old failure through user-visible behavior. Existing passing suites need not be repeated without new edits or unresolved evidence.
+- `internal/store/postgres` integration tests skip when `DATABASE_URL` is unset; a passing run with skipped integration tests is not persistence evidence.
+- Local PostgreSQL 16 is persistent and loopback-only (`127.0.0.1:5432`); S3/SQS/SES workflows also use LocalStack (`127.0.0.1:4566`). See [local simulation](docs/LOCAL_PRODUCTION_SIMULATION.md).
+- If a test stalls, diagnose connectivity and use a bounded `-timeout` on a focused test before launching another full suite. Report blocked checks honestly. Do not use `local:reset` or remove persistent volumes merely to make tests pass.
+- The fitness script (`mise run check:fitness`) enforces OpenAPI sync, design tokens, Go formatting, vet, and the checked-in maintainability hotspot baseline (`scripts/hotspot-baseline.json` via `scripts/check-hotspots.py`). Tracked baseline ceilings, untracked files exceeding `default_max_lines` (600), and missing exception metadata (`owner`, `removal_condition`) fail the check; files in the warning band (501–600 lines) emit non-blocking advisory warnings. Do not silently raise baseline limits to make checks pass.
 
 ## License
 

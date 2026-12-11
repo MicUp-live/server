@@ -7,7 +7,7 @@ Three workflows:
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `CI` (`ci.yml`) | pull request | Proves the change is shippable. No AWS credentials. |
+| `CI` (`ci.yml`) | pull request | Proves the change is shippable. Only `Plan infrastructure` gets AWS credentials, and only the read-only plan role. |
 | `Main` (`main.yml`) | push to `main` (+ manual) | Verify, build, deploy to production, then tag/release. |
 | `Catalogs` (`catalogs.yml`) | Wednesdays 06:00 UTC (+ manual) | Refresh the reference and YouTube catalogs on the CDN. |
 
@@ -17,7 +17,8 @@ deployed to production**, and it is tagged when its commits warrant a version.
 ## One-time AWS and GitHub setup
 
 The account-level project at `../aws-accounts/micup-production` owns the S3
-state bucket, GitHub OIDC provider, and GitHub deployment role. Apply it first
+state bucket, GitHub OIDC provider, the GitHub deployment role, and the
+read-only pull-request plan role. Apply it first
 with your administrator credentials:
 
 ```bash
@@ -33,39 +34,65 @@ access. The deploy role trusts only the `environment:production` OIDC subject.
 
 In GitHub, the `production` environment allows deployments from `main` only and
 holds the `AWS_DEPLOY_ROLE_ARN` variable (optional: `MICUP_BUDGET_PROJECT_FILTER`).
+The `AWS_PLAN_ROLE_ARN` variable is a repository variable, not an environment
+variable, because the plan role is only for pull requests.
 It has **no required reviewers**: merging the PR is the approval. Adding
 reviewers would pause every `Main` run (and the weekly catalogs) until approved.
 
 ## Pull requests: `CI`
 
-All jobs run in parallel with read-only `contents` permission; a new push
-cancels the previous run.
+The first five jobs run in parallel with read-only `contents` permission, and
+`Plan infrastructure` follows `Build`; a new push cancels the previous run.
 
 | Job | Runs | Required |
 | --- | --- | --- |
 | `Verify application` | `mise run check`: fitness (OpenAPI drift, tokens, gofmt, `go vet`, hotspots), shellcheck, actionlint, `tofu fmt`, `tofu validate`, Go tests with `-race` against PostgreSQL 16 (compose), web tests | yes |
 | `Validate conventional commits` | `release:check` on the PR range, plus a release preview in the job summary (the version and notes `Main` will publish) | yes |
 | `Validate infrastructure` | `tofu fmt`, offline `tofu validate`, trivy IaC scan (HIGH/CRITICAL; exceptions in `.trivyignore`) | yes |
-| `Build` | `mise run build:all`: production web bundle and the reproducible linux/arm64 Lambda zips | recommended |
+| `Build` | `mise run build:all`: production web bundle and the reproducible linux/arm64 Lambda zips; uploads `dist/*.zip` (1-day retention) for `Plan infrastructure` | recommended |
 | `Security scans` | govulncheck (pinned `@v1.11.0`) | recommended |
+| `Plan infrastructure` | After `Build`, same-repository PRs only: read-only `tofu plan -lock=false` with the hardened plan role, then `deploy:guard`, with plan counts in the job summary | no |
 
 Security scans run only on pull requests; `Main` does not repeat them.
 The Go tests need PostgreSQL but not LocalStack (verified with S3/SQS
 endpoints pointed at a closed port), so CI starts only the `postgres` service.
 
-**No PR plan (yet).** Pull requests never get an OIDC token. Any role that can
-run `tofu plan` can read the state file and Lambda configuration, and a
-same-repository PR can edit the workflow it runs. Phase 2A of the
-[SSM cutover](../RUNBOOK.md#ssm-cutover-one-time) removes the last secret
-(`AUTH_SECRET`) from the Lambda environment and the current state; SSM
-parameters are not managed by OpenTofu. Once it is live and the hardened plan
-role in `aws-accounts` is applied (same-repository `pull_request` trust only;
-denies `ssm:GetParameter*`, `secretsmanager:GetSecretValue`, `kms:Decrypt`,
-and reads of old state object versions, which still hold the old value),
-Phase 2B adds the PR plan job. The
-production plan runs in `Main` and is checked by the destructive-change guard
-before anything is applied. To preview a plan for an unmerged branch, an
-administrator runs `mise run build:all && mise run deploy:plan` locally.
+### Plan infrastructure
+
+`Plan infrastructure` (Phase 2B of the [SSM cutover](../RUNBOOK.md#ssm-cutover-one-time))
+shows what merging a PR would change in production, and fails the PR early if
+that change would destroy stateful resources.
+
+- **Same-repository PRs only.** It runs only when
+  `github.event.pull_request.head.repo.full_name == github.repository` and the
+  actor is not Dependabot. PRs from forks get no OIDC token from GitHub, so the
+  job is skipped rather than failed; fork PRs are still gated by the other
+  checks. Never add a `pull_request_target` workflow that assumes this role.
+- **Least privilege.** It is the only PR job with `id-token: write`. It assumes
+  `micup-production-github-actions-plan` through `vars.AWS_PLAN_ROLE_ARN`. That
+  role trusts only this repository's `pull_request` OIDC subject (not `main`,
+  which uses the deploy role), cannot write to AWS or the state bucket, and
+  denies `ssm:GetParameter*`, `secretsmanager:*SecretValue`, `kms:Decrypt`,
+  reads of any state object except the current server state, reads of old
+  state object versions, and application data reads (DSQL, DynamoDB items,
+  logs, SQS messages). This is safe only because no secret values live in
+  OpenTofu state or Lambda environment variables: `AUTH_SECRET` is an SSM
+  `SecureString` that OpenTofu never manages.
+- **Same artifacts as the deploy.** It downloads the `dist/*.zip` files that
+  `Build` produced, so the plan hashes the same Lambda code the merge would
+  ship.
+- **Read-only plan.** `mise run deploy:plan --no-lock` runs
+  `tofu plan -lock=false`, because the role cannot write the S3 lock file.
+  `Main` keeps the default locking. The binary plan and `tfplan.json` stay on
+  the runner and are deleted at the end of the job; they are never uploaded.
+- **Guard.** `mise run deploy:guard` inspects the saved plan and fails the PR
+  check if it deletes or replaces a stateful resource, with the blocked
+  resources listed in the log and job summary. It also writes the plan's
+  create/update/replace/delete/forget counts to the job summary. There is no
+  override on pull requests; a deliberate destructive change uses the manual
+  `Main` override after merge.
+- `Main` still plans again at deploy time against the merged tree and current
+  state, so the PR plan is a preview, not the plan that gets applied.
 
 Vignettes (`scripts/vignettes`) are not in CI: they need the full local stack
 (API, workers, LocalStack, Vite dev server), Chrome, and bootstrapped bot
@@ -174,6 +201,9 @@ review), linear history with rebase merges, and these status checks:
 is why `Main` re-runs `check`. `Build` and `Security scans` run on every PR but
 are not required until they are added to the ruleset.
 
-Do not grant pull-request runs `id-token: write` or write permissions, and do
-not trust the `pull_request` OIDC subject in any AWS role. Only the `production`
-environment (deployments from `main`) may obtain deploy credentials.
+Only `Plan infrastructure` gets `id-token: write` on pull requests, and only to
+assume the read-only plan role, which trusts only this repository's
+`pull_request` OIDC subject. Do not grant any other pull-request job
+`id-token: write`, do not give pull-request runs write permissions, and never
+trust `pull_request` in the deploy role. Only the `production` environment
+(deployments from `main`) may obtain deploy credentials.

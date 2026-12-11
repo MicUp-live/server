@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Plan production infrastructure into infra/tfplan (+ infra/tfplan.json) from prebuilt dist/ artifacts"
+#MISE description="Plan production infrastructure into infra/tfplan (+ infra/tfplan.json) from prebuilt dist/ artifacts (--no-lock or TOFU_LOCK=false for read-only plans)"
 #MISE depends=["tofu:init"]
 set -euo pipefail
 
@@ -12,5 +12,22 @@ for zip in lambda catalog-worker import-worker compaction-dispatcher catalog-gc 
   fi
 done
 
-tofu -chdir=infra plan -input=false -no-color -compact-warnings -out=tfplan "$@"
+# Read-only mode for credentials that cannot write the S3 lock file (the
+# pull-request plan role): TOFU_LOCK=false or --no-lock adds -lock=false.
+# Default (main deploys, local runs) keeps OpenTofu's normal state locking.
+lock_args=()
+plan_args=()
+if [[ "${TOFU_LOCK:-true}" == "false" ]]; then
+  lock_args=(-lock=false)
+fi
+for arg in "$@"; do
+  if [[ "$arg" == "--no-lock" ]]; then
+    lock_args=(-lock=false)
+  else
+    plan_args+=("$arg")
+  fi
+done
+
+tofu -chdir=infra plan -input=false -no-color -compact-warnings -out=tfplan \
+  ${lock_args[@]+"${lock_args[@]}"} ${plan_args[@]+"${plan_args[@]}"}
 tofu -chdir=infra show -json tfplan > infra/tfplan.json

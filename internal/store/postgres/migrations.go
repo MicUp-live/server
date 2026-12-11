@@ -124,34 +124,50 @@ func (s *Store) applyMigrationFiles(ctx context.Context, fsys fs.FS, dir string)
 	if err != nil {
 		return report, err
 	}
-	// Verify every recorded checksum before executing anything so a modified
-	// migration fails the run without applying later ones.
-	for _, f := range files {
-		if rec, ok := recorded[f.version]; ok && rec != f.checksum {
-			return report, &ChecksumMismatchError{Version: f.version, Recorded: rec, Actual: f.checksum}
-		}
+	if err := verifyRecordedChecksums(files, recorded); err != nil {
+		return report, err
 	}
 	for _, f := range files {
 		if _, ok := recorded[f.version]; ok {
 			report.Skipped = append(report.Skipped, f.version)
 			continue
 		}
-		for _, stmt := range splitSQLStatements(f.sql) {
-			if s.dsqlMode {
-				stmt = rewriteForDSQL(stmt)
-			}
-			if _, err := s.pool.Exec(ctx, stmt); err != nil {
-				return report, fmt.Errorf("exec migration %s (%s): %w", f.version, truncateSQL(stmt), err)
-			}
-		}
-		if _, err := s.pool.Exec(ctx,
-			`INSERT INTO schema_migrations (version, checksum, applied_at) VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING`,
-			f.version, f.checksum, s.currentTime()); err != nil {
-			return report, fmt.Errorf("record migration %s: %w", f.version, err)
+		if err := s.applyMigrationFile(ctx, f); err != nil {
+			return report, err
 		}
 		report.Applied = append(report.Applied, f.version)
 	}
 	return report, nil
+}
+
+// verifyRecordedChecksums fails on the first recorded migration whose file
+// content changed, before anything is executed, so later migrations never run.
+func verifyRecordedChecksums(files []migrationFile, recorded map[string]string) error {
+	for _, f := range files {
+		if rec, ok := recorded[f.version]; ok && rec != f.checksum {
+			return &ChecksumMismatchError{Version: f.version, Recorded: rec, Actual: f.checksum}
+		}
+	}
+	return nil
+}
+
+// applyMigrationFile runs one migration's statements, each alone for Aurora
+// DSQL, then records it in a separate statement.
+func (s *Store) applyMigrationFile(ctx context.Context, f migrationFile) error {
+	for _, stmt := range splitSQLStatements(f.sql) {
+		if s.dsqlMode {
+			stmt = rewriteForDSQL(stmt)
+		}
+		if _, err := s.pool.Exec(ctx, stmt); err != nil {
+			return fmt.Errorf("exec migration %s (%s): %w", f.version, truncateSQL(stmt), err)
+		}
+	}
+	if _, err := s.pool.Exec(ctx,
+		`INSERT INTO schema_migrations (version, checksum, applied_at) VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING`,
+		f.version, f.checksum, s.currentTime()); err != nil {
+		return fmt.Errorf("record migration %s: %w", f.version, err)
+	}
+	return nil
 }
 
 // recordedChecksums returns version -> checksum; a missing table means nothing is recorded yet.

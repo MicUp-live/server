@@ -64,6 +64,19 @@ run = [
 description = "Verify public OpenAPI assets match canonical docs/openapi.yaml without drift"
 run = [{ task = "openapi:sync --check" }]
 
+[tasks.check]
+description = "Run fast pre-commit gates in parallel (fitness, shellcheck, tofu fmt, infra validate, Go and frontend unit tests; excludes builds, vignettes, Sonar)"
+run = [
+  { tasks = [
+    "check:fitness",
+    "lint:shell",
+    "lint:tofu-fmt",
+    "ci:infra:validate",
+    "test",
+    "web:test",
+  ] },
+]
+
 [tasks."check:all"]
 description = "Verify fitness checks, tests, and production build readiness"
 depends = ["check:fitness", "build:all"]

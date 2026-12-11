@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Run shellcheck on the bash mise task scripts"
+set -euo pipefail
+
+# Python and other interpreter tasks share the directory; lint only bash ones.
+mapfile -d '' -t scripts < <(find mise-tasks -type f -print0)
+bash_scripts=()
+for script in "${scripts[@]}"; do
+  if head -n1 "${script}" | grep -q 'bash'; then
+    bash_scripts+=("${script}")
+  fi
+done
+
+exec shellcheck --shell=bash "${bash_scripts[@]}"

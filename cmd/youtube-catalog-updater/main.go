@@ -6,7 +6,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -14,8 +14,10 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/karaokenerds"
+	"micup.live/server/internal/logging"
 )
 
 type runConfig struct {
@@ -42,9 +44,7 @@ func run(ctx context.Context, cfg runConfig) error {
 		return fmt.Errorf("refusing S3 publish when -max-pages=%d (>0); use -dry-run or -bucket \"\" with -out-dir", cfg.MaxPages)
 	}
 	start := time.Now()
-	logf := func(format string, args ...any) {
-		log.Printf(format, args...)
-	}
+	logf := logging.Logf(logging.FromContext(ctx), slog.LevelInfo)
 
 	manifest, catalogs, err := karaokenerds.FetchCreatorCatalogs(ctx, karaokenerds.FetchOptions{
 		BaseURL:   cfg.BaseURL,
@@ -94,18 +94,19 @@ func run(ctx context.Context, cfg runConfig) error {
 	for _, c := range catalogs {
 		totalTracks += len(c.Tracks)
 	}
-	log.Printf("completed youtube-catalog-updater: creators=%d tracks=%d elapsed=%v",
-		len(catalogs), totalTracks, time.Since(start).Round(time.Millisecond))
+	logging.FromContext(ctx).Info("completed youtube catalog update",
+		"creators", len(catalogs), "tracks", totalTracks, "elapsed", time.Since(start).Round(time.Millisecond))
 	return nil
 }
 
 func main() {
+	logging.Init("youtube-catalog-updater")
 	ctx := context.Background()
 
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		bucket := envOrDefault("REFERENCE_S3_BUCKET", os.Getenv("CATALOG_ASSET_BUCKET"))
 		if bucket == "" {
-			log.Fatal("youtube-catalog-updater: REFERENCE_S3_BUCKET or CATALOG_ASSET_BUCKET is required")
+			logging.Fatal("REFERENCE_S3_BUCKET or CATALOG_ASSET_BUCKET is required")
 		}
 		cfg := runConfig{
 			Bucket:                   bucket,
@@ -116,7 +117,7 @@ func main() {
 			DryRun:                   os.Getenv("DRY_RUN") == "true",
 		}
 		lambda.Start(func(ctx context.Context) error {
-			return run(ctx, cfg)
+			return run(logging.WithInvocation(ctx), cfg)
 		})
 		return
 	}
@@ -144,6 +145,6 @@ func main() {
 		DryRun:                   *dryRun,
 	}
 	if err := run(ctx, cfg); err != nil {
-		log.Fatal(err)
+		logging.Fatal("youtube-catalog-updater failed", "error", err)
 	}
 }

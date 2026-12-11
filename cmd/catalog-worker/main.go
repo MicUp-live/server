@@ -10,7 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -22,6 +22,7 @@ import (
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 	"micup.live/server/internal/store/backend"
@@ -97,11 +98,13 @@ func initRuntime(ctx context.Context) (*workerRuntime, error) {
 }
 
 func (w *workerRuntime) handle(ctx context.Context, event events.SQSEvent) error {
+	ctx = logging.WithInvocation(ctx)
 	for _, record := range event.Records {
 		var job catalog.BuildJob
 		if err := json.Unmarshal([]byte(record.Body), &job); err != nil {
 			return fmt.Errorf("decode catalog job: %w", err)
 		}
+		ctx := logging.With(ctx, "message_id", record.MessageId, "songbook_id", job.SongbookID)
 		var err error
 		if job.Compaction {
 			_, err = w.runner.CompactSongbook(ctx, job.SongbookID)
@@ -111,6 +114,7 @@ func (w *workerRuntime) handle(ctx context.Context, event events.SQSEvent) error
 			_, err = w.runner.CompactSongbook(ctx, job.SongbookID)
 		}
 		if err != nil {
+			logging.FromContext(ctx).Error("catalog job failed", "compaction", job.Compaction, "error", err)
 			return err
 		}
 	}
@@ -118,11 +122,12 @@ func (w *workerRuntime) handle(ctx context.Context, event events.SQSEvent) error
 }
 
 func main() {
+	logging.Init("catalog-worker")
 	ctx := context.Background()
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		rt, err := initRuntime(ctx)
 		if err != nil {
-			log.Fatalf("catalog-worker: init runtime: %v", err)
+			logging.Fatal("init runtime", "error", err)
 		}
 		lambda.Start(rt.handle)
 		return
@@ -139,13 +144,13 @@ func main() {
 
 	rt, err := initRuntime(ctx)
 	if err != nil {
-		log.Fatalf("init runner: %v", err)
+		logging.Fatal("init runner", "error", err)
 	}
 	defer rt.db.Close()
 
 	if *poll {
 		if rt.sqsQueue == "" {
-			log.Fatal("CATALOG_BUILD_QUEUE_URL is required to poll")
+			logging.Fatal("CATALOG_BUILD_QUEUE_URL is required to poll")
 		}
 		awsCfg, err := awsclient.Load(ctx, awsclient.Config{
 			Region:      rt.cfg.AWSRegion,
@@ -154,26 +159,26 @@ func main() {
 			SESEndpoint: rt.cfg.SESEndpoint,
 		})
 		if err != nil {
-			log.Fatalf("load aws config: %v", err)
+			logging.Fatal("load aws config", "error", err)
 		}
 		sqsc := awsclient.NewSQS(awsCfg, rt.cfg.SQSEndpoint)
-		log.Println("catalog-worker: polling SQS for catalog build jobs...")
+		slog.Info("polling SQS for catalog build jobs")
 		if err := awsclient.PollSQS(ctx, sqsc, rt.sqsQueue, "catalog-worker", rt.handle); err != nil {
-			log.Fatalf("poll SQS: %v", err)
+			logging.Fatal("poll SQS", "error", err)
 		}
 		return
 	}
 
-	log.Printf("Starting catalog compaction for songbook %s...", *songbookID)
+	slog.Info("starting catalog compaction", "songbook_id", *songbookID)
 	version, err := rt.runner.CompactSongbook(ctx, *songbookID)
 	if err != nil {
-		log.Fatalf("compact songbook %s failed: %v", *songbookID, err)
+		logging.Fatal("compact songbook failed", "songbook_id", *songbookID, "error", err)
 	}
 	if version == nil {
-		log.Printf("No pending catalog changes for songbook %s.", *songbookID)
+		slog.Info("no pending catalog changes", "songbook_id", *songbookID)
 		return
 	}
-	log.Printf("Success! Catalog version %s is ready (%d songs, prefix: %s)", version.ID, version.SongCount, version.AssetPrefix)
+	slog.Info("catalog version is ready", "songbook_id", *songbookID, "catalog_version_id", version.ID, "song_count", version.SongCount, "asset_prefix", version.AssetPrefix)
 }
 
 type manifestRef struct {
@@ -236,11 +241,11 @@ func checkExistingImportJob(ctx context.Context, runner *catalog.Runner, client 
 		return nil, false, nil
 	}
 	if job.Status == models.ImportJobCompleted {
-		log.Printf("catalog-worker: import %s already completed; skipping manifest build", ref.jobID)
+		logging.FromContext(ctx).Info("import already completed; skipping manifest build", "job_id", ref.jobID)
 		return nil, true, deleteSourceManifest(ctx, client, ref, "delete completed source manifest")
 	}
 	if job.Status == models.ImportJobFailed {
-		log.Printf("catalog-worker: import %s is terminal failed; skipping manifest build", ref.jobID)
+		logging.FromContext(ctx).Info("import is terminal failed; skipping manifest build", "job_id", ref.jobID)
 		return nil, true, deleteSourceManifest(ctx, client, ref, "delete failed source manifest")
 	}
 	return job, false, nil
@@ -320,13 +325,13 @@ func resolveCatalogGeneration(ctx context.Context, runner *catalog.Runner, store
 func handleManifestBuildError(ctx context.Context, runner *catalog.Runner, client s3ManifestAPI, ref manifestRef, err error) error {
 	switch {
 	case errors.Is(err, store.ErrImportJobAlreadyCompleted):
-		log.Printf("catalog-worker: import %s already completed; acknowledging redelivery", ref.jobID)
+		logging.FromContext(ctx).Info("import already completed; acknowledging redelivery", "job_id", ref.jobID)
 		return deleteSourceManifest(ctx, client, ref, "delete completed source manifest")
 	case errors.Is(err, store.ErrImportJobTerminal):
-		log.Printf("catalog-worker: import %s is terminal failed; discarding", ref.jobID)
+		logging.FromContext(ctx).Warn("import is terminal failed; discarding", "job_id", ref.jobID)
 		return deleteSourceManifest(ctx, client, ref, "delete failed source manifest")
 	case errors.Is(err, store.ErrPublicationSuperseded):
-		log.Printf("catalog-worker: import %s for songbook %s was superseded by newer catalog publication; marking failed", ref.jobID, ref.songbookID)
+		logging.FromContext(ctx).Warn("import was superseded by newer catalog publication; marking failed", "job_id", ref.jobID, "songbook_id", ref.songbookID)
 		if runner.Imports != nil {
 			if failErr := runner.Imports.FailImportJob(ctx, ref.jobID, "import superseded by newer catalog publication"); failErr != nil {
 				return fmt.Errorf("record import job supersession: %w", failErr)

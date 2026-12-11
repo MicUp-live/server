@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -16,6 +15,8 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -219,7 +220,7 @@ func (h *PasskeyHandler) RegisterOptions(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	log.Printf("[PASSKEY] Began registration: user=%s session=%s", meta.UserID, sessionID)
+	logging.FromContext(r.Context()).Info("began passkey registration", "category", "passkey", "user_id", meta.UserID, "session_id", sessionID)
 	writeAuthJSON(w, http.StatusOK, map[string]interface{}{
 		"session_id": sessionID,
 		"options":    creation,
@@ -285,9 +286,9 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log.Printf("[PASSKEY] Passkey registered: cred=%s name=%q user=%s", pk.ID, pk.FriendlyName, targetUser.ID)
+	logging.FromContext(r.Context()).Info("passkey registered", "category", "passkey", "passkey_id", pk.ID, "user_id", targetUser.ID)
 	if isNewUser && targetUser.Email != "" {
-		h.authHandler.SendVerificationEmailSafe(h.authHandler.publicBaseURL(r), targetUser)
+		h.authHandler.SendVerificationEmailSafe(r.Context(), h.authHandler.publicBaseURL(r), targetUser)
 	}
 	// Issue login session
 	h.authHandler.WriteSession(w, r, targetUser, http.StatusOK)
@@ -436,7 +437,7 @@ func (h *PasskeyHandler) LoginOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[PASSKEY] Began login ceremony: session=%s email=%q", sessionID, email)
+	logging.FromContext(r.Context()).Info("began passkey login ceremony", "category", "passkey", "session_id", sessionID)
 	writeAuthJSON(w, http.StatusOK, map[string]interface{}{
 		"session_id": sessionID,
 		"options":    assertion,
@@ -466,7 +467,7 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 
 	parsedResponse, err := protocol.ParseCredentialRequestResponse(r)
 	if err != nil {
-		log.Printf("[PASSKEY WARN] ParseCredentialRequestResponse failed: %v", err)
+		logging.FromContext(r.Context()).Warn("failed to parse passkey assertion response", "category", "passkey", "error", err)
 		writeAuthError(w, http.StatusBadRequest, fmt.Sprintf("invalid assertion response: %v", err))
 		return
 	}
@@ -494,7 +495,7 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 
 	credential, err := validatePasskeyAssertion(h.getWebAuthn(r), wUser, sessionData, parsedResponse)
 	if err != nil {
-		log.Printf("[PASSKEY WARN] Login verification failed: %v", err)
+		logging.FromContext(r.Context()).Warn("passkey login verification failed", "category", "passkey", "error", err)
 		writeAuthError(w, http.StatusUnauthorized, fmt.Sprintf("passkey verification failed: %v", err))
 		return
 	}
@@ -509,12 +510,12 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("[PASSKEY WARN] Record passkey use failed: %v", err)
+		logging.FromContext(r.Context()).Warn("failed to record passkey use", "category", "passkey", "error", err)
 		writeAuthError(w, http.StatusInternalServerError, "failed to record passkey login")
 		return
 	}
 
-	log.Printf("[PASSKEY] Login verified: cred=%s user=%s (%s)", matched.ID, user.ID, user.DisplayName)
+	logging.FromContext(r.Context()).Info("passkey login verified", "category", "passkey", "passkey_id", matched.ID, "user_id", user.ID)
 	h.authHandler.WriteSession(w, r, user, http.StatusOK)
 }
 
@@ -618,7 +619,7 @@ func (h *PasskeyHandler) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[PASSKEY] Revoked passkey %s for user %s", id, user.ID)
+	logging.FromContext(r.Context()).Info("passkey revoked", "category", "passkey", "passkey_id", id, "user_id", user.ID)
 	writeAuthJSON(w, http.StatusOK, map[string]bool{"deleted": true})
 }
 

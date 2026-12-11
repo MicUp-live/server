@@ -5,13 +5,15 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
+
+	"micup.live/server/internal/logging"
 )
 
 // SongbookInvitationEmail contains the details needed to deliver a songbook collaboration invitation.
@@ -41,18 +43,21 @@ func NewLogSender() *LogSender {
 }
 
 func (s *LogSender) SendVerificationEmail(_ context.Context, toEmail, displayName, verifyURL string) error {
-	log.Printf("[EMAIL] Verification link for %s <%s>: %s", displayName, toEmail, verifyURL)
+	// Development-only transport: the link is the whole point, so it is logged.
+	slog.Info("verification email (log transport)", "category", "email", "to", toEmail, "display_name", displayName, "url", verifyURL)
 	return nil
 }
 
 func (s *LogSender) SendPasswordResetEmail(_ context.Context, toEmail, displayName, resetURL string) error {
-	log.Printf("[EMAIL] Password reset link for %s <%s>: %s", displayName, toEmail, resetURL)
+	slog.Info("password reset email (log transport)", "category", "email", "to", toEmail, "display_name", displayName, "url", resetURL)
 	return nil
 }
 
 func (s *LogSender) SendSongbookInvitationEmail(_ context.Context, msg SongbookInvitationEmail) error {
-	log.Printf("[EMAIL] Songbook invitation for %s (%s by %s, edit=%v, host=%v, expires=%s): %s",
-		msg.ToEmail, msg.SongbookName, msg.InviterName, msg.CanEditCatalog, msg.CanHostShows, msg.ExpiresAt.UTC().Format(time.RFC3339), msg.AcceptURL)
+	slog.Info("songbook invitation email (log transport)", "category", "email",
+		"to", msg.ToEmail, "songbook_name", msg.SongbookName, "inviter_name", msg.InviterName,
+		"can_edit_catalog", msg.CanEditCatalog, "can_host_shows", msg.CanHostShows,
+		"expires_at", msg.ExpiresAt.UTC().Format(time.RFC3339), "url", msg.AcceptURL)
 	return nil
 }
 
@@ -103,11 +108,11 @@ func (s *SESSender) SendVerificationEmail(ctx context.Context, toEmail, displayN
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		log.Printf("[EMAIL WARN] Failed to send verification email via SES to %s: %v", toEmail, err)
+		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "verification", "error", err)
 		return fmt.Errorf("send email via ses: %w", err)
 	}
 
-	log.Printf("[EMAIL] Successfully sent verification email to %s", toEmail)
+	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "verification")
 	return nil
 }
 
@@ -141,11 +146,11 @@ func (s *SESSender) SendPasswordResetEmail(ctx context.Context, toEmail, display
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		log.Printf("[EMAIL WARN] Failed to send password reset email via SES to %s: %v", toEmail, err)
+		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "password_reset", "error", err)
 		return fmt.Errorf("send password reset email via ses: %w", err)
 	}
 
-	log.Printf("[EMAIL] Successfully sent password reset email to %s", toEmail)
+	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "password_reset")
 	return nil
 }
 
@@ -179,11 +184,11 @@ func (s *SESSender) SendSongbookInvitationEmail(ctx context.Context, msg Songboo
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		log.Printf("[EMAIL WARN] Failed to send songbook invitation email via SES to %s: %v", msg.ToEmail, err)
+		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "songbook_invitation", "error", err)
 		return fmt.Errorf("send songbook invitation email via ses: %w", err)
 	}
 
-	log.Printf("[EMAIL] Successfully sent songbook invitation email to %s", msg.ToEmail)
+	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "songbook_invitation")
 	return nil
 }
 

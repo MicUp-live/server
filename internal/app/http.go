@@ -1,11 +1,15 @@
 package app
 
 import (
-	"log"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/logging"
 )
 
 // NewHTTPServer configures the local and container HTTP server.
@@ -45,31 +49,59 @@ func (lrw *loggingResponseWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// loggingMiddleware records incoming requests, response status, duration, and client details.
+// loggingMiddleware attaches a request-scoped logger (request_id, method, path)
+// to the request context and records one access line per request. Handlers
+// retrieve the logger with logging.FromContext(r.Context()).
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		lrw := &loggingResponseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-		next.ServeHTTP(lrw, r)
-		duration := time.Since(start).Round(time.Microsecond)
-
 		// Query strings can carry one-time verification and cancellation tokens.
 		// Log only the route, never caller-provided query values.
-		path := r.URL.Path
+		logger := logging.FromContext(r.Context()).With(
+			"request_id", requestID(r.Context()),
+			"method", r.Method,
+			"path", r.URL.Path,
+		)
+		r = r.WithContext(logging.WithLogger(r.Context(), logger))
 
-		clientIP := clientIP(r)
+		lrw := &loggingResponseWriter{ResponseWriter: w, statusCode: http.StatusOK}
+		next.ServeHTTP(lrw, r)
 
-		switch {
-		case lrw.statusCode >= 500:
-			log.Printf("[HTTP ERROR] %d %-6s %s (%s) from %s", lrw.statusCode, r.Method, path, duration, clientIP)
-		case lrw.statusCode >= 400:
-			log.Printf("[HTTP WARN]  %d %-6s %s (%s) from %s", lrw.statusCode, r.Method, path, duration, clientIP)
-		default:
-			if path != "/healthz" {
-				log.Printf("[HTTP]       %d %-6s %s (%s) from %s", lrw.statusCode, r.Method, path, duration, clientIP)
-			}
-		}
+		logRequest(r.Context(), logger, r.URL.Path, lrw.statusCode, time.Since(start), clientIP(r))
 	})
+}
+
+// logRequest emits the access line: error for 5xx, warn for 4xx, and info
+// otherwise (health checks stay quiet unless they fail).
+func logRequest(ctx context.Context, logger *slog.Logger, path string, status int, elapsed time.Duration, client string) {
+	level := slog.LevelInfo
+	switch {
+	case status >= http.StatusInternalServerError:
+		level = slog.LevelError
+	case status >= http.StatusBadRequest:
+		level = slog.LevelWarn
+	}
+	if level == slog.LevelInfo && path == "/healthz" {
+		return
+	}
+	logger.Log(ctx, level, "http request",
+		"status", status,
+		"duration_ms", float64(elapsed.Microseconds())/1000,
+		"client_ip", client,
+	)
+}
+
+// requestID returns the Lambda invocation ID when running in AWS, or a random
+// ID locally so every request log line can still be correlated.
+func requestID(ctx context.Context) string {
+	if id := logging.LambdaRequestID(ctx); id != "" {
+		return id
+	}
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return "unknown"
+	}
+	return hex.EncodeToString(buf[:])
 }
 
 const (

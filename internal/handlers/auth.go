@@ -8,15 +8,16 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
 	"micup.live/server/internal/auth"
 	"micup.live/server/internal/email"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -121,12 +122,12 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	user := &models.User{ID: newID(), Email: email, DisplayName: displayName, PasswordHash: string(passwordHash), IsHost: isHost}
 	if err := h.Store.CreateUser(r.Context(), user); err != nil {
-		log.Printf("[AUTH ERROR] failed to create user %s: %v", email, err)
+		logging.FromContext(r.Context()).Error("failed to create user", "category", "auth", "error", err)
 		writeAuthError(w, http.StatusConflict, "email is already registered")
 		return
 	}
-	log.Printf("[AUTH] Registered new account: id=%s email=%s host=%t", user.ID, user.Email, user.IsHost)
-	h.SendVerificationEmailSafe(h.publicBaseURL(r), user)
+	logging.FromContext(r.Context()).Info("registered new account", "category", "auth", "user_id", user.ID, "is_host", user.IsHost)
+	h.SendVerificationEmailSafe(r.Context(), h.publicBaseURL(r), user)
 	h.WriteSession(w, r, user, http.StatusCreated)
 }
 
@@ -140,11 +141,11 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.Store.GetUserByEmail(r.Context(), normalizeEmail(req.Email))
 	if err != nil || user == nil || user.Deleting || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
-		log.Printf("[AUTH WARN] Failed login attempt for email=%s", req.Email)
+		logging.FromContext(r.Context()).Warn("failed login attempt", "category", "auth")
 		writeAuthError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
-	log.Printf("[AUTH] User logged in: id=%s email=%s", user.ID, user.Email)
+	logging.FromContext(r.Context()).Info("user logged in", "category", "auth", "user_id", user.ID)
 	h.WriteSession(w, r, user, http.StatusOK)
 }
 
@@ -164,11 +165,11 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	tokenHash := hashToken(refreshToken)
 	user, err := h.Store.ConsumeAuthSession(r.Context(), tokenHash)
 	if err != nil || user == nil || user.Deleting {
-		log.Printf("[AUTH WARN] Failed session refresh: %v", err)
+		logging.FromContext(r.Context()).Warn("failed session refresh", "category", "auth", "error", err)
 		writeAuthError(w, http.StatusUnauthorized, "invalid refresh token")
 		return
 	}
-	log.Printf("[AUTH] Session refreshed for user: id=%s", user.ID)
+	logging.FromContext(r.Context()).Info("session refreshed", "category", "auth", "user_id", user.ID)
 	h.WriteSession(w, r, user, http.StatusOK)
 }
 
@@ -210,7 +211,7 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	if !h.saveProfileUpdate(w, r, user, &updatedUser, emailChanged) {
 		return
 	}
-	log.Printf("[AUTH] Profile updated: id=%s name=%q email=%q host=%t", updatedUser.ID, updatedUser.DisplayName, updatedUser.Email, updatedUser.IsHost)
+	logging.FromContext(r.Context()).Info("profile updated", "category", "auth", "user_id", updatedUser.ID, "is_host", updatedUser.IsHost)
 	writeAuthJSON(w, http.StatusOK, &updatedUser)
 }
 
@@ -255,7 +256,7 @@ func applyPasswordUpdate(updated *models.User, password *string) (int, string) {
 func (h *AuthHandler) saveProfileUpdate(w http.ResponseWriter, r *http.Request, current, updated *models.User, emailChanged bool) bool {
 	if emailChanged {
 		if err := h.Store.ChangeUserEmail(r.Context(), current.ID, current.Email, updated.Email, updated); err != nil {
-			log.Printf("[AUTH ERROR] Failed changing email for user %s: %v", current.ID, err)
+			logging.FromContext(r.Context()).Error("failed changing email", "category", "auth", "user_id", current.ID, "error", err)
 			if errors.Is(err, store.ErrAccountDeleting) {
 				writeAuthError(w, http.StatusUnauthorized, "invalid access token")
 				return false
@@ -263,11 +264,11 @@ func (h *AuthHandler) saveProfileUpdate(w http.ResponseWriter, r *http.Request, 
 			writeAuthError(w, http.StatusConflict, "an account with this email already exists")
 			return false
 		}
-		h.SendVerificationEmailSafe(h.publicBaseURL(r), updated)
+		h.SendVerificationEmailSafe(r.Context(), h.publicBaseURL(r), updated)
 		return true
 	}
 	if err := h.Store.UpdateUser(r.Context(), updated); err != nil {
-		log.Printf("[AUTH ERROR] Failed updating profile for user %s: %v", current.ID, err)
+		logging.FromContext(r.Context()).Error("failed updating profile", "category", "auth", "user_id", current.ID, "error", err)
 		if errors.Is(err, store.ErrAccountDeleting) {
 			writeAuthError(w, http.StatusUnauthorized, "invalid access token")
 			return false
@@ -282,11 +283,11 @@ func (h *AuthHandler) saveProfileUpdate(w http.ResponseWriter, r *http.Request, 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	user := UserFromContext(r.Context())
 	if err := h.Store.DeleteAuthSessionsForUser(r.Context(), user.ID); err != nil {
-		log.Printf("[AUTH ERROR] Failed logout for user %s: %v", user.ID, err)
+		logging.FromContext(r.Context()).Error("failed logout", "category", "auth", "user_id", user.ID, "error", err)
 		writeAuthError(w, http.StatusInternalServerError, "unable to end session")
 		return
 	}
-	log.Printf("[AUTH] User logged out: id=%s", user.ID)
+	logging.FromContext(r.Context()).Info("user logged out", "category", "auth", "user_id", user.ID)
 	h.clearRefreshCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -311,7 +312,7 @@ func (h *AuthHandler) RequestEmailVerification(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	h.SendVerificationEmailSafe(h.publicBaseURL(r), user)
+	h.SendVerificationEmailSafe(r.Context(), h.publicBaseURL(r), user)
 	writeAuthJSON(w, http.StatusOK, map[string]string{"message": "verification email sent"})
 }
 
@@ -331,7 +332,7 @@ func (h *AuthHandler) ConfirmEmailVerification(w http.ResponseWriter, r *http.Re
 
 	claims, err := h.parseVerificationToken(token)
 	if err != nil {
-		log.Printf("[AUTH WARN] invalid or expired verification token: %v", err)
+		logging.FromContext(r.Context()).Warn("invalid or expired verification token", "category", "auth", "error", err)
 		writeAuthError(w, http.StatusBadRequest, "invalid or expired verification link")
 		return
 	}
@@ -339,20 +340,20 @@ func (h *AuthHandler) ConfirmEmailVerification(w http.ResponseWriter, r *http.Re
 	ctx := r.Context()
 	user, err := h.Store.GetUser(ctx, claims.UserID)
 	if err != nil || user == nil || user.Deleting {
-		log.Printf("[AUTH WARN] user %s not found or deleting during verification: %v", claims.UserID, err)
+		logging.FromContext(r.Context()).Warn("user not found or deleting during verification", "category", "auth", "user_id", claims.UserID, "error", err)
 		writeAuthError(w, http.StatusNotFound, "user account not found")
 		return
 	}
 
 	if normalizeEmail(user.Email) != normalizeEmail(claims.Email) {
-		log.Printf("[AUTH WARN] verification token email mismatch: token=%s user=%s", claims.Email, user.Email)
+		logging.FromContext(r.Context()).Warn("verification token email mismatch", "category", "auth", "user_id", user.ID)
 		writeAuthError(w, http.StatusBadRequest, "verification token is no longer valid for this email")
 		return
 	}
 
 	user.EmailVerified = true
 	if err := h.Store.UpdateUser(ctx, user); err != nil {
-		log.Printf("[AUTH ERROR] failed to update email_verified status for %s: %v", user.ID, err)
+		logging.FromContext(r.Context()).Error("failed to update email_verified status", "category", "auth", "user_id", user.ID, "error", err)
 		if errors.Is(err, store.ErrAccountDeleting) {
 			writeAuthError(w, http.StatusNotFound, "user account not found")
 			return
@@ -361,7 +362,7 @@ func (h *AuthHandler) ConfirmEmailVerification(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	log.Printf("[AUTH] Email verified successfully: user=%s email=%s", user.ID, user.Email)
+	logging.FromContext(r.Context()).Info("email verified", "category", "auth", "user_id", user.ID)
 	writeAuthJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "Email verified successfully!",
 		"user":    user,
@@ -396,7 +397,7 @@ func (h *AuthHandler) RequestPasswordReset(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := h.PasswordReset.RequestPasswordReset(r.Context(), email, h.publicBaseURL(r), h.EmailSender); err != nil {
-		log.Printf("[AUTH ERROR] password reset delivery failed: %v", err)
+		logging.FromContext(r.Context()).Error("password reset delivery failed", "category", "auth", "error", err)
 	}
 
 	writeAuthJSON(w, http.StatusOK, successResp)
@@ -428,7 +429,7 @@ func (h *AuthHandler) ConfirmPasswordReset(w http.ResponseWriter, r *http.Reques
 		} else if errors.Is(err, auth.ErrShortPassword) || errors.Is(err, auth.ErrLongPassword) {
 			writeAuthError(w, http.StatusBadRequest, err.Error())
 		} else {
-			log.Printf("[AUTH ERROR] password reset failed: %v", err)
+			logging.FromContext(r.Context()).Error("password reset failed", "category", "auth", "error", err)
 			writeAuthError(w, http.StatusInternalServerError, "failed to update password")
 		}
 		return

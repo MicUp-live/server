@@ -197,7 +197,7 @@ Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`i
   2. *Builder reclamation*: If a host re-imports or builds a songbook matching the identical content hash, `catalog.Builder` detects the abandoned `deleting` version with expired lease, reclaims it via `ReclaimCatalogVersion` (resetting status to `building`), rebuilds and re-uploads all assets fresh to a new disjoint epoch prefix (`catalogs/epochs/<id>/<token>`), and publishes the songbook.
   3. *Stale worker fencing*: A delayed or zombie worker holding an old lease token cannot delete the `catalog_versions` record once another worker has reclaimed the reservation.
 - **Operational diagnosis**:
-  - Filter `/aws/lambda/micup-production-catalog-gc` logs for `[GC ERROR]` or candidate unreferenced catalogs.
+  - Filter `/aws/lambda/micup-production-catalog-gc` logs for `level = "ERROR"` or `msg` containing `candidate` (unreferenced catalogs, orphan prefixes, imports).
   - To inspect candidates without deletion, run `go run ./cmd/catalog-gc --dry-run=true`.
   - To trigger cleanup after verifying storage health, run `go run ./cmd/catalog-gc --dry-run=false`.
 
@@ -212,7 +212,7 @@ Songbook imports follow a durable dispatch and worker processing protocol. If an
    - Reaching the attempt limit (`maxAttempts = 5`) does NOT delete the job or manifest. Reaching an attempt limit cannot prove no message was delivered (e.g. SQS accepted the message before network timeout).
    - The job remains safely in `pending` or `queued` status with its source manifest preserved in S3 and its record intact, omitted from normal dispatch to prevent runaway SQS loops.
    - The reconciler logs high-priority alert warnings in `/aws/lambda/micup-production-import-reconciler`:
-     `ALERT: <N> jobs have reached attempt limit (5) and require operator attention`.
+     an `ERROR` record with `alert = true` and `msg = "import jobs reached attempt limit and require operator attention"` (fields `count`, `max_attempts`), followed by one `ERROR` record per job (`job_id`, `songbook_id`, `attempts`, `job_error`).
 3. **Operator Inspection & Recovery**:
    - **List exhausted jobs**: Run `go run ./cmd/import-reconciler --list-exhausted` to inspect all jobs that reached the attempt limit, showing job IDs, songbook IDs, attempt counts, and recorded error strings.
    - **Reset exhausted job for retry**: Run `go run ./cmd/import-reconciler --reset-job <job-id>` to clear the error, reset dispatch attempts to 0, and clear claim tokens. The next reconciler run (or direct invocation) will re-attempt dispatch cleanly.
@@ -228,12 +228,12 @@ Account deletion (`DELETE /api/v1/auth/me`) is a multi-step cascade that immedia
    - Never clear `deleting = true` or restore revoked credentials (`password_hash`, `auth_epoch`, passkeys, or sessions) to recover an interrupted deletion.
    - Any interrupted-request access token fallback must validate explicitly captured initiating authority (`claims.AuthEpoch == user.DeletionAuthEpoch`). Access tokens revoked before deletion (such as pre-password-reset tokens) are strictly rejected (`401`).
 2. **Caller-Driven Retry (`X-Deletion-Token`)**:
-   - When `DELETE /api/v1/auth/me` fails after `BeginAccountDeletion`, the API logs `[PRIVACY ERROR]` with the failing step and returns HTTP 500 with `X-Deletion-Token` and JSON `{detail, step, deleting: true, deletion_token}`.
+   - When `DELETE /api/v1/auth/me` fails after `BeginAccountDeletion`, the API logs an `ERROR` record with `category = "privacy"` and the failing step and returns HTTP 500 with `X-Deletion-Token` and JSON `{detail, step, deleting: true, deletion_token}`.
    - The browser SPA (`web/src/api/client.js`) or API caller can immediately retry `DELETE /api/v1/auth/me` (`{"confirm":"DELETE"}`) with `X-Deletion-Token` (or `Authorization: Bearer <deletion_token>`) without needing an active session, password, or passkey.
    - Owned songbook `catalog_version_id`s are persisted on the user record in `pending_catalog_versions` before any songbook is deleted. Each catalog reservation allocates an exclusive per-attempt lease token and time-bounded lease (`LeaseExpiresAt`). Concurrent retries or stale workers never share execution authority; shared catalog versions referenced by other hosts remain protected (`ErrCatalogVersionInUse`), and active builds or reclaimed catalogs remain safe from stale deleters.
    - Repeated `DELETE /api/v1/auth/me` requests after completion return `204 No Content`.
 3. **Operator Inspection & Entry-Point Recovery**:
-   - Filter `/aws/lambda/micup-production-api` logs for `[PRIVACY ERROR]` to inspect the `user_id` and failing `step`.
+   - Filter `/aws/lambda/micup-production-api` logs for `category = "privacy"` and `level = "ERROR"` to inspect the `user_id` and failing step.
    - Incomplete deletions remain marked in the `users` table with `deleting = true`, `deletion_started_at`, `deletion_step`, `deletion_error`, and `pending_catalog_versions` (discoverable via strongly consistent scan `AuthStore.ListDeletingUsers`).
    - The operator tool `cmd/catalog-gc` provides concrete CLI entry points for inspection and recovery:
      - **Inspect deleting accounts**:
@@ -260,6 +260,23 @@ controls.
 - API logs: `/aws/lambda/micup-production-api`
 - Catalog worker logs: `/aws/lambda/micup-production-catalog-worker`
 - Cost budget: `micup-production-cost-guardrail`
+
+Every Go Lambda and CLI logs through `log/slog` (`internal/logging`). In Lambda
+the output is one JSON object per line, so CloudWatch Logs Insights can filter
+on fields; locally it is readable `key=value` text. Set `LOG_LEVEL`
+(`debug`, `info` (default), `warn`, `error`) and `LOG_FORMAT` (`json` or `text`)
+on a function to change that. Every record carries `service`, `level`, `msg`,
+and `time`. API access lines (`msg = "http request"`) add `request_id` (the
+Lambda invocation ID), `method`, `path` (never the query string), `status`,
+`duration_ms`, and `client_ip`; queue workers add `request_id`, `message_id`,
+`songbook_id`, or `job_id`. Logs identify people by `user_id`, never by email.
+Example Logs Insights query for API failures:
+
+```text
+fields @timestamp, level, msg, path, status, request_id
+| filter level = "ERROR"
+| sort @timestamp desc
+```
 
 The $5 monthly budget covers account-wide spend by default. To scope it to
 `Project=MicUp`, have a billing administrator activate the `Project` cost

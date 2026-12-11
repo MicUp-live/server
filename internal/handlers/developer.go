@@ -8,12 +8,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -95,7 +96,7 @@ func (h *DeveloperHandler) CreateKey(w http.ResponseWriter, r *http.Request) {
 		key.ExpiresAt = time.Now().UTC().Add(time.Duration(*req.ExpiresInDays) * 24 * time.Hour)
 	}
 	if err := h.store.CreateDeveloperKey(r.Context(), rawKey, key); err != nil {
-		log.Printf("[DEVKEY ERROR] failed to create key for user %s: %v", user.ID, err)
+		logging.FromContext(r.Context()).Error("failed to create developer key", "category", "devkey", "user_id", user.ID, "error", err)
 		http.Error(w, "unable to create key", http.StatusInternalServerError)
 		return
 	}
@@ -104,7 +105,7 @@ func (h *DeveloperHandler) CreateKey(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unable to load created key", http.StatusInternalServerError)
 		return
 	}
-	log.Printf("[DEVKEY] created key %q for user %s", name, user.ID)
+	logging.FromContext(r.Context()).Info("developer key created", "category", "devkey", "key_id", loaded.ID, "user_id", user.ID)
 	writeDeveloperJSON(w, http.StatusCreated, models.KeyResponse{DeveloperKey: *loaded, RawKey: rawKey})
 }
 
@@ -223,7 +224,7 @@ func (h *DeveloperHandler) RequireScope(scope string, next http.HandlerFunc) htt
 		}
 		// Scope reports deliberately contain no raw token, key prefix, or other
 		// credential material.
-		log.Printf("[DEVKEY SCOPE REPORT] would deny scope=%s owner=%s", scope, key.OwnerID)
+		logging.FromContext(r.Context()).Warn("developer key scope report: would deny", "category", "devkey", "scope", scope, "owner_id", key.OwnerID, "key_id", key.ID)
 		next.ServeHTTP(w, r)
 	}
 }
@@ -245,9 +246,9 @@ func hasDeveloperScope(key *models.DeveloperKey, required string) bool {
 // fail writes a structured JSON error and logs it with the appropriate severity.
 func (h *DeveloperHandler) fail(w http.ResponseWriter, status int, msg, ref string) {
 	if status >= 500 {
-		log.Printf("[DEVKEY ERROR] %d %s", status, msg)
+		slog.Error("developer request failed", "category", "devkey", "status", status, "detail", msg)
 	} else if status >= 400 {
-		log.Printf("[DEVKEY WARN] %d %s ref=%s", status, msg, ref)
+		slog.Warn("developer request rejected", "category", "devkey", "status", status, "detail", msg, "ref", ref)
 	}
 	writeDeveloperJSON(w, status, map[string]string{"detail": msg})
 }
@@ -303,6 +304,6 @@ func writeDeveloperJSON(w http.ResponseWriter, status int, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(value); err != nil {
-		log.Printf("[DEVKEY ERROR] failed to encode response: %v", err)
+		slog.Error("failed to encode developer response", "category", "devkey", "error", err)
 	}
 }

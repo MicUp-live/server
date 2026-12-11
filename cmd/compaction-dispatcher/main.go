@@ -3,13 +3,15 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 
 	"github.com/aws/aws-lambda-go/lambda"
+
 	"micup.live/server/internal/awsclient"
 	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/store/backend"
 )
 
@@ -46,6 +48,7 @@ func initRuntime(ctx context.Context) (*dispatcherRuntime, error) {
 }
 
 func (d *dispatcherRuntime) handle(ctx context.Context) error {
+	ctx = logging.WithInvocation(ctx)
 	books, err := d.db.ListSongbooks(ctx)
 	if err != nil {
 		return err
@@ -59,25 +62,27 @@ func (d *dispatcherRuntime) handle(ctx context.Context) error {
 			if err := d.queue.Enqueue(ctx, catalog.BuildJob{SongbookID: book.ID, Compaction: true}); err != nil {
 				return err
 			}
+			logging.FromContext(ctx).Info("enqueued catalog compaction", "songbook_id", book.ID)
 		}
 	}
 	return nil
 }
 
 func main() {
+	logging.Init("compaction-dispatcher")
 	ctx := context.Background()
 	rt, err := initRuntime(ctx)
 	if err != nil {
-		log.Fatalf("compaction-dispatcher: init runtime: %v", err)
+		logging.Fatal("init runtime", "error", err)
 	}
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		lambda.Start(rt.handle)
 		return
 	}
 	defer rt.db.Close()
-	log.Println("Starting catalog compaction check...")
+	slog.Info("starting catalog compaction check")
 	if err := rt.handle(ctx); err != nil {
-		log.Fatalf("compaction failed: %v", err)
+		logging.Fatal("compaction failed", "error", err)
 	}
-	log.Println("Compaction check completed successfully.")
+	slog.Info("catalog compaction check completed")
 }

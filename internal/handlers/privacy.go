@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"micup.live/server/internal/account"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -88,7 +88,7 @@ func (h *PrivacyHandler) ExportData(w http.ResponseWriter, r *http.Request) {
 			writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		log.Printf("[PRIVACY ERROR] Failed to export user data for user %s: %v", user.ID, err)
+		logging.FromContext(r.Context()).Error("failed to export user data", "category", "privacy", "user_id", user.ID, "error", err)
 		writeAuthError(w, http.StatusInternalServerError, "failed to export user data")
 		return
 	}

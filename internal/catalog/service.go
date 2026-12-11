@@ -6,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
 	"micup.live/server/internal/importjob"
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -564,7 +565,7 @@ func (s *Service) ReconcileUndispatchedJobs(ctx context.Context, maxAttempts int
 					!errors.Is(recErr, store.ErrImportJobTerminal) {
 					errs = append(errs, fmt.Errorf("record dispatch error for job %s: %w", target.ID, recErr))
 				}
-				log.Printf("reconcile: failed to record dispatch error for job %s: %v", target.ID, recErr)
+				logging.FromContext(ctx).Error("failed to record import dispatch error", "job_id", target.ID, "error", recErr)
 			}
 			continue
 		}
@@ -574,7 +575,7 @@ func (s *Service) ReconcileUndispatchedJobs(ctx context.Context, maxAttempts int
 				!errors.Is(confErr, store.ErrImportJobTerminal) {
 				errs = append(errs, fmt.Errorf("confirm dispatch for job %s: %w", target.ID, confErr))
 			}
-			log.Printf("reconcile: failed to confirm dispatch for job %s: %v", target.ID, confErr)
+			logging.FromContext(ctx).Error("failed to confirm import dispatch", "job_id", target.ID, "error", confErr)
 		}
 		reconciled++
 	}

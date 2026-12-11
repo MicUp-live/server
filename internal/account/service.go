@@ -5,11 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"time"
 
+	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -294,7 +294,7 @@ func (s *Service) DeleteAccount(ctx context.Context, user *models.User) error {
 		return errors.New("user is required")
 	}
 
-	log.Printf("[PRIVACY] Initiating permanent account deletion for user: id=%s email=%s", user.ID, user.Email)
+	logging.FromContext(ctx).Info("initiating permanent account deletion", "category", "privacy", "user_id", user.ID)
 
 	catalogVersionsToPurge := mergeCatalogVersionIDs(user.PendingCatalogVersions, nil)
 
@@ -346,7 +346,7 @@ func (s *Service) DeleteAccount(ctx context.Context, user *models.User) error {
 		return err
 	}
 
-	log.Printf("[PRIVACY] Successfully purged user account: id=%s", user.ID)
+	logging.FromContext(ctx).Info("purged user account", "category", "privacy", "user_id", user.ID)
 	return nil
 }
 

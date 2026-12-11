@@ -36,7 +36,8 @@ services:
       POSTGRES_USER: micup
       POSTGRES_PASSWORD: micup-local-password
     ports:
-      - "127.0.0.1:5432:5432"
+      # Host port defaults to 5434 (MICUP_PG_PORT); container port stays 5432.
+      - "127.0.0.1:${MICUP_PG_PORT:-5434}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

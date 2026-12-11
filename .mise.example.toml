@@ -13,7 +13,10 @@ watchexec = "2.5.1"
 [env]
 APP_ENV="development"
 STORE_BACKEND="postgres"
-DATABASE_URL="postgres://micup:micup-local-password@127.0.0.1:5432/micup?sslmode=disable"
+# Local PostgreSQL host port. Dedicated to MicUp so it never clashes with
+# other projects on 5432. Override by exporting MICUP_PG_PORT in the shell.
+MICUP_PG_PORT = "{{ get_env(name='MICUP_PG_PORT', default='5434') }}"
+DATABASE_URL = "postgres://micup:micup-local-password@127.0.0.1:{{ env.MICUP_PG_PORT }}/micup?sslmode=disable"
 AWS_REGION="us-east-2"
 AWS_EC2_METADATA_DISABLED="true"
 S3_ENDPOINT="http://127.0.0.1:4566"

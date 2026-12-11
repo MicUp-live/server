@@ -82,11 +82,11 @@ mise run web:dev
 Mise creates and activates the ignored `.venv` for `mise run` and `mise exec`.
 OpenAPI and fitness tasks install the pinned Python dependencies automatically.
 
-The backend uses PostgreSQL 16 locally (`micup-postgres` on `127.0.0.1:5432` via `DATABASE_URL`) and Amazon Aurora DSQL in production (`POSTGRES_DSQL_MODE=true` with IAM token auth via `aws-sdk-go-v2/feature/dsql/auth`, zero static passwords, and no VPC required). LocalStack supplies local S3, SQS, and classic SES APIs, while AWS SAM runs the Lambda entrypoints and event envelopes in Docker. Application email uses the log transport locally because LocalStack Community does not emulate SESv2. All local service ports are loopback-only and use local/dummy credentials; no AWS account or cloud resources are required. See [Local production simulation](docs/LOCAL_PRODUCTION_SIMULATION.md).
+The backend uses PostgreSQL 16 locally (`micup-postgres` on `127.0.0.1:5434` via `DATABASE_URL`; host port configurable with `MICUP_PG_PORT`) and Amazon Aurora DSQL in production (`POSTGRES_DSQL_MODE=true` with IAM token auth via `aws-sdk-go-v2/feature/dsql/auth`, zero static passwords, and no VPC required). LocalStack supplies local S3, SQS, and classic SES APIs, while AWS SAM runs the Lambda entrypoints and event envelopes in Docker. Application email uses the log transport locally because LocalStack Community does not emulate SESv2. All local service ports are loopback-only and use local/dummy credentials; no AWS account or cloud resources are required. See [Local production simulation](docs/LOCAL_PRODUCTION_SIMULATION.md).
 
 ### Database Tests
 
-Run `mise run test` (or `mise run ci:verify` for the full local verification suite). `mise run test` ensures local PostgreSQL 16 (`micup-postgres` on `127.0.0.1:5432`) is running via `mise run pg:up` and runs the full Go test suite against `DATABASE_URL` in ~8s. Run `mise run test:postgres` to execute only the `internal/store/postgres` and `internal/store/backend` test packages.
+Run `mise run test` (or `mise run ci:verify` for the full local verification suite). `mise run test` ensures local PostgreSQL 16 (`micup-postgres` on `127.0.0.1:5434`) is running via `mise run pg:up` and runs the full Go test suite against `DATABASE_URL` in ~8s. Run `mise run test:postgres` to execute only the `internal/store/postgres` and `internal/store/backend` test packages.
 
 ### Common Commands
 
@@ -119,7 +119,7 @@ Run `mise install` and `mise exec -- lefthook install` after cloning. The hook r
 - **Unit tests can be temporary.** Fine-grained unit tests (mock-DOM component tests, internal helper tests) are useful during TDD or debugging. Name them `*_local_test.go`, `*.local.test.js`, or `*.local.test.jsx` (gitignored), or `rm` them once the work is complete and the user-facing contract checks pass. Do not commit temporary TDD tests that mirror implementation details instead of user promises.
 - For bugs, add a focused contract-level regression that shows the old failure through user-visible behavior. Existing passing suites need not be repeated without new edits or unresolved evidence.
 - `internal/store/postgres` integration tests skip when `DATABASE_URL` is unset; a passing run with skipped integration tests is not persistence evidence.
-- Local PostgreSQL 16 is persistent and loopback-only (`127.0.0.1:5432`); S3/SQS/SES workflows also use LocalStack (`127.0.0.1:4566`). See [local simulation](docs/LOCAL_PRODUCTION_SIMULATION.md).
+- Local PostgreSQL 16 is persistent and loopback-only (`127.0.0.1:5434`, override with `MICUP_PG_PORT`); S3/SQS/SES workflows also use LocalStack (`127.0.0.1:4566`). See [local simulation](docs/LOCAL_PRODUCTION_SIMULATION.md).
 - If a test stalls, diagnose connectivity and use a bounded `-timeout` on a focused test before launching another full suite. Report blocked checks honestly. Do not use `local:reset` or remove persistent volumes merely to make tests pass.
 - The fitness script (`mise run check:fitness`) enforces OpenAPI sync, design tokens, Go formatting, vet, and the checked-in maintainability hotspot baseline (`scripts/hotspot-baseline.json` via `scripts/check-hotspots.py`). Tracked baseline ceilings, untracked files exceeding `default_max_lines` (600), and missing exception metadata (`owner`, `removal_condition`) fail the check; files in the warning band (501–600 lines) emit non-blocking advisory warnings. Do not silently raise baseline limits to make checks pass.
 

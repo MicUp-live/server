@@ -36,6 +36,11 @@ Restrict manual deployment and release workflows to maintainers.
   and `main` pushes alike, with no cloud access: it initializes OpenTofu with
   `-backend=false` and runs `tofu validate`, so it needs no OIDC token or
   `production` environment.
+- `CI` also has a `Security scans` job that runs `mise run lint:security`:
+  shellcheck, govulncheck (pinned `go run ...@v1.11.0`), and trivy
+  (pinned `trivy@0.77.0`) over `infra` for HIGH/CRITICAL misconfigurations.
+  These scans need network access, so they are CI-only and not part of the
+  pre-commit `check`. Justified trivy exceptions live in `.trivyignore`.
 - `CI` also has a `Plan infrastructure` job that runs only on pushes to `main`,
   never on pull requests. Only that job requests `id-token: write`. It assumes
   the read-only plan role in the `AWS_PLAN_ROLE_ARN` repository variable, whose
@@ -60,7 +65,7 @@ Restrict manual deployment and release workflows to maintainers.
 
 Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.yml` runs two jobs in parallel on every commit:
 
-- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 40 seconds.
+- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages with `-race` against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 40 seconds.
 - `mise run lint:sonar`: SonarQube CLI over staged files. The secrets scan is local and blocks the commit. Code-quality analysis needs network, `sonar auth login`, and a Sonar Vortex subscription on the SonarCloud org; when unavailable it skips with a message and never blocks. Set `SONAR_BLOCK=1` to also block on new quality issues. The CLI is pinned in `.mise.toml`.
 
 `test` needs local PostgreSQL, which `db:up` starts on `127.0.0.1:5434` (override with `MICUP_PG_PORT`); see [local simulation](LOCAL_PRODUCTION_SIMULATION.md#postgresql-host-port).
@@ -85,8 +90,9 @@ after that it validates changes since the latest release tag.
 
 ## Pull request protection
 
-Create a GitHub ruleset for `main` that requires the three `CI` checks:
-`Verify application`, `Validate conventional commits`, and `Validate
+Create a GitHub ruleset for `main` that requires the `CI` checks:
+`Verify application`, `Validate conventional commits`, `Validate infrastructure`,
+and `Security scans`, and
 infrastructure`. Require at least one review and require branches to be current
 before merging. Do not grant pull-request runs `id-token: write` or write permissions, and do
 not trust the `pull_request` OIDC subject in any AWS role. A same-repository

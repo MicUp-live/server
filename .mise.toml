@@ -1,7 +1,7 @@
 [tools]
 aws = { version = "2.36.19", symlink_bins = "true" }
 aws-sam = "1.166.2"
-go = "1.26.0"
+go = "1.26.12"
 node = "22"
 python = "3.14"
 opentofu = "1.12.6"
@@ -81,6 +81,10 @@ run = [
     "web:test",
   ] },
 ]
+
+[tasks."lint:security"]
+description = "Run security scans: shellcheck, govulncheck, and trivy IaC (network-backed; runs in CI)"
+run = [{ tasks = ["lint:shell", "lint:vuln", "lint:iac"] }]
 
 [tasks."check:all"]
 description = "Verify fitness checks, tests, and production build readiness"

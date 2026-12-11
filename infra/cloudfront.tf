@@ -18,7 +18,7 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 resource "aws_cloudfront_function" "spa_rewrite" {
   name    = "micup-${var.environment}-spa-rewrite"
   runtime = "cloudfront-js-2.0"
-  comment = "Canonical redirects (www, /index.html, /docs, /docs/help), Help Center index rewrite, SPA fallback"
+  comment = "Canonical redirects (www, /index.html, /why/, /docs), prerendered / and /why, Help Center rewrite, SPA fallback"
   publish = true
   code    = file("${path.module}/functions/spa-rewrite.js")
 }

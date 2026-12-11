@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
+import { prerenderPlugin } from './scripts/prerender-plugin.js'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), prerenderPlugin()],
   server: {
     host: '127.0.0.1',
     port: 3000,

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test 'src/**/*.test.js'",
+    "test": "node --test 'src/**/*.test.js' 'scripts/**/*.test.js'",
     "check:tokens": "node scripts/check-tokens.js",
     "preview": "vite preview"
   },
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.2",
+    "preact-render-to-string": "^6.8.4",
     "vite": "^7.3.1"
   }
 }

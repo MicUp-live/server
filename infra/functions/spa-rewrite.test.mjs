@@ -57,8 +57,28 @@ test('help pages, assets and files pass through untouched', () => {
   }
 })
 
+test('/ and /why are served from their prerendered pages without a redirect', () => {
+  assert.equal(run('/').uri, '/home/index.html')
+  assert.equal(run('/why').uri, '/why/index.html')
+  assert.equal(run('/why', { qs: { utm: { value: 'x' } } }).uri, '/why/index.html')
+})
+
+test('/why aliases redirect to the canonical /why', () => {
+  for (const uri of ['/why/', '/why/index.html']) {
+    assert.equal(redirectOf(run(uri)), 'https://micup.live/why', uri)
+  }
+  assert.equal(redirectOf(run('/why/', { qs: { a: { value: '1' } } })), 'https://micup.live/why?a=1')
+  assert.equal(redirectOf(run('/why/', { host: 'www.micup.live' })), 'https://micup.live/why')
+  assert.equal(redirectOf(run('/why/index.html', { host: 'www.micup.live' })), 'https://micup.live/why')
+})
+
+test('the prerendered home file is an alias of /', () => {
+  assert.equal(redirectOf(run('/home/index.html')), 'https://micup.live/')
+  assert.equal(redirectOf(run('/home/index.html', { host: 'www.micup.live' })), 'https://micup.live/')
+})
+
 test('extensionless client routes rewrite to the SPA shell', () => {
-  for (const uri of ['/', '/why', '/e/ABC123', '/book/my-book', '/kj/queue/123', '/docs/faq', '/no/such/page']) {
+  for (const uri of ['/home', '/home/', '/whyever', '/why/more', '/e/ABC123', '/book/my-book', '/kj/queue/123', '/docs/faq', '/no/such/page']) {
     assert.equal(run(uri).uri, '/index.html', uri)
   }
 })

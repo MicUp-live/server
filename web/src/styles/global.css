@@ -716,3 +716,8 @@ input::placeholder {
     vertical-align: middle;
     flex-shrink: 0;
 }
+
+/* The live app replaces prerendered HTML in place; don't replay the entrance fade. */
+.app-prerender-swap > .app-shell > .page-fade {
+    animation: none;
+}

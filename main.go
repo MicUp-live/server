@@ -16,12 +16,13 @@ import (
 	"micup.live/server/internal/email"
 	"micup.live/server/internal/importjob"
 	"micup.live/server/internal/reference"
+	"micup.live/server/internal/secrets"
 	"micup.live/server/internal/store"
 	"micup.live/server/internal/store/backend"
 )
 
 func main() {
-	cfg, err := config.LoadEnvironment()
+	cfg, err := loadConfig(context.Background())
 	if err != nil {
 		log.Fatalf("configure application: %v", err)
 	}
@@ -47,6 +48,26 @@ func main() {
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
+}
+
+// loadConfig reads the environment and, when AUTH_SECRET_PARAM is set, the
+// AUTH_SECRET SecureString from SSM. The value lives only in memory for the
+// lifetime of this process (one Lambda execution environment).
+func loadConfig(ctx context.Context) (config.Config, error) {
+	store := secrets.NewStore(func(ctx context.Context) (secrets.ParameterAPI, error) {
+		awsCfg, err := awsclient.Load(ctx, awsclient.Config{Region: os.Getenv("AWS_REGION")})
+		if err != nil {
+			return nil, err
+		}
+		return awsclient.NewSSM(awsCfg), nil
+	}, log.Printf)
+	return config.LoadEnvironmentWithSecrets(ctx, func(ctx context.Context, name, legacy string) (string, error) {
+		value, source, err := store.Resolve(ctx, name, legacy)
+		if err == nil {
+			log.Printf("[SECRETS] AUTH_SECRET source=%s parameter=%s", source, name)
+		}
+		return value, err
+	})
 }
 
 func loadStore(cfg config.Config) (app.Dependencies, func(), error) {

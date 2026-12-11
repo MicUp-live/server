@@ -2,6 +2,7 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -30,11 +31,15 @@ var developmentOrigins = []string{
 
 // Config contains resolved runtime configuration independent of its source.
 type Config struct {
-	Environment    string
-	Port           string
-	AuthSecret     string
-	AllowedOrigins []string
-	AWSRegion      string
+	Environment string
+	Port        string
+	AuthSecret  string
+	// AuthSecretParam names the SSM SecureString parameter holding
+	// AUTH_SECRET (AUTH_SECRET_PARAM). When set, the secret is resolved at
+	// startup through a SecretResolver instead of the environment.
+	AuthSecretParam string
+	AllowedOrigins  []string
+	AWSRegion       string
 	// AWSEndpoint is an optional endpoint applied to every AWS service unless
 	// that service has an explicit endpoint configured. It is intended for
 	// local emulators such as LocalStack.
@@ -58,9 +63,35 @@ type Config struct {
 	DeveloperKeyScopeMode string
 }
 
-// LoadEnvironment resolves and validates full HTTP server configuration from environment variables.
+// SecretResolver returns the value of the secret stored in the named external
+// parameter. legacyValue is the plaintext environment value, if any, which a
+// resolver may use as a migration fallback. Implementations must never log
+// either value.
+type SecretResolver func(ctx context.Context, paramName, legacyValue string) (string, error)
+
+// LoadEnvironment resolves and validates full HTTP server configuration from
+// environment variables only. It fails when AUTH_SECRET_PARAM is set, because
+// resolving that parameter needs LoadEnvironmentWithSecrets.
 func LoadEnvironment() (Config, error) {
+	return LoadEnvironmentWithSecrets(context.Background(), nil)
+}
+
+// LoadEnvironmentWithSecrets resolves and validates full HTTP server
+// configuration, reading AUTH_SECRET through resolve when AUTH_SECRET_PARAM
+// names an SSM parameter. Without AUTH_SECRET_PARAM (local development and
+// tests) AUTH_SECRET is read from the environment and resolve is not called.
+func LoadEnvironmentWithSecrets(ctx context.Context, resolve SecretResolver) (Config, error) {
 	cfg := loadBaseEnvironment()
+	if cfg.AuthSecretParam != "" {
+		if resolve == nil {
+			return Config{}, errors.New("AUTH_SECRET_PARAM is set but no secret resolver is configured")
+		}
+		secret, err := resolve(ctx, cfg.AuthSecretParam, cfg.AuthSecret)
+		if err != nil {
+			return Config{}, fmt.Errorf("resolve AUTH_SECRET from %s: %w", cfg.AuthSecretParam, err)
+		}
+		cfg.AuthSecret = secret
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -83,6 +114,7 @@ func loadBaseEnvironment() Config {
 		Environment:           strings.TrimSpace(os.Getenv("APP_ENV")),
 		Port:                  strings.TrimSpace(os.Getenv("PORT")),
 		AuthSecret:            os.Getenv("AUTH_SECRET"),
+		AuthSecretParam:       strings.TrimSpace(os.Getenv("AUTH_SECRET_PARAM")),
 		AWSRegion:             strings.TrimSpace(os.Getenv("AWS_REGION")),
 		AWSEndpoint:           strings.TrimRight(strings.TrimSpace(os.Getenv("AWS_ENDPOINT_URL")), "/"),
 		StoreBackend:          strings.ToLower(strings.TrimSpace(os.Getenv("STORE_BACKEND"))),

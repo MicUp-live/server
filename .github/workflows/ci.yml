@@ -1,8 +1,10 @@
 name: CI
 
-# Pull-request gate. Everything that can be checked without production
-# credentials runs here, in parallel, so a green PR is a strong signal that the
-# main pipeline (main.yml) will deploy cleanly. Security scans run only here.
+# Pull-request gate. Most jobs run without AWS credentials, in parallel, so a
+# green PR is a strong signal that the main pipeline (main.yml) will deploy
+# cleanly. The one exception is "Plan infrastructure": it runs after "Build",
+# only for same-repository PRs, and assumes the read-only, secret-denying
+# plan role. Security scans run only here.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -46,6 +48,14 @@ jobs:
       # reproducible linux/arm64 Lambda zips that OpenTofu hashes.
       - name: mise run build:all
         run: mise run build:all
+      # "Plan infrastructure" hashes these exact zips, the same way the deploy
+      # job on main hashes the ones from "Build artifacts".
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-lambda-zips
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
 
   conventional-commits:
     # Required status check name: keep in sync with the "Protect main" ruleset.
@@ -107,3 +117,51 @@ jobs:
       - uses: ./.github/actions/setup
       - name: govulncheck
         run: mise run lint:vuln
+
+  plan:
+    name: Plan infrastructure
+    # Same-repository pull requests only. GitHub issues no OIDC token to
+    # workflows from forks, and Dependabot runs cannot request one, so both
+    # are skipped rather than failed.
+    needs: [build]
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The only pull-request job with id-token: write. It assumes
+    # micup-production-github-actions-plan, which trusts only this
+    # repository's pull_request OIDC subject, cannot write, and denies secret,
+    # data, and old state-version reads (aws-accounts github_actions_plan.tf).
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          go-build-cache: build
+      # upload-artifact stores dist/*.zip at the artifact root, so restore
+      # them under dist/ where deploy:plan expects them.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pr-lambda-zips
+          path: dist
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-2
+      # Read-only: the plan role cannot write the S3 lock file, so plan with
+      # -lock=false. Writes infra/tfplan and infra/tfplan.json on the runner
+      # only; neither is uploaded, because plan files can contain full
+      # resource attributes.
+      - name: Plan (read-only, no lock)
+        run: mise run deploy:plan --no-lock
+      # Same guard as the production deploy: fails the PR if the plan would
+      # delete or replace a stateful resource, and writes the plan's
+      # create/update/replace/delete/forget counts to the job summary.
+      - name: Destructive-change guard
+        run: mise run deploy:guard
+      - name: Remove plan files
+        if: always()
+        run: rm -f infra/tfplan infra/tfplan.json

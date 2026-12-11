@@ -90,8 +90,10 @@ environment and AWS is never called.
    `../aws-accounts` (`mise run apply` in `micup-production`): trusts only
    same-repository pull requests and denies SSM/Secrets Manager reads,
    `kms:Decrypt`, and old state object versions.
-4. Phase 2B: add the read-only PR `tofu plan` job to `ci.yml`
-   ([CI/CD](docs/CI_CD.md#pull-requests-ci)).
+4. Phase 2B: the read-only `Plan infrastructure` job in `ci.yml` plans
+   same-repository PRs with the hardened plan role (`-lock=false`) and runs
+   `deploy:guard`; fork and Dependabot PRs skip it
+   ([CI/CD](docs/CI_CD.md#plan-infrastructure)).
 5. Old S3 state versions still contain the legacy value. Rotate once with
    `mise run secrets:generate auth-secret --force` (signs everyone out once)
    or purge the old state object versions.
@@ -144,7 +146,7 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
   When a regression cannot be safely rolled back without crossing an incompatible persisted-state or schema boundary:
   1. **Contain**: If an active code path is corrupting data, pause the affected writer(s) and verify drain using the matrix above (`put-function-concurrency --reserved-concurrent-executions 0` on `micup-production-api`, `disable-rule` on EventBridge schedules, or `--no-enabled` on SQS event-source mappings).
   2. **Patch & Verify Forward**: Author a forward fix on top of `HEAD` that preserves all persisted schema state (`deleting*`, `pending_catalog_versions`, `dispatch_*`, `catalog_generation`, `metadata_version`, `auth_epoch`, `catalogs/epochs/*`, and `event_requests`). Verify locally with `mise run ci:verify` (or `mise run check` plus `mise run build:all`).
-  3. **Deploy Forward**: Merge the fix to `main`; `Main` deploys it and tags a patch release for a `fix:` commit. To check the plan before merging, run `mise run build:all && mise run deploy:plan` locally from the fix branch with production credentials (`plan_only=true` on `main` previews only what is already merged).
+  3. **Deploy Forward**: Merge the fix to `main`; `Main` deploys it and tags a patch release for a `fix:` commit. To check the plan before merging, run `mise run build:all && mise run deploy:plan` locally from the fix branch with production credentials, or read the PR's `Plan infrastructure` check (`plan_only=true` on `main` previews only what is already merged).
   4. **Reconcile & Resume**: Run the applicable idempotent operator recovery commands below (`cmd/import-reconciler`, `cmd/catalog-gc`) against the production Aurora DSQL environment (`STORE_BACKEND=postgres`, `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<cluster-endpoint>`, `AWS_REGION=us-east-2`), re-enable any paused EventBridge/SQS/Lambda triggers, and verify with the production smoke flow.
 
   For local schema bootstrapping against PostgreSQL 16 (`micup-postgres`), run `go run ./cmd/pg-migrate` (or `mise run local:bootstrap`). Note: `scripts/local/rehearse-m9-recovery.py` is the legacy DynamoDB-era rehearsal script and has not been ported to PostgreSQL 16.

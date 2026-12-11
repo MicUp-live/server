@@ -98,6 +98,13 @@ Vignettes (`scripts/vignettes`) are not in CI: they need the full local stack
 (API, workers, LocalStack, Vite dev server), Chrome, and bootstrapped bot
 accounts. Run them locally for UI changes.
 
+The Help Center does not need them to build: `mise run web:build` (part of
+`build:all` in CI and `Main`) generates all 23 `/docs/help/` pages and
+`sitemap.xml` into `web/dist/` from the committed `manifest.json` and
+screenshots, and fails on a missing screenshot, SEO tag, or local link.
+`mise run check` runs the generator tests via `web:test`. Re-capturing
+screenshots is the only Playwright step (`mise run docs:walkthroughs`).
+
 ## Main: verify, build, deploy, release
 
 `Main` runs on every push to `main`. One run at a time (`concurrency:

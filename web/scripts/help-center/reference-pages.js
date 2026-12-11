@@ -1,4 +1,4 @@
-import { CODE_SAMPLES, DEVELOPER_ENDPOINTS } from '../../../web/src/pages/developerApiData.js'
+import { CODE_SAMPLES, DEVELOPER_ENDPOINTS } from '../../src/pages/developerApiData.js'
 
 function escapeHtml(str) {
   return String(str ?? '')

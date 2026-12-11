@@ -6,13 +6,13 @@ import path from 'node:path'
 import test from 'node:test'
 import { hostDeleteEventViaApi } from '../lib/micup.mjs'
 import { hasFailingFindings, VignetteRunner } from '../lib/runner.mjs'
+import { renderHelpCenterFiles } from '../../../web/scripts/help-center/build.js'
 import {
-  publishWalkthrough,
-  rebuildPublishedIndexAndNav,
   renderWalkthroughHtml,
   renderWalkthroughIndexHtml,
   sanitizeDisplayUrl,
-} from '../lib/walkthrough-html.mjs'
+} from '../../../web/scripts/help-center/render.js'
+import { publishWalkthrough, refreshPublishedManifest } from '../lib/publish-docs.mjs'
 import { blockNonLocalRequests, cleanupTemporaryAccount } from '../vignettes/account-privacy.mjs'
 
 test('high and medium findings fail a run, while informational findings do not', () => {
@@ -327,7 +327,7 @@ test('renderWalkthroughIndexHtml groups entries, sets image priority, and uses d
   assert.doesNotMatch(html, /02\.webp"[^>]*fetchpriority=/)
 })
 
-test('publishWalkthrough and rebuildPublishedIndexAndNav generate multi-page Help Center and landscape previews', async (t) => {
+test('publishWalkthrough records screenshots and the manifest; the build-time generator renders the Help Center from them', async (t) => {
   const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'micup-publish-test-'))
   t.after(async () => {
     await fs.rm(tmpRoot, { recursive: true, force: true })
@@ -413,14 +413,22 @@ test('publishWalkthrough and rebuildPublishedIndexAndNav generate multi-page Hel
     docsHelpDir,
     vignetteMeta: { title: 'Alpha', category: 'Getting Started', order: 1, summary: 'A', cast: [] },
   })
-  const entries = rebuildPublishedIndexAndNav({ docsHelpDir })
+  const entries = refreshPublishedManifest({ docsHelpDir })
   assert.deepEqual(entries.map((e) => e.slug), ['alpha-guide', 'beta-guide'])
   assert.match(entries[0].previewImage, /02-step-host/, 'Landscape host shot is preferred over mobile shot for card preview')
-  const alphaHtml = await fs.readFile(path.join(docsHelpDir, 'alpha-guide.html'), 'utf8')
+  assert.deepEqual(
+    (await fs.readdir(docsHelpDir)).sort(),
+    ['manifest.json', 'shots'],
+    'publishing writes only manifest.json and shots/; HTML and sitemap.xml come from the web build'
+  )
+
+  const files = renderHelpCenterFiles(entries)
+  const alphaHtml = files.get('docs/help/alpha-guide.html')
   assert.match(alphaHtml, /href="\.\/beta-guide\.html"/)
   assert.match(alphaHtml, /href="\.\/alpha-guide\.html" aria-current="page"/)
-  const quickstartHtml = await fs.readFile(path.join(docsHelpDir, 'quickstart.html'), 'utf8')
+  const quickstartHtml = files.get('docs/help/quickstart.html')
   assert.match(quickstartHtml, /href="\.\/quickstart\.html" aria-current="page"/)
-  const devApiHtml = await fs.readFile(path.join(docsHelpDir, 'developer-api.html'), 'utf8')
+  const devApiHtml = files.get('docs/help/developer-api.html')
   assert.match(devApiHtml, /\/api\/v1\/events\/\{id\}\/requests/)
+  assert.match(files.get('sitemap.xml'), /docs\/help\/beta-guide\.html/)
 })

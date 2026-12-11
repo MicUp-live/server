@@ -16,6 +16,7 @@ Hosted on AWS S3 & CloudFront (Vite + Preact).
   - Fullscreen TV Stage view (`/stage/event/:id`) for bar monitors with visual Stage Shift motion cues, live ticker announcements, now-playing/up-next banners, and large QR codes.
   - Walk-up Kiosk Mode (`/kiosk/event/:id`) with configurable inactivity reset timeouts for iPad stations near the stage.
 - **KJ Command Center:** Manages master songbooks, live shows, rotation ordering (drag & bump), request acceptance/pause/resume, and performance history.
+- **Help Center & `sitemap.xml` (generated at build time):** `/docs/help/` is 23 static HTML pages (index, 10 reference guides, 12 visual walkthroughs) plus `walkthrough.css/js` and `sitemap.xml` (25 URLs). None of it is committed. `web/scripts/help-center/` renders it from `web/public/docs/help/manifest.json` (walkthrough step copy and screenshot paths) and `reference-pages.js` (guide copy) with no browser: `vite build` emits it into `web/dist/` (`helpCenterPlugin`), and `vite dev` serves the same bytes from middleware (templates hot-reload). The build fails on a missing screenshot, missing SEO tag, or broken local link. Playwright only owns the visuals: `mise run docs:walkthroughs` captures screenshots and rewrites `manifest.json` and `shots/**` (committed WebP). Copy, template, and metadata edits need no Playwright run; `mise run docs:help` validates the result in under a second.
 
 ### 2. Go Backend (The API)
 High-performance Go 1.26 runtime targeting ARM64 AWS Lambda (HTTP API Gateway) or local standalone binary, organized as a modular monolith:

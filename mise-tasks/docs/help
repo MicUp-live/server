@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Validate the build-time Help Center (manifest, screenshots, SEO tags, links, sitemap.xml) without a browser; add --out DIR to write the generated files"
+#MISE dir="web"
+set -euo pipefail
+
+exec node scripts/help-center/cli.js "$@"

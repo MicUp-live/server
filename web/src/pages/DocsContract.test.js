@@ -4,12 +4,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { generateHelpCenter } from '../../scripts/help-center/build.js'
 import { DEVELOPER_ENDPOINTS, CODE_SAMPLES } from './developerApiData.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const OPENAPI_JSON_PATH = path.resolve(__dirname, '../../public/openapi.json')
 const CONTRACTS_DIR = path.resolve(__dirname, '../../../testdata/contracts')
-const HELP_DOCS_DIR = path.resolve(__dirname, '../../public/docs/help')
+const PUBLIC_DIR = path.resolve(__dirname, '../../public')
+const HELP_DOCS_DIR = path.join(PUBLIC_DIR, 'docs/help')
 const REFERENCE_SLUGS = [
     'quickstart',
     'kj-guide',
@@ -358,17 +360,16 @@ describe('Developer API Documentation Contract Verification', () => {
     })
 })
 
-describe('Published Multi-Page Help Center Documentation Contract', () => {
-    it('publishes all 23 Help Center HTML pages with valid assets, sidebar nav, and sanitized copy', () => {
-        for (const requiredFile of ['index.html', 'walkthrough.css', 'walkthrough.js', 'manifest.json']) {
-            assert.equal(
-                fs.existsSync(path.join(HELP_DOCS_DIR, requiredFile)),
-                true,
-                `Expected published docs asset ${requiredFile} in web/public/docs/help/`
-            )
+describe('Generated Multi-Page Help Center Documentation Contract', () => {
+    it('generates all 23 Help Center HTML pages at build time with valid assets, sidebar nav, and sanitized copy', () => {
+        const { files } = generateHelpCenter(PUBLIC_DIR)
+        const generated = (name) => files.get(`docs/help/${name}`)
+        for (const requiredFile of ['index.html', 'walkthrough.css', 'walkthrough.js']) {
+            assert.ok(generated(requiredFile), `Expected generated Help Center asset ${requiredFile}`)
         }
+        assert.equal(fs.existsSync(path.join(HELP_DOCS_DIR, 'manifest.json')), true, 'manifest.json stays committed')
 
-        const indexHtml = fs.readFileSync(path.join(HELP_DOCS_DIR, 'index.html'), 'utf-8')
+        const indexHtml = generated('index.html')
         const manifest = JSON.parse(fs.readFileSync(path.join(HELP_DOCS_DIR, 'manifest.json'), 'utf-8'))
         const walkthroughs = manifest.walkthroughs || []
         assert.equal(walkthroughs.length, 12, 'All 12 vignettes must be published in manifest.json')
@@ -389,9 +390,8 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
         }
 
         for (const htmlFile of htmlFiles) {
-            const filePath = path.join(HELP_DOCS_DIR, htmlFile)
-            assert.equal(fs.existsSync(filePath), true, `Missing published Help Center HTML: ${htmlFile}`)
-            const html = fs.readFileSync(filePath, 'utf-8')
+            const html = generated(htmlFile)
+            assert.ok(html, `Missing generated Help Center HTML: ${htmlFile}`)
 
             assert.match(html, /<aside class="help-sidebar"/, `${htmlFile} must include persistent sidebar`)
             assert.match(html, /aria-current="page"/, `${htmlFile} must mark active page in sidebar`)
@@ -403,11 +403,7 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
 
             const relHtmlHrefs = [...html.matchAll(/href="(\.\/[^"#]+\.html)(?:#[^"]*)?"/g)].map((m) => m[1])
             for (const relHref of relHtmlHrefs) {
-                assert.equal(
-                    fs.existsSync(path.resolve(HELP_DOCS_DIR, relHref)),
-                    true,
-                    `Broken relative link ${relHref} in ${htmlFile}`
-                )
+                assert.ok(generated(relHref.replace('./', '')), `Broken relative link ${relHref} in ${htmlFile}`)
             }
 
             const imgTags = [...html.matchAll(/<img\s+[^>]*>/g)].map((m) => m[0])
@@ -430,7 +426,7 @@ describe('Published Multi-Page Help Center Documentation Contract', () => {
             })
         }
 
-        const devApiHtml = fs.readFileSync(path.join(HELP_DOCS_DIR, 'developer-api.html'), 'utf-8')
+        const devApiHtml = generated('developer-api.html')
         for (const ep of DEVELOPER_ENDPOINTS) {
             assert.ok(
                 devApiHtml.includes(ep.path),

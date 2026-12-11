@@ -3,6 +3,8 @@
 
 data "aws_caller_identity" "current" {}
 
+# Legacy AUTH_SECRET source. Kept until SSM is seeded and the API reports
+# source=ssm; Phase 2 forgets it with a removed block (see RUNBOOK.md).
 resource "random_password" "auth_secret" {
   length  = 48
   special = false
@@ -81,6 +83,12 @@ resource "aws_iam_role_policy" "lambda_policy" {
         Effect   = "Allow"
         Action   = ["sqs:SendMessage"]
         Resource = [aws_sqs_queue.catalog_build.arn, aws_sqs_queue.import_jobs.arn]
+      },
+      # Read the AUTH_SECRET SecureString at cold start (see secrets.tf)
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = [local.auth_secret_parameter_arn]
       }
     ]
   })
@@ -292,7 +300,8 @@ resource "aws_lambda_function" "api" {
       PUBLIC_BASE_URL          = "https://${var.domain_name}"
       WEBAUTHN_RP_ID           = var.domain_name
       WEBAUTHN_ORIGINS         = "https://${var.domain_name},https://www.${var.domain_name}"
-      AUTH_SECRET              = random_password.auth_secret.result
+      AUTH_SECRET_PARAM        = local.auth_secret_parameter_name
+      AUTH_SECRET              = random_password.auth_secret.result # legacy fallback until Phase 2
       CORS_ALLOW_ORIGIN        = "https://${var.domain_name},https://www.${var.domain_name},https://player.${var.domain_name}"
       CATALOG_ASSET_BUCKET     = aws_s3_bucket.app.id
       CATALOG_BUILD_QUEUE_URL  = aws_sqs_queue.catalog_build.url

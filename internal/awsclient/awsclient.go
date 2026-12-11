@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 )
 
 // Config contains the endpoint settings shared by the AWS-backed processes.
@@ -79,6 +80,13 @@ func NewSES(cfg aws.Config, endpoint string) *sesv2.Client {
 	return sesv2.NewFromConfig(cfg, func(options *sesv2.Options) {
 		options.BaseEndpoint = &endpoint
 	})
+}
+
+// NewSSM creates an SSM client for runtime secret reads. It has no endpoint
+// override: the SDK already honors AWS_ENDPOINT_URL / AWS_ENDPOINT_URL_SSM for
+// local emulators.
+func NewSSM(cfg aws.Config) *ssm.Client {
+	return ssm.NewFromConfig(cfg)
 }
 
 func normalize(endpoint string) string {

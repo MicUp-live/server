@@ -47,3 +47,8 @@ output "dsql_endpoint" {
   description = "Aurora DSQL cluster endpoint hostname"
   value       = local.dsql_endpoint
 }
+
+output "auth_secret_parameter_name" {
+  description = "SSM SecureString parameter name holding AUTH_SECRET (value managed by mise secrets:* tasks, never by OpenTofu)"
+  value       = local.auth_secret_parameter_name
+}

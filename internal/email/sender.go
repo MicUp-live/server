@@ -16,6 +16,12 @@ import (
 	"micup.live/server/internal/logging"
 )
 
+// Log messages shared by every SES send path.
+const (
+	msgSESSendFailed = "failed to send email via SES"
+	msgSESSent       = "sent email via SES"
+)
+
 // SongbookInvitationEmail contains the details needed to deliver a songbook collaboration invitation.
 type SongbookInvitationEmail struct {
 	ToEmail        string
@@ -108,11 +114,11 @@ func (s *SESSender) SendVerificationEmail(ctx context.Context, toEmail, displayN
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "verification", "error", err)
+		logging.FromContext(ctx).Warn(msgSESSendFailed, "category", "email", "kind", "verification", "error", err)
 		return fmt.Errorf("send email via ses: %w", err)
 	}
 
-	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "verification")
+	logging.FromContext(ctx).Info(msgSESSent, "category", "email", "kind", "verification")
 	return nil
 }
 
@@ -146,11 +152,11 @@ func (s *SESSender) SendPasswordResetEmail(ctx context.Context, toEmail, display
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "password_reset", "error", err)
+		logging.FromContext(ctx).Warn(msgSESSendFailed, "category", "email", "kind", "password_reset", "error", err)
 		return fmt.Errorf("send password reset email via ses: %w", err)
 	}
 
-	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "password_reset")
+	logging.FromContext(ctx).Info(msgSESSent, "category", "email", "kind", "password_reset")
 	return nil
 }
 
@@ -184,11 +190,11 @@ func (s *SESSender) SendSongbookInvitationEmail(ctx context.Context, msg Songboo
 
 	_, err := s.client.SendEmail(ctx, input)
 	if err != nil {
-		logging.FromContext(ctx).Warn("failed to send email via SES", "category", "email", "kind", "songbook_invitation", "error", err)
+		logging.FromContext(ctx).Warn(msgSESSendFailed, "category", "email", "kind", "songbook_invitation", "error", err)
 		return fmt.Errorf("send songbook invitation email via ses: %w", err)
 	}
 
-	logging.FromContext(ctx).Info("sent email via SES", "category", "email", "kind", "songbook_invitation")
+	logging.FromContext(ctx).Info(msgSESSent, "category", "email", "kind", "songbook_invitation")
 	return nil
 }
 

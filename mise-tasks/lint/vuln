@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Scan Go code and dependencies for known vulnerabilities with pinned govulncheck (needs network; runs in CI)"
+set -euo pipefail
+
+exec go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... "$@"

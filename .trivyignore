@@ -1,0 +1,13 @@
+# Trivy IaC ignores for `mise run lint:iac` (HIGH/CRITICAL only). Keep each entry justified.
+
+# AWS-0011 CloudFront distribution has no WAF.
+# Accepted for now: micup.live is a low-traffic public karaoke catalog; API Gateway
+# throttling plus the distributed rate_limits table protect the API. Revisit if abuse
+# or cost shows up; adding AWS WAF is a cost and configuration decision for the owner.
+AWS-0011
+
+# AWS-0132 S3 bucket uses SSE-S3 (AES256) instead of a customer-managed KMS key.
+# The bucket holds the public web app, immutable public catalog assets, and reference
+# data served through CloudFront; it is encrypted at rest with SSE-S3. A CMK adds key
+# management cost and KMS grants for CloudFront OAC without protecting private data.
+AWS-0132

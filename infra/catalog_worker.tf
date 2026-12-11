@@ -1,12 +1,16 @@
 # Durable, asynchronous catalog compilation. The API enqueues only songbook IDs;
 # the worker loads the snapshot and publishes immutable S3 assets.
 resource "aws_sqs_queue" "catalog_build_dlq" {
-  name                      = "micup-${var.environment}-catalog-build-dlq"
+  name = "micup-${var.environment}-catalog-build-dlq"
+  # Declare the AWS default explicitly (SSE-SQS at rest) so scanners and reviewers can see it.
+  sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "catalog_build" {
-  name                       = "micup-${var.environment}-catalog-build"
+  name = "micup-${var.environment}-catalog-build"
+  # Declare the AWS default explicitly (SSE-SQS at rest) so scanners and reviewers can see it.
+  sqs_managed_sse_enabled    = true
   visibility_timeout_seconds = 900
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.catalog_build_dlq.arn
@@ -15,12 +19,16 @@ resource "aws_sqs_queue" "catalog_build" {
 }
 
 resource "aws_sqs_queue" "import_jobs_dlq" {
-  name                      = "micup-${var.environment}-import-jobs-dlq"
+  name = "micup-${var.environment}-import-jobs-dlq"
+  # Declare the AWS default explicitly (SSE-SQS at rest) so scanners and reviewers can see it.
+  sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "import_jobs" {
-  name                       = "micup-${var.environment}-import-jobs"
+  name = "micup-${var.environment}-import-jobs"
+  # Declare the AWS default explicitly (SSE-SQS at rest) so scanners and reviewers can see it.
+  sqs_managed_sse_enabled    = true
   visibility_timeout_seconds = 900
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.import_jobs_dlq.arn

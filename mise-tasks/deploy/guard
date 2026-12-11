@@ -9,6 +9,11 @@ secrets) cannot be recreated by re-applying, so an automatic deploy must never
 destroy them. Stateless resources (Lambda code, IAM policies, log retention
 tweaks, routes) may still be replaced freely.
 
+"forget" actions (an OpenTofu `removed` block with `destroy = false`) only drop
+the resource from state and never touch the remote object, so they are always
+allowed and listed for visibility. Removing a resource without such a block
+plans a "delete" and is still blocked for stateful types.
+
 Override deliberately with ALLOW_DESTRUCTIVE=true. In CI this is only set by a
 manual `workflow_dispatch` run of the main pipeline whose confirm input matches
 exactly; see docs/CI_CD.md.
@@ -52,7 +57,7 @@ def is_stateful(resource_type: str) -> bool:
 def summarize(plan: dict) -> tuple[list[str], list[str], dict[str, int]]:
     blocked: list[str] = []
     allowed: list[str] = []
-    counts = {"create": 0, "update": 0, "delete": 0, "replace": 0}
+    counts = {"create": 0, "update": 0, "delete": 0, "replace": 0, "forget": 0}
     for change in plan.get("resource_changes", []):
         if change.get("mode") != "managed":
             continue
@@ -65,10 +70,14 @@ def summarize(plan: dict) -> tuple[list[str], list[str], dict[str, int]]:
             kind = "create"
         elif "update" in actions:
             kind = "update"
+        elif "forget" in actions:
+            kind = "forget"
         else:
             continue
         counts[kind] += 1
-        if kind in ("delete", "replace"):
+        if kind == "forget":
+            allowed.append(f"{kind:7} {change['address']}")
+        elif kind in ("delete", "replace"):
             line = f"{kind:7} {change['address']}"
             (blocked if is_stateful(change.get("type", "")) else allowed).append(line)
     return blocked, allowed, counts
@@ -91,7 +100,8 @@ def main() -> int:
 
     headline = (
         f"Plan: {counts['create']} to create, {counts['update']} to update, "
-        f"{counts['replace']} to replace, {counts['delete']} to delete."
+        f"{counts['replace']} to replace, {counts['delete']} to delete, "
+        f"{counts['forget']} to forget."
     )
     print(headline)
     for line in allowed:
@@ -100,7 +110,10 @@ def main() -> int:
         print(f"  STATEFUL {line}")
 
     summary = ["### Production plan guard", "", headline, ""]
-    summary += [f"- `{line}` (stateless, allowed)" for line in allowed]
+    summary += [
+        f"- `{line}` ({'state only, nothing destroyed' if line.startswith('forget') else 'stateless'}, allowed)"
+        for line in allowed
+    ]
     summary += [f"- **`{line}` (stateful)**" for line in blocked]
 
     if blocked and not override:

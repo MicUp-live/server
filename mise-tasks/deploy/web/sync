@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Upload the already-built web/dist to the production bucket and invalidate CloudFront (no build)"
+#MISE depends=["tofu:init"]
+set -euo pipefail
+
+if [[ ! -f web/dist/index.html ]]; then
+  echo "web/dist/index.html is missing. Run 'mise run web:build' first." >&2
+  exit 1
+fi
+
+BUCKET=$(tofu -chdir=infra output -raw s3_bucket_name)
+DIST_ID=$(tofu -chdir=infra output -raw cloudfront_distribution_id)
+aws s3 sync web/dist/ "s3://${BUCKET}" --delete --exclude "catalogs/*" --exclude "imports/*" --exclude "private/*" --exclude "reference/*"
+aws cloudfront create-invalidation --distribution-id "${DIST_ID}" --paths "/*" --query 'Invalidation.Id' --output text

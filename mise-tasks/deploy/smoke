@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Smoke-test production: / returns 200 and /api/v1/healthz returns 204"
+set -euo pipefail
+
+BASE_URL="${SMOKE_BASE_URL:-$(tofu -chdir=infra output -raw website_url)}"
+BASE_URL="${BASE_URL%/}"
+ATTEMPTS="${SMOKE_ATTEMPTS:-10}"
+DELAY="${SMOKE_DELAY_SECONDS:-6}"
+
+probe() {
+  local path=$1 want=$2 got=""
+  for ((i = 1; i <= ATTEMPTS; i++)); do
+    got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${BASE_URL}${path}" || echo "000")
+    if [[ "${got}" == "${want}" ]]; then
+      echo "ok   ${BASE_URL}${path} -> ${got}"
+      return 0
+    fi
+    echo "wait ${BASE_URL}${path} -> ${got} (want ${want}, attempt ${i}/${ATTEMPTS})"
+    sleep "${DELAY}"
+  done
+  echo "FAIL ${BASE_URL}${path} -> ${got} (want ${want})" >&2
+  return 1
+}
+
+probe / 200
+probe /api/v1/healthz 204

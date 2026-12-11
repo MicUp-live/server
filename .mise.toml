@@ -7,6 +7,7 @@ python = "3.14"
 opentofu = "1.12.6"
 watchexec = "2.5.1"
 shellcheck = "0.11.0"
+actionlint = "1.7.12"
 "github:convco/convco" = "0.6.2"
 lefthook = "2.2.4"
 "aqua:SonarSource/sonarqube-cli" = "1.13.1.18209"
@@ -70,11 +71,12 @@ description = "Verify public OpenAPI assets match canonical docs/openapi.yaml wi
 run = [{ task = "openapi:sync --check" }]
 
 [tasks.check]
-description = "Run fast pre-commit gates in parallel (fitness, shellcheck, tofu fmt, infra validate, Go and frontend unit tests; excludes builds, vignettes, Sonar)"
+description = "Run fast pre-commit gates in parallel (fitness, shellcheck, actionlint, tofu fmt, infra validate, Go and frontend unit tests; excludes builds, vignettes, Sonar)"
 run = [
   { tasks = [
     "check:fitness",
     "lint:shell",
+    "lint:actions",
     "lint:tofu-fmt",
     "ci:infra:validate",
     "test",
@@ -101,18 +103,31 @@ description = "Validate OpenTofu infrastructure configuration"
 run = [{ task = "tofu:init" }, { task = "tofu:validate" }]
 
 [tasks."deploy:production"]
-description = "Build and deploy all production infrastructure and application assets"
-depends = ["tofu:init", "build:all"]
+description = "Build everything, then ship it to production (same steps as the main pipeline deploy job)"
+depends = ["build:all"]
+run = [{ task = "deploy:ship" }]
+
+[tasks."deploy:ship"]
+description = "Ship prebuilt dist/ and web/dist: plan, destructive-change guard, migrate, apply the saved plan, web sync, smoke test"
+depends = ["tofu:init"]
 run = [
+  { task = "deploy:plan" },
+  { task = "deploy:guard" },
   { task = "db:migrate:production" },
-  { task = "tofu:apply -auto-approve" },
-  { task = "deploy:web" },
+  { task = "deploy:apply" },
+  { task = "deploy:web:sync" },
+  { task = "deploy:smoke" },
 ]
+
+[tasks."deploy:web"]
+description = "Build the frontend and upload it to S3/CloudFront (web-only hotfix; skips infra and migrations)"
+depends = ["tofu:init", "web:build"]
+run = [{ task = "deploy:web:sync" }]
 
 [tasks."reference:update"]
 description = "Fetch live vendor reference data, compile dictionary, and publish to CDN"
-depends = ["reference:compile"]
-run = [{ task = "reference:sync" }]
+depends = ["tofu:init"]
+run = [{ task = "reference:compile" }, { task = "reference:sync" }]
 
 [tasks."dev:all"]
 description = "Start the local AWS simulation, backend, frontend, and background workers"

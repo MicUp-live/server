@@ -105,6 +105,7 @@ mise run test:all              # Backend + frontend test suites
 mise run check                 # Fast pre-commit gate (see docs/CI_CD.md)
 mise run check:fitness
 mise run openapi:check
+mise run secrets:status        # Production SSM secrets: metadata only, never values
 ```
 
 Use `mise exec -- <command>` when the shell has not loaded repository tool versions/environment.

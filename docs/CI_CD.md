@@ -53,9 +53,14 @@ Security scans run only on pull requests; `Main` does not repeat them.
 The Go tests need PostgreSQL but not LocalStack (verified with S3/SQS
 endpoints pointed at a closed port), so CI starts only the `postgres` service.
 
-**No PR plan.** Pull requests never get an OIDC token. Any role that can run
-`tofu plan` can read the state file and Lambda configuration, which hold
-`AUTH_SECRET`, and a same-repository PR can edit the workflow it runs. The
+**No PR plan (yet).** Pull requests never get an OIDC token. Any role that can
+run `tofu plan` can read the state file and Lambda configuration, which still
+hold the legacy `AUTH_SECRET` until the
+[SSM cutover](../RUNBOOK.md#ssm-cutover-one-time) finishes, and a
+same-repository PR can edit the workflow it runs. After the cutover, state and
+Lambda configuration hold no secret values (SSM parameters are not managed by
+OpenTofu), so a PR plan role that is denied `ssm:GetParameter*`,
+`secretsmanager:GetSecretValue`, and `kms:Decrypt` can be added safely. The
 production plan runs in `Main` and is checked by the destructive-change guard
 before anything is applied. To preview a plan for an unmerged branch, an
 administrator runs `mise run build:all && mise run deploy:plan` locally.

@@ -28,7 +28,65 @@ migrations must stay compatible with the code that is still running. That task
 runs `cmd/pg-migrate` using IAM token auth (`STORE_BACKEND=postgres`,
 `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<endpoint>`, `AWS_REGION=us-east-2`),
 executing one DDL statement at a time and rewriting index creation to `ASYNC`.
-No static database passwords or VPC are used.
+No static database passwords or VPC are used. The only application secret is
+`AUTH_SECRET`, held in SSM; see [Secrets](#secrets-ssm-parameter-store).
+
+## Secrets (SSM Parameter Store)
+
+Runtime secrets are SSM `SecureString` parameters (default `aws/ssm` key,
+Standard tier, no charge) under `/micup/production/`. OpenTofu never manages
+their values: it knows only the names (`infra/secrets.tf`), so state, plans,
+and Lambda environment variables never hold them. The API Lambda reads them
+with `ssm:GetParameter` on cold start and keeps them in memory only.
+
+| Secret | Parameter | Read by |
+| --- | --- | --- |
+| `AUTH_SECRET` (signs sessions, cancel/edit, verification, and reset tokens) | `/micup/production/auth-secret` (`AUTH_SECRET_PARAM`) | API Lambda (`main.go`) |
+
+Manage them with your administrator AWS credentials. No task prints a value;
+values travel only through pipes, never argv, shell history, or disk.
+
+- `mise run secrets:status`: parameter name, type, version, last modified; the
+  API's `AUTH_SECRET_PARAM` and whether the legacy `AUTH_SECRET` variable is
+  still set (key name only); recent `[SECRETS] ... source=` cold-start lines.
+  Exits non-zero when a known secret is missing.
+- `mise run secrets:migrate`: one-time copy of the live API's legacy
+  `AUTH_SECRET` into SSM, so existing sessions and tokens stay valid.
+- `mise run secrets:generate auth-secret`: create a random 48-character value.
+  `--force` rotates it, which signs every user out and invalidates cancel,
+  verification, and reset links.
+- `mise run secrets:set auth-secret`: hidden prompt (twice) or stdin
+  (`... | mise run secrets:set auth-secret --force`).
+
+Overrides: `MICUP_ENV`, `MICUP_SSM_PREFIX`, `MICUP_API_FUNCTION`, plus the usual
+`AWS_PROFILE`/`AWS_REGION`/`AWS_ENDPOINT_URL`. Local development and tests do
+not set `AUTH_SECRET_PARAM` and keep using the `AUTH_SECRET` environment value.
+
+Rotation takes effect on each container's next cold start. Force it by
+re-running the deploy (`gh workflow run main.yml --ref main`); the API logs
+`[SECRETS] loaded /micup/production/auth-secret from SSM (version N)`.
+
+**Resolution order.** With `AUTH_SECRET_PARAM` set, the API reads SSM first. If
+SSM fails (parameter missing, IAM not yet propagated, timeout after 5s) and the
+legacy `AUTH_SECRET` variable is still set, it logs
+`[SECRETS] WARNING using legacy environment value ...` and serves with the
+legacy value. Without the legacy variable it refuses to start, so a missing
+parameter is a failed deploy smoke test, never a silent fallback.
+
+### SSM cutover (one-time)
+
+1. Merge the SSM loader PR. The deploy adds `AUTH_SECRET_PARAM` and
+   `ssm:GetParameter`, keeps `AUTH_SECRET`; the API logs `source=legacy-env`.
+2. `mise run secrets:migrate`, then `gh workflow run main.yml --ref main` to
+   recycle containers.
+3. `mise run secrets:status`: the parameter exists and recent lines say
+   `source=ssm`. Do not continue while any line says `source=legacy-env`.
+4. Merge the Phase 2 PR: drops the `AUTH_SECRET` variable and forgets
+   `random_password.auth_secret` from state with a `removed` block
+   (`destroy = false`, so `deploy:guard` sees no deletion).
+5. Old S3 state versions still contain the legacy value. Once Phase 2 is live,
+   rotate with `mise run secrets:generate auth-secret --force` (signs everyone
+   out once) or purge the old state object versions.
 
 ## Production smoke flow
 

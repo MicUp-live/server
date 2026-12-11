@@ -15,6 +15,7 @@ Go 1.26 BFF + workers | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL p
 - Exports distinguish unavailable from empty. Cascades/background work expose partial failure with a documented recovery path. If storage cannot enforce a guarantee, say so; no best-effort substitutes.
 - Keep participant identity, request lifecycle, rotation, stage protection, and playback meaning distinct. Import merge/pruning follows its specific contract.
 - Never weaken assertions, skip failures, raise limits or hotspot baselines, disable authorization, or hide storage errors to pass checks. Intentional contract changes need explanation plus spec/test changes.
+- Secrets live only in SSM SecureString parameters managed by `mise run secrets:*` (RUNBOOK "Secrets"). Never put a secret in OpenTofu (`random_password`, `aws_ssm_parameter` values, variables), Lambda env vars, logs, or argv. Never read or print secret values, state files, or Lambda env.
 - Comments: ONLY non-obvious "why" (concurrency, fencing, quirks). Docs/prompts: terse imperative bullets, zero fluff.
 
 ## Ownership

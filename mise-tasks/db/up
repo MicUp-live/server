@@ -3,4 +3,11 @@
 #MISE alias="pg:up"
 set -euo pipefail
 
+# Escape hatch when another project already holds 127.0.0.1:5432: point
+# DATABASE_URL at a reachable PostgreSQL 16 and set MICUP_SKIP_DB_UP=1.
+if [[ "${MICUP_SKIP_DB_UP:-0}" == "1" ]]; then
+  echo "db:up skipped (MICUP_SKIP_DB_UP=1); using DATABASE_URL as configured."
+  exit 0
+fi
+
 exec docker compose up -d --wait postgres

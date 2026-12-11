@@ -118,7 +118,7 @@ only the newest pending run; it contains the earlier commits, so nothing is lost
      Secrets Manager resource). `forget` actions (a `removed` block with
      `lifecycle { destroy = false }`) only drop state and are allowed and
      listed; deleting a resource block without one is still blocked.
-   - `db:migrate:production`: embedded, additive schema migrations on DSQL.
+   - `db:migrate:production`: embedded, additive schema migrations on DSQL, tracked in `schema_migrations` by SHA-256 checksum (a modified applied migration fails the deploy before apply).
    - `deploy:apply`: applies the saved plan exactly as guarded.
    - `deploy:web:sync`: S3 sync of `web/dist` and a CloudFront invalidation.
    - `deploy:smoke`: `/` returns 200 and `/api/v1/healthz` returns 204, with retries.

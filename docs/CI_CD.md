@@ -54,13 +54,15 @@ The Go tests need PostgreSQL but not LocalStack (verified with S3/SQS
 endpoints pointed at a closed port), so CI starts only the `postgres` service.
 
 **No PR plan (yet).** Pull requests never get an OIDC token. Any role that can
-run `tofu plan` can read the state file and Lambda configuration, which still
-hold the legacy `AUTH_SECRET` until the
-[SSM cutover](../RUNBOOK.md#ssm-cutover-one-time) finishes, and a
-same-repository PR can edit the workflow it runs. After the cutover, state and
-Lambda configuration hold no secret values (SSM parameters are not managed by
-OpenTofu), so a PR plan role that is denied `ssm:GetParameter*`,
-`secretsmanager:GetSecretValue`, and `kms:Decrypt` can be added safely. The
+run `tofu plan` can read the state file and Lambda configuration, and a
+same-repository PR can edit the workflow it runs. Phase 2A of the
+[SSM cutover](../RUNBOOK.md#ssm-cutover-one-time) removes the last secret
+(`AUTH_SECRET`) from the Lambda environment and the current state; SSM
+parameters are not managed by OpenTofu. Once it is live and the hardened plan
+role in `aws-accounts` is applied (same-repository `pull_request` trust only;
+denies `ssm:GetParameter*`, `secretsmanager:GetSecretValue`, `kms:Decrypt`,
+and reads of old state object versions, which still hold the old value),
+Phase 2B adds the PR plan job. The
 production plan runs in `Main` and is checked by the destructive-change guard
 before anything is applied. To preview a plan for an unmerged branch, an
 administrator runs `mise run build:all && mise run deploy:plan` locally.
@@ -86,7 +88,9 @@ only the newest pending run; it contains the earlier commits, so nothing is lost
      replaces a stateful resource (DSQL, S3 bucket, SQS queue, CloudFront
      distribution, Route 53 zone, ACM certificate, SES identity, log groups,
      `random_password`/`random_id`, and any KMS, Cognito, DynamoDB, RDS, or
-     Secrets Manager resource).
+     Secrets Manager resource). `forget` actions (a `removed` block with
+     `lifecycle { destroy = false }`) only drop state and are allowed and
+     listed; deleting a resource block without one is still blocked.
    - `db:migrate:production`: embedded, additive schema migrations on DSQL.
    - `deploy:apply`: applies the saved plan exactly as guarded.
    - `deploy:web:sync`: S3 sync of `web/dist` and a CloudFront invalidation.
@@ -138,7 +142,7 @@ read-only, so PRs start warm without filling the 10 GB repository cache.
 
 Run `mise install` and `mise exec -- lefthook install` after cloning. `lefthook.yml` runs two jobs in parallel on every commit:
 
-- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:actions` (actionlint over workflows), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages with `-race` against local PostgreSQL 16), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 30–40 seconds warm. CI's `Verify application` runs the same task.
+- `mise run check`: `check:fitness` (OpenAPI drift, design tokens, gofmt, vet, hotspot baseline), `lint:shell` (shellcheck over bash tasks in `mise-tasks/`), `lint:actions` (actionlint over workflows), `lint:tofu-fmt` (`tofu fmt -check`), `ci:infra:validate` (OpenTofu validate without a backend), `test` (Go packages with `-race` against local PostgreSQL 16), `test:guard` (`deploy:guard` against synthetic plans), and `web:test`. It excludes builds, Playwright vignettes, and Sonar. Expect roughly 30–40 seconds warm. CI's `Verify application` runs the same task.
 - `mise run lint:sonar`: SonarQube CLI over staged files. The secrets scan is local and blocks the commit. Code-quality analysis needs network, `sonar auth login`, and a Sonar Vortex subscription on the SonarCloud org; when unavailable it skips with a message and never blocks. Set `SONAR_BLOCK=1` to also block on new quality issues. The CLI is pinned in `.mise.toml`.
 
 `test` needs local PostgreSQL, which `db:up` starts on `127.0.0.1:5434` (override with `MICUP_PG_PORT`); see [local simulation](LOCAL_PRODUCTION_SIMULATION.md#postgresql-host-port).

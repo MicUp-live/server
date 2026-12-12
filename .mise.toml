@@ -1,6 +1,5 @@
 [tools]
 aws = { version = "2.36.19", symlink_bins = "true" }
-aws-sam = "1.166.2"
 go = "1.26.12"
 node = "22"
 python = "3.14"
@@ -22,13 +21,9 @@ MICUP_PG_PORT = "{{ get_env(name='MICUP_PG_PORT', default='5434') }}"
 DATABASE_URL = "postgres://micup:micup-local-password@127.0.0.1:{{ env.MICUP_PG_PORT }}/micup?sslmode=disable"
 AWS_REGION="us-east-2"
 AWS_EC2_METADATA_DISABLED="true"
-SAM_CLI_TELEMETRY="0"
 S3_ENDPOINT="http://127.0.0.1:4566"
-SQS_ENDPOINT="http://127.0.0.1:4566"
 EMAIL_TRANSPORT="log"
 CATALOG_ASSET_BUCKET="micup-app-local"
-CATALOG_BUILD_QUEUE_URL="http://127.0.0.1:4566/000000000000/micup-local-catalog-build"
-IMPORT_JOB_QUEUE_URL="http://127.0.0.1:4566/000000000000/micup-local-import-jobs"
 PUBLIC_BASE_URL="http://localhost:3000"
 AUTH_SECRET="development-only-secret-change-me-12345"
 
@@ -131,6 +126,6 @@ depends = ["tofu:init"]
 run = [{ task = "reference:compile" }, { task = "reference:sync" }]
 
 [tasks."dev:all"]
-description = "Start the local AWS simulation, backend, frontend, and background workers"
+description = "Start local Postgres/S3 services, backend, and frontend"
 depends = ["local:bootstrap"]
-run = [{ tasks = ["dev:watch", "web:dev", "local:workers"] }]
+run = [{ tasks = ["dev:watch", "web:dev"] }]

@@ -1,6 +1,6 @@
 services:
-  # LocalStack supplies the AWS-managed services used by the API and workers
-  # (S3, SQS, and SES) without creating or touching an AWS account resource.
+  # LocalStack supplies the AWS-managed services used by the API
+  # (S3 and SES) without creating or touching an AWS account resource.
   localstack:
     image: localstack/localstack:3.8.1
     container_name: micup-localstack
@@ -9,7 +9,7 @@ services:
       AWS_DEFAULT_REGION: us-east-2
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
-      SERVICES: s3,sqs,ses
+      SERVICES: s3,ses
       DEBUG: "0"
       PERSISTENCE: "1"
       LS_LOG: warning

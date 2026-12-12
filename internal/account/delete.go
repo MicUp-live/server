@@ -229,7 +229,7 @@ func (s *Service) deleteSongbookImportJobs(ctx context.Context, userID, bookID s
 	return nil
 }
 
-// Host file paths must not outlive the songbook row; catalog-gc only sweeps them weekly.
+// Host file paths must not outlive the songbook row; daily maintenance only sweeps tracked catalog versions.
 func (s *Service) deleteSongbookPrivateLocations(ctx context.Context, userID, bookID string, catalogVersionsToPurge []string) error {
 	if s.Assets == nil {
 		return nil

@@ -19,7 +19,6 @@ locals {
   dsql_cluster_arn = aws_dsql_cluster.main.arn
 
   dsql_lambda_env = {
-    STORE_BACKEND      = "postgres"
     POSTGRES_DSQL_MODE = "true"
     DSQL_ENDPOINT      = local.dsql_endpoint
   }

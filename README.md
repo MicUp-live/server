@@ -86,7 +86,7 @@ The backend uses PostgreSQL 16 locally (`micup-postgres` on `127.0.0.1:5434` via
 
 ### Database Tests
 
-Run `mise run test` (or `mise run ci:verify` for the full local verification suite). `mise run test` ensures local PostgreSQL 16 (`micup-postgres` on `127.0.0.1:5434`) is running via `mise run pg:up` and runs the full Go test suite against `DATABASE_URL` in ~8s. Run `mise run test:postgres` to execute only the `internal/store/postgres` and `internal/store/backend` test packages.
+Run `mise run test` (or `mise run ci:verify` for the full local verification suite). `mise run test` ensures local PostgreSQL 16 (`micup-postgres` on `127.0.0.1:5434`) is running via `mise run pg:up` and runs the full Go test suite against `DATABASE_URL` in ~8s. Run `mise run test:postgres` to execute only the `internal/store/postgres` test package.
 
 ### Common Commands
 

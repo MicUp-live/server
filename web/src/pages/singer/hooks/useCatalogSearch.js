@@ -57,6 +57,8 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
 
     const workerRef = useRef(null)
     const initialShardRef = useRef(null)
+    const activeLetterRef = useRef(activeLetter)
+    activeLetterRef.current = activeLetter
 
     // Cleanup worker on unmount
     useEffect(() => {
@@ -94,6 +96,7 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
 
         const loadManifestAndFirstShard = async () => {
             const isCancelled = () => cancelled
+            let startedWorker = false
             try {
                 const qs = buildCatalogQueryString(eventCode, eventId)
                 const resolution = await fetchCatalogSnapshot(api, `/songbooks/${resolvedSongbookId}/public-manifest`, qs)
@@ -131,7 +134,7 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                 setTotalSongs(result.manifest.total || 0)
                 setActiveLetter(result.letter)
 
-                initCatalogSearchWorker({
+                startedWorker = initCatalogSearchWorker({
                     baseDir: result.baseDir,
                     manifest: result.manifest,
                     overrides: result.loadedOverrides,
@@ -141,28 +144,30 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                         setWorkerArtists(artists || [])
                         setWorkerLetterCounts(letterCounts)
                         setTotalSongs(total)
-                        const resolvedLetter = letterCounts[result.letter] ? result.letter : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
-                        setActiveLetter(resolvedLetter)
+                        const preferred = activeLetterRef.current || result.letter
+                        const resolvedLetter = letterCounts[preferred] ? preferred : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
                         if (resolvedLetter === initialLetter) {
+                            initialShardRef.current = {
+                                manifest: result.manifest,
+                                letter: resolvedLetter,
+                                overrides: result.loadedOverrides,
+                            }
                             setAllSongs(initialSongs || [])
                             setLoadingSongs(false)
-                        } else if (workerRef.current) {
-                            workerRef.current.getLetterSongs(resolvedLetter)
-                                .then(res => { if (!isCancelled()) setAllSongs(res.songs || []) })
-                                .catch(() => {})
-                                .finally(() => { if (!isCancelled()) setLoadingSongs(false) })
                         } else {
-                            setLoadingSongs(false)
+                            initialShardRef.current = null
                         }
+                        setActiveLetter(resolvedLetter)
                         setWorkerReady(true)
                     },
+                    onError: () => setLoadingSongs(false),
                     setIndexing,
                 })
             } catch (err) {
                 if (cancelled) return
                 setCatalogError(err.message || 'Failed to load catalog')
             } finally {
-                if (!cancelled) {
+                if (!cancelled && !startedWorker) {
                     setLoadingSongs(false)
                 }
             }
@@ -193,6 +198,9 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
             })
             .catch(() => {
                 if (!cancelled) showToast('Failed to load catalog page', 'error')
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingSongs(false)
             })
         return () => { cancelled = true }
     }, [staticManifest, activeLetter, publicOverrides, workerReady])

@@ -66,7 +66,7 @@ export async function resolveKioskCatalog(api, ev) {
 /**
  * Initialize the background catalog search worker for a static catalog.
  */
-export function initKioskSearchWorker({ workerRef, baseDir, searchPath, overrides, isCancelled, onReady, onDone }) {
+export function initKioskSearchWorker({ workerRef, baseDir, searchPath, overrides, isCancelled, onReady, onError, onDone }) {
     const worker = createCatalogWorker()
     if (!worker) throw new Error('This device does not support catalog search.')
     workerRef.current = worker
@@ -74,7 +74,10 @@ export function initKioskSearchWorker({ workerRef, baseDir, searchPath, override
         .then((res) => {
             if (!isCancelled()) onReady(res)
         })
-        .catch(console.error)
+        .catch((err) => {
+            console.error(err)
+            if (!isCancelled()) onError?.(err)
+        })
         .finally(() => {
             if (!isCancelled()) onDone()
         })

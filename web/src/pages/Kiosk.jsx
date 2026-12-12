@@ -27,7 +27,6 @@ export function Kiosk({ id, code }) {
     const [event, setEvent] = useState(null)
     const [catalogTotal, setCatalogTotal] = useState(0)
     const [loading, setLoading] = useState(true)
-    const [loadingSongs, setLoadingSongs] = useState(false)
     const [error, setError] = useState('')
 
     // Catalog state
@@ -53,6 +52,8 @@ export function Kiosk({ id, code }) {
     const [indexing, setIndexing] = useState(false)
     const workerRef = useRef(null)
     const initialShardRef = useRef(null)
+    const activeLetterRef = useRef(activeLetter)
+    activeLetterRef.current = activeLetter
     const songListRef = useRef(null)
     const artistListRef = useRef(null)
 
@@ -184,17 +185,18 @@ export function Kiosk({ id, code }) {
                         setWorkerArtists(artists || [])
                         setWorkerLetterCounts(letterCounts)
                         setCatalogTotal(total)
-                        const resolvedLetter = letterCounts[initial.resolvedLetter] ? initial.resolvedLetter : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
-                        setActiveLetter(resolvedLetter)
+                        const preferred = activeLetterRef.current || initial.resolvedLetter
+                        const resolvedLetter = letterCounts[preferred] ? preferred : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
                         if (resolvedLetter === initialLetter) {
+                            initialShardRef.current = { manifest: initial.manifest, letter: resolvedLetter }
                             setAllSongs(initialSongs || [])
-                        } else if (workerRef.current) {
-                            workerRef.current.getLetterSongs(resolvedLetter)
-                                .then(res => { if (!cancelled) setAllSongs(res.songs || []) })
-                                .catch(() => {})
+                        } else {
+                            initialShardRef.current = null
                         }
+                        setActiveLetter(resolvedLetter)
                         setWorkerReady(true)
                     },
+                    onError: () => showToast('Failed to load catalog search', 'error'),
                     onDone: () => setIndexing(false),
                 })
             } catch (err) {
@@ -387,7 +389,7 @@ export function Kiosk({ id, code }) {
                 catalogTotal={catalogTotal}
                 uniqueArtistsCount={uniqueArtistsCount}
                 indexing={indexing}
-                loadingSongs={loadingSongs}
+                loadingSongs={Boolean(staticManifest && indexing && allSongs.length === 0)}
                 activeLetter={activeLetter}
                 letterCounts={letterCounts}
                 onSelectLetter={handleJumpToLetter}

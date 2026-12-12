@@ -27,11 +27,6 @@ export function applyPublicOverrides(baseSongs, overrides) {
     return Array.from(songs.values())
 }
 
-export function songsInCatalogLetter(baseSongs, overrides, letter) {
-    return sortSongsByTitle(applyPublicOverrides(baseSongs, overrides)
-        .filter(song => getLetterBucket(song.title) === letter))
-}
-
 export function searchSongs(songs, query) {
     const needle = (query || '').trim().toLowerCase()
     if (!needle) return songs || []
@@ -68,7 +63,7 @@ export function sortSongsByTitle(songs) {
 export function countSongsByLetter(songs) {
     const counts = {}
     for (const song of songs || []) {
-        const bucket = getLetterBucket(song.title)
+        const bucket = getLetterBucket(song.title || song.label)
         counts[bucket] = (counts[bucket] || 0) + 1
     }
     return counts

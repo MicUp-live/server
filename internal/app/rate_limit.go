@@ -20,13 +20,16 @@ type rateLimitEntry struct {
 	resetAt time.Time
 }
 
+const maxInMemoryRateLimitEntries = 10000
+
 type rateLimiter struct {
-	store   store.RateLimitStore
-	scope   string
-	limit   int
-	window  time.Duration
-	mu      sync.Mutex
-	entries map[string]rateLimitEntry
+	store     store.RateLimitStore
+	scope     string
+	limit     int
+	window    time.Duration
+	mu        sync.Mutex
+	entries   map[string]rateLimitEntry
+	nextSweep time.Time
 }
 
 func newRateLimiter(rateStore store.RateLimitStore, scope string, limit int, window time.Duration) *rateLimiter {
@@ -103,13 +106,19 @@ func (l *rateLimiter) allowInMemory(key string) (bool, int, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	for entryKey, entry := range l.entries {
-		if !now.Before(entry.resetAt) {
-			delete(l.entries, entryKey)
+	if !now.Before(l.nextSweep) || len(l.entries) >= maxInMemoryRateLimitEntries {
+		for entryKey, entry := range l.entries {
+			if !now.Before(entry.resetAt) {
+				delete(l.entries, entryKey)
+			}
 		}
+		l.nextSweep = now.Add(l.window)
 	}
 
-	entry := l.entries[key]
+	entry, exists := l.entries[key]
+	if !exists && len(l.entries) >= maxInMemoryRateLimitEntries {
+		return false, 0, l.window
+	}
 	if entry.resetAt.IsZero() || !now.Before(entry.resetAt) {
 		entry = rateLimitEntry{resetAt: now.Add(l.window)}
 	}

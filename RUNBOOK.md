@@ -180,7 +180,7 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
 | Writer Surface | AWS Resource | Stop Command | Drain Verification (Fixed Waits Alone Are Insufficient) |
 | --- | --- | --- | --- |
 | HTTP API (browser, developer API, OpenKJ, compatibility routes) | Lambda `micup-production-api` (`timeout = 29s`) | Record current setting with `aws lambda get-function-concurrency --function-name micup-production-api`, then set `aws lambda put-function-concurrency --function-name micup-production-api --reserved-concurrent-executions 0` | Wait at least the $29\text{s}$ timeout ceiling **and** confirm `ConcurrentExecutions == 0` in CloudWatch Metrics plus matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-api` (note: `tofu apply` clears out-of-band reserved concurrency unless set in `infra/lambda.tf`) |
-| Scheduled import reconciler | EventBridge rule `micup-production-import-reconciler` (`rate(5 minutes)`) -> Lambda `micup-production-import-reconciler` (`timeout = 60s`) | `aws events disable-rule --name micup-production-import-reconciler` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-import-reconciler` (up to $60\text{s}$ execution ceiling) |
+| Scheduled import reconciler | EventBridge rule `micup-production-import-reconciler` (`rate(15 minutes)`) -> Lambda `micup-production-import-reconciler` (`timeout = 60s`) | `aws events disable-rule --name micup-production-import-reconciler` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-import-reconciler` (up to $60\text{s}$ execution ceiling) |
 | Scheduled catalog compaction | EventBridge rule `micup-production-catalog-compaction` (`rate(1 hour)`) -> Lambda `micup-production-compaction-dispatcher` (`timeout = 60s`) | `aws events disable-rule --name micup-production-catalog-compaction` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-compaction-dispatcher` (up to $60\text{s}$ execution ceiling) |
 | Scheduled expired-row sweep | EventBridge rule `micup-production-expired-row-sweep` (`rate(1 hour)`, input `{"task":"sweep-expired"}`) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`, sweep stops 15s early) | `aws events disable-rule --name micup-production-expired-row-sweep` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
 | Scheduled catalog GC | EventBridge rule `micup-production-catalog-gc` (`cron(0 3 ? * SUN *)`, weekly Sunday 03:00 UTC) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`) | `aws events disable-rule --name micup-production-catalog-gc` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
@@ -248,7 +248,7 @@ Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`i
 Songbook imports follow a durable dispatch and worker processing protocol. If an import appears stuck in pending or queued status, or encounters transient infrastructure outages:
 
 1. **Unattended Background Reconciliation (`cmd/import-reconciler`)**:
-   - The scheduled reconciler Lambda (`micup-production-import-reconciler`) runs every 5 minutes.
+   - The scheduled reconciler Lambda (`micup-production-import-reconciler`) runs every 15 minutes. It is a safety net: the API dispatches jobs directly, so the reconciler only bounds the delay after a failed SQS send.
    - It queries PostgreSQL / Aurora DSQL for unconfirmed dispatch-ready jobs (`ListDispatchableImportJobs`) with no claim or an expired lease (>5m), acquires an exclusive claim, and dispatches them to SQS without requiring user API reads.
 2. **Ambiguous Delivery & Attempt Exhaustion**:
    - Reaching the attempt limit (`maxAttempts = 5`) does NOT delete the job or manifest. Reaching an attempt limit cannot prove no message was delivered (e.g. SQS accepted the message before network timeout).
@@ -257,8 +257,18 @@ Songbook imports follow a durable dispatch and worker processing protocol. If an
      an `ERROR` record with `alert = true` and `msg = "import jobs reached attempt limit and require operator attention"` (fields `count`, `max_attempts`), followed by one `ERROR` record per job (`job_id`, `songbook_id`, `attempts`, `job_error`).
 3. **Operator Inspection & Recovery**:
    - **List exhausted jobs**: Run `go run ./cmd/import-reconciler --list-exhausted` to inspect all jobs that reached the attempt limit, showing job IDs, songbook IDs, attempt counts, and recorded error strings.
-   - **Reset exhausted job for retry**: Run `go run ./cmd/import-reconciler --reset-job <job-id>` to clear the error, reset dispatch attempts to 0, and clear claim tokens. The next reconciler run (or direct invocation) will re-attempt dispatch cleanly.
+   - **Reset exhausted job for retry**: Run `go run ./cmd/import-reconciler --reset-job <job-id>` to clear the error, reset dispatch attempts to 0, and clear claim tokens. The next reconciler run (or direct invocation) will re-attempt dispatch cleanly. The S3 lifecycle rule `expire-import-manifests` deletes `imports/` manifests 7 days after upload, so reset within 7 days; after that the host must upload the songbook again.
    - **Terminal failed jobs**: If manifest parsing failed or an import was superseded by a newer publication, the job is in terminal `failed` status (`ImportJobFailed`). Terminal failed jobs cannot be resumed or reset; hosts must upload a fresh manifest.
+
+### Dead-letter queue alarms
+
+CloudWatch alarms `micup-production-catalog-build-dlq-not-empty` and `micup-production-import-jobs-dlq-not-empty` enter `ALARM` when the matching DLQ (`micup-production-*-dlq`) holds a visible message (`ApproximateNumberOfMessagesVisible` > 0, 5-minute maximum). A message lands there only after 3 failed receives, and DLQs keep messages 14 days. The alarms have no SNS action (alert email was deferred), so check them in the CloudWatch console or with `aws cloudwatch describe-alarms --state-value ALARM --alarm-name-prefix micup-production-`.
+
+- Catalog build DLQ: read the failure in `/aws/lambda/micup-production-catalog-worker`, fix the cause, then follow "Rebuild a failed catalog".
+- Import jobs DLQ: read `/aws/lambda/micup-production-import-worker`, then follow "Recover stuck or exhausted import jobs".
+- Once handled, redrive with `aws sqs start-message-move-task --source-arn <dlq-arn>` or purge the DLQ; the alarm returns to `OK` when it is empty.
+
+Each SQS event source mapping caps the worker at 2 concurrent invocations (`scaling_config.maximum_concurrency`), so a burst of builds or imports waits in the queue rather than failing.
 
 ### Recover interrupted account deletion
 

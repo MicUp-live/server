@@ -580,12 +580,20 @@ func TestRouterAuthVerificationPasswordResetAndPasskeys_Postgres(t *testing.T) {
 	}); rec.Code != http.StatusOK {
 		t.Fatalf("retry register-options = %d: %s", rec.Code, rec.Body.String())
 	}
-	// Invalid register-verify (with real session_id in query param) fails ceremony with 400 and does not create user.
+	// The ceremony ID travels only in X-Session-ID; the retired query form is ignored.
 	if rec := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPost, Path: "/api/v1/auth/passkey/register-verify?session_id=" + optResp.SessionID,
 		Body: json.RawMessage(`{"id":"invalid"}`),
-	}); rec.Code != http.StatusBadRequest {
-		t.Fatalf("invalid register-verify = %d; want 400", rec.Code)
+	}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "X-Session-ID header required") {
+		t.Fatalf("query-string register-verify = %d: %s", rec.Code, rec.Body.String())
+	}
+	// Invalid register-verify (real session in X-Session-ID) fails the ceremony with a generic 400 and creates no user.
+	if rec := executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodPost, Path: "/api/v1/auth/passkey/register-verify",
+		Headers: map[string]string{"X-Session-ID": optResp.SessionID},
+		Body:    json.RawMessage(`{"id":"invalid"}`),
+	}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Passkey registration could not be completed") {
+		t.Fatalf("invalid register-verify = %d: %s", rec.Code, rec.Body.String())
 	}
 	if _, err := pgStore.GetUserByEmail(ctx, "taylor@example.com"); err == nil {
 		t.Fatalf("user should not exist in Postgres after failed register-verify")

@@ -1,0 +1,117 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setTokens, clearTokens, ApiError } from '../api/client.js'
+import {
+    user,
+    loginWithPasskey,
+    registerPasskey,
+} from './store.js'
+
+const storage = new Map()
+globalThis.localStorage = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+}
+globalThis.window = globalThis
+globalThis.PublicKeyCredential = function PublicKeyCredential() {}
+globalThis.dispatchEvent ??= () => true
+
+const bytes = (s) => new TextEncoder().encode(s).buffer
+const fakeAssertion = {
+    id: 'cred-1',
+    rawId: bytes('cred-1'),
+    type: 'public-key',
+    response: { clientDataJSON: bytes('{}'), authenticatorData: bytes('ad'), signature: bytes('sig'), userHandle: bytes('u1') },
+}
+const fakeCredential = {
+    id: 'cred-2',
+    rawId: bytes('cred-2'),
+    type: 'public-key',
+    response: { clientDataJSON: bytes('{}'), attestationObject: bytes('att'), getTransports: () => ['internal'] },
+}
+Object.defineProperty(globalThis.navigator, 'credentials', {
+    configurable: true,
+    writable: true,
+    value: { get: async () => fakeAssertion, create: async () => fakeCredential },
+})
+
+function jsonResponse(status, body) {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: { get: () => null },
+        json: async () => body,
+        text: async () => (body === undefined ? '' : JSON.stringify(body)),
+    }
+}
+
+/** Install a fetch mock answering by "METHOD /path" (query stripped); records every call. */
+function mockFetch(t, routes) {
+    const calls = []
+    const original = globalThis.fetch
+    globalThis.fetch = async (url, opts = {}) => {
+        const path = String(url).replace(/^\/api\/v1/, '')
+        const key = `${opts.method || 'GET'} ${path.split('?')[0]}`
+        calls.push({ key, url: String(url), headers: { ...opts.headers }, body: opts.body ? JSON.parse(opts.body) : undefined })
+        const route = routes[key]
+        if (!route) return jsonResponse(200, {})
+        const [status, body] = typeof route === 'function' ? route() : route
+        return jsonResponse(status, body)
+    }
+    t.after(() => {
+        globalThis.fetch = original
+        clearTokens()
+        user.value = null
+        storage.clear()
+    })
+    return calls
+}
+
+const find = (calls, key) => calls.find((c) => c.key === key)
+const assertionOptions = { options: { publicKey: { challenge: 'AAAA' } }, session_id: 'sess-login' }
+
+test('passkey login sends the ceremony ID in X-Session-ID, not the URL', async (t) => {
+    const calls = mockFetch(t, {
+        'POST /auth/passkey/login-options': [200, assertionOptions],
+        'POST /auth/passkey/login-verify': [200, { access_token: 'tok-1', user: { id: 'u1' } }],
+    })
+    await loginWithPasskey('a@example.com')
+    const verify = find(calls, 'POST /auth/passkey/login-verify')
+    assert.equal(verify.url, '/api/v1/auth/passkey/login-verify')
+    assert.equal(verify.headers['X-Session-ID'], 'sess-login')
+    assert.equal(user.value.id, 'u1')
+})
+
+test('adding a passkey while signed in keeps the current session', async (t) => {
+    const signedIn = { id: 'u1', email: 'a@example.com', display_name: 'A' }
+    user.value = signedIn
+    setTokens('stale-token')
+    const calls = mockFetch(t, {
+        'POST /auth/refresh': [200, { access_token: 'fresh-token' }],
+        'POST /auth/passkey/register-options': [200, { options: { publicKey: { challenge: 'AAAA', user: { id: 'dTE' } } }, session_id: 'sess-reg' }],
+        'POST /auth/passkey/register-verify': [200, { registered: true, passkey: { id: 'pk-1', friendly_name: 'Laptop' } }],
+    })
+    const result = await registerPasskey({ friendlyName: 'Laptop' })
+    assert.deepEqual(result, { id: 'pk-1', friendly_name: 'Laptop' })
+    assert.equal(user.value, signedIn, 'the signed-in profile is untouched')
+
+    const options = find(calls, 'POST /auth/passkey/register-options')
+    const verify = find(calls, 'POST /auth/passkey/register-verify')
+    assert.ok(calls.indexOf(find(calls, 'POST /auth/refresh')) < calls.indexOf(options), 'token refreshed before the ceremony')
+    assert.equal(options.headers.Authorization, 'Bearer fresh-token')
+    assert.equal(verify.headers.Authorization, 'Bearer fresh-token')
+    assert.equal(verify.headers['X-Session-ID'], 'sess-reg')
+    assert.ok(!verify.url.includes('session_id'), verify.url)
+    assert.ok(verify.url.includes('friendly_name=Laptop'))
+})
+
+test('passkey sign-up still signs the new account in', async (t) => {
+    mockFetch(t, {
+        'POST /auth/passkey/register-options': [200, { options: { publicKey: { challenge: 'AAAA', user: { id: 'dTE' } } }, session_id: 'sess-new' }],
+        'POST /auth/passkey/register-verify': [200, { access_token: 'new-token', user: { id: 'u-new' } }],
+    })
+    const profile = await registerPasskey({ displayName: 'New', email: 'new@example.com' })
+    assert.equal(profile.id, 'u-new')
+    assert.equal(user.value.id, 'u-new')
+})

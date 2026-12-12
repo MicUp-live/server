@@ -136,6 +136,27 @@ import {
     credentialToJSON,
 } from '../utils/webauthn.js'
 
+const SESSION_ID_HEADER = 'X-Session-ID'
+
+/** Run navigator.credentials.get for server assertion options. */
+async function requestAssertion(options, cancelledMessage) {
+    let assertion
+    try {
+        assertion = await navigator.credentials.get({
+            publicKey: prepareAssertionOptions(options),
+        })
+    } catch (err) {
+        if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+            throw new Error(cancelledMessage)
+        }
+        throw err
+    }
+    if (!assertion) {
+        throw new Error('Passkey authentication failed: no response from authenticator.')
+    }
+    return assertionToJSON(assertion)
+}
+
 /**
  * 1-Tap or email-directed Passkey Login.
  * Prompts user for Touch ID, Face ID, Windows Hello, or hardware key.
@@ -149,25 +170,8 @@ export async function loginWithPasskey(email = '') {
         email: email || undefined,
     })
 
-    const assertionOptions = prepareAssertionOptions(options)
-    let assertion
-    try {
-        assertion = await navigator.credentials.get({
-            publicKey: assertionOptions,
-        })
-    } catch (err) {
-        if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
-            throw new Error('Passkey sign-in cancelled or timed out.')
-        }
-        throw err
-    }
-
-    if (!assertion) {
-        throw new Error('Passkey authentication failed: no response from authenticator.')
-    }
-
-    const payload = assertionToJSON(assertion)
-    const loginRes = await api.post(`/auth/passkey/login-verify?session_id=${encodeURIComponent(session_id)}`, payload)
+    const payload = await requestAssertion(options, 'Passkey sign-in cancelled or timed out.')
+    const loginRes = await api.post('/auth/passkey/login-verify', payload, { [SESSION_ID_HEADER]: session_id })
 
     setTokens(loginRes.access_token)
     setSessionHint(true)
@@ -188,10 +192,18 @@ export async function loginWithPasskey(email = '') {
 
 /**
  * Register a new Passkey for the current user (or as a new user account).
+ *
+ * Signed in: the passkey attaches to the account and the current session is
+ * kept (the server mints no new one); resolves to the new passkey's info.
+ * Signed out: creates the account and signs in; resolves to the profile.
  */
 export async function registerPasskey({ displayName, email, isHost = false, friendlyName = '' } = {}) {
     if (!isPasskeySupported()) {
         throw new Error('Passkeys are not supported in this browser.')
+    }
+    if (isLoggedIn.value) {
+        // Start with a fresh access token so verify runs under the same session as options.
+        await restoreAccessToken()
     }
 
     const { options, session_id } = await api.post('/auth/passkey/register-options', {
@@ -220,9 +232,14 @@ export async function registerPasskey({ displayName, email, isHost = false, frie
     const payload = credentialToJSON(credential)
     const nameParam = encodeURIComponent(friendlyName || (isHost ? 'KJ Host Passkey' : 'Singer Passkey'))
     const verifyRes = await api.post(
-        `/auth/passkey/register-verify?session_id=${encodeURIComponent(session_id)}&friendly_name=${nameParam}`,
-        payload
+        `/auth/passkey/register-verify?friendly_name=${nameParam}`,
+        payload,
+        { [SESSION_ID_HEADER]: session_id }
     )
+
+    if (verifyRes?.registered) {
+        return verifyRes.passkey
+    }
 
     setTokens(verifyRes.access_token)
     setSessionHint(true)

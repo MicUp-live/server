@@ -497,3 +497,19 @@ func TestDeveloperKeysAndRateLimits(t *testing.T) {
 		t.Fatalf("Allow next window: %+v err=%v", resNext, err)
 	}
 }
+
+func TestWithTxRunsAtRepeatableReadForDSQLParity(t *testing.T) {
+	s := openTestStore(t)
+	var level string
+	if err := s.withTx(context.Background(), func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), "SHOW transaction_isolation").Scan(&level)
+	}); err != nil {
+		t.Fatalf("withTx: %v", err)
+	}
+	if level != "repeatable read" {
+		t.Fatalf("transaction_isolation = %q; want repeatable read (Aurora DSQL snapshot isolation)", level)
+	}
+	if got := (&Store{dsqlMode: true}).txOptions(); got.IsoLevel != "" {
+		t.Fatalf("DSQL mode must keep an unqualified BEGIN, got IsoLevel %q", got.IsoLevel)
+	}
+}

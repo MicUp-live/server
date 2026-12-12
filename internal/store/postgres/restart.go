@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"micup.live/server/internal/models"
@@ -109,25 +110,58 @@ func (s *Store) BeginQueueRestart(ctx context.Context, event *models.Event) erro
 	})
 }
 
-// ArchiveRestartBatch transitions a batch of requests to archived/completed state
-// and advances queue_version atomically while the restart barrier is held.
+// ArchiveRestartBatch marks the batch's waiting requests archived (never
+// performed), clears retention on the session's history, and advances
+// queue_version atomically while the restart barrier is held. Each status
+// group is one set-based UPDATE fenced on the status the caller read, so a
+// 500-row batch costs a handful of statements.
 func (s *Store) ArchiveRestartBatch(ctx context.Context, eventID string, expectedVersion int64, requests []*models.SongRequest) error {
 	if err := validateArchiveRestartRequests(eventID, requests); err != nil {
 		return err
 	}
+	groups := groupRestartArchive(requests)
 
 	return s.withTx(ctx, func(tx pgx.Tx) error {
 		now := s.currentTime()
 		if err := bumpRestartVersionTx(ctx, tx, eventID, expectedVersion, now); err != nil {
 			return err
 		}
-		for _, req := range requests {
-			if err := archiveRestartRequestTx(ctx, tx, eventID, req, now); err != nil {
+		for _, group := range groups {
+			if err := archiveRestartGroupTx(ctx, tx, eventID, group, now); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+type restartArchiveGroup struct {
+	status models.RequestStatus
+	ids    []string
+}
+
+func groupRestartArchive(requests []*models.SongRequest) []restartArchiveGroup {
+	var groups []restartArchiveGroup
+	index := make(map[models.RequestStatus]int)
+	for _, req := range requests {
+		i, ok := index[req.Status]
+		if !ok {
+			i = len(groups)
+			index[req.Status] = i
+			groups = append(groups, restartArchiveGroup{status: req.Status})
+		}
+		groups[i].ids = append(groups[i].ids, req.ID)
+	}
+	return groups
+}
+
+func restartArchiveTarget(status models.RequestStatus) models.RequestStatus {
+	switch status {
+	case models.StatusPending, models.StatusAccepted, models.StatusUpNext:
+		return models.StatusArchived
+	default:
+		return status
+	}
 }
 
 func validateArchiveRestartRequests(eventID string, requests []*models.SongRequest) error {
@@ -144,54 +178,21 @@ func validateArchiveRestartRequests(eventID string, requests []*models.SongReque
 	return nil
 }
 
-func resolveArchiveRestartRequest(req *models.SongRequest, now time.Time) (models.RequestStatus, *time.Time) {
-	switch req.Status {
-	case models.StatusPending, models.StatusAccepted, models.StatusUpNext:
-		return models.StatusCompleted, &now
-	case models.StatusCompleted:
-		if req.CompletedAt != nil && !req.CompletedAt.IsZero() {
-			return req.Status, nil
-		}
-		fallback := req.UpdatedAt
-		if fallback.IsZero() {
-			fallback = req.CreatedAt
-		}
-		if fallback.IsZero() {
-			return req.Status, nil
-		}
-		u := fallback.UTC()
-		return req.Status, &u
-	default:
-		return req.Status, nil
-	}
-}
-
-func archiveRestartRequestTx(ctx context.Context, tx pgx.Tx, eventID string, req *models.SongRequest, now time.Time) error {
-	newStatus, completedFallback := resolveArchiveRestartRequest(req, now)
-	var (
-		rowsAffected int64
-		err          error
-	)
-	if completedFallback != nil {
-		tag, execErr := tx.Exec(ctx, `
-			UPDATE event_requests
-			SET status = $1, updated_at = $2, completed_at = COALESCE(completed_at, $3), expires_at = NULL
-			WHERE id = $4 AND event_id = $5 AND status = $6`,
-			string(newStatus), now, *completedFallback, req.ID, eventID, string(req.Status))
-		rowsAffected, err = tag.RowsAffected(), execErr
-	} else {
-		tag, execErr := tx.Exec(ctx, `
-			UPDATE event_requests
-			SET status = $1, updated_at = $2, expires_at = NULL
-			WHERE id = $3 AND event_id = $4 AND status = $5`,
-			string(newStatus), now, req.ID, eventID, string(req.Status))
-		rowsAffected, err = tag.RowsAffected(), execErr
-	}
+// archiveRestartGroupTx keeps performed history intact: a completed row only
+// gains a missing completed_at (its last update, else creation), while
+// waiting rows become archived without a completion time.
+func archiveRestartGroupTx(ctx context.Context, tx pgx.Tx, eventID string, group restartArchiveGroup, now time.Time) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE event_requests
+		SET status = $1, updated_at = $2, expires_at = NULL,
+			completed_at = CASE WHEN status = $3 THEN COALESCE(completed_at, updated_at, created_at) ELSE completed_at END
+		WHERE event_id = $4 AND id = ANY($5::text[]) AND status = $6`,
+		string(restartArchiveTarget(group.status)), now, string(models.StatusCompleted), eventID, group.ids, string(group.status))
 	if err != nil {
 		return fmt.Errorf("queue restart write: %w", err)
 	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("queue restart write: request %s status conflict or missing: %w", req.ID, store.ErrAdmissionConflict)
+	if tag.RowsAffected() != int64(len(group.ids)) {
+		return fmt.Errorf("queue restart write: %s request status conflict or missing: %w", group.status, store.ErrAdmissionConflict)
 	}
 	return nil
 }
@@ -214,7 +215,9 @@ func (s *Store) DeleteRestartSlots(ctx context.Context, eventID string, expected
 	})
 }
 
-// FinishQueueRestart reopens the event and clears the restart barrier atomically.
+// FinishQueueRestart reopens the event as a new show session at round 1 and
+// clears the restart barrier atomically. Earlier sessions' requests stay
+// stored but leave the live queue, placement, and turn counts.
 func (s *Store) FinishQueueRestart(ctx context.Context, eventID string, expectedVersion int64) error {
 	if eventID == "" {
 		return fmt.Errorf("finish queue restart: %w", os.ErrInvalid)
@@ -226,9 +229,10 @@ func (s *Store) FinishQueueRestart(ctx context.Context, eventID string, expected
 		now := s.currentTime()
 		tag, err := tx.Exec(ctx, `
 			UPDATE events
-			SET status = $1, restarting = FALSE, ended_at = NULL, expires_at = NULL, updated_at = $2, queue_version = queue_version + 1
+			SET status = $1, restarting = FALSE, ended_at = NULL, expires_at = NULL, updated_at = $2, queue_version = queue_version + 1,
+				current_session_id = $5, current_round = 1
 			WHERE id = $3 AND restarting = TRUE AND deleting = FALSE AND queue_version = $4`,
-			string(models.EventStatusActive), now, eventID, expectedVersion)
+			string(models.EventStatusActive), now, eventID, expectedVersion, uuid.NewString())
 		if err != nil {
 			return fmt.Errorf("queue restart write: %w", err)
 		}

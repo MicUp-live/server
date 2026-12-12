@@ -154,8 +154,13 @@ fixtures; server-only tests do not certify desktop client compatibility.
 ## C05 — Event recovery and retention
 
 Clearing restart closes admission before archival. Each bounded archival batch
-commits its request changes and version together; interrupted restart stays
-unavailable and can resume. Reopening requires authoritative empty-state checks
+(at most 500 requests, one set-based write per status group, fenced on the
+status read) commits its request changes and version together; interrupted
+restart stays unavailable and can resume. Waiting requests become `archived`,
+not `completed` (an intentional H2 status addition), and finalization opens a
+new show session at round 1. Earlier sessions stay stored until retention but
+never feed placement, turn counts, singer limits, or listed queue/history.
+Non-clearing restart keeps the session. Reopening requires authoritative empty-state checks
 and a conditional finalization. Retrying retention after partial failure must
 not extend the original ended-at/deadline, recreate deleted requests, or apply
 stale expiry to an active/resuming show. Errors propagate to callers.

@@ -3,7 +3,8 @@
  * surfaces. Import labels from here instead of hard-coding status strings.
  *
  * Backend request statuses: pending, accepted, up_next, completed, rejected,
- * cancelled. `up_next` means the host has called the singer to the stage; the
+ * cancelled, archived (still waiting when a clearing restart began a new show
+ * session; never performed). `up_next` means the host has called the singer to the stage; the
  * backend has no separate "singing" state, so a called request is shown as
  * ON STAGE everywhere.
  */
@@ -16,6 +17,7 @@ export const STATUS = Object.freeze({
     done: Object.freeze({ key: 'done', label: 'DONE', tone: 'success' }),
     declined: Object.freeze({ key: 'declined', label: 'DECLINED', tone: 'error' }),
     cancelled: Object.freeze({ key: 'cancelled', label: 'CANCELLED', tone: 'neutral' }),
+    archived: Object.freeze({ key: 'archived', label: 'ARCHIVED', tone: 'neutral' }),
 })
 
 /** Heading used on the Stage TV for the singer currently on stage. */
@@ -46,6 +48,8 @@ export function statusFor(request, lineIndex = -1) {
             return STATUS.declined
         case 'cancelled':
             return STATUS.cancelled
+        case 'archived':
+            return STATUS.archived
         case 'accepted':
             return lineIndex === 0 ? STATUS.ondeck : STATUS.waiting
         default:

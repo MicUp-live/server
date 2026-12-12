@@ -61,10 +61,13 @@ as migrations with compatibility evidence.
 
 A show can be `active`, `paused`, or `ended`. Pausing intake is distinct from
 clearing a queue. Restart can involve resumable archival and reopening; it is
-not equivalent to deleting and recreating the event.
+not equivalent to deleting and recreating the event. A clearing restart starts a
+new show session (`events.current_session_id`) at round 1: placement, turn
+counts, limits, and the live queue and history read only the current session.
 
 Request statuses are `pending`, `accepted`, `up_next`, `completed`, `rejected`,
-and `cancelled`. Pending requests consume admission capacity but are not live
+`cancelled`, and `archived` (still waiting when a clearing restart began a new
+session; never performed). Pending requests consume admission capacity but are not live
 queue positions. Accepted and up-next requests participate in live placement;
 completed requests contribute performance history. Do not infer unrestricted
 transitions merely because a value appears in the enum.

@@ -139,6 +139,9 @@ type Event struct {
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 	EndedAt          *time.Time `json:"ended_at,omitempty"`
+	// SessionID scopes queue history to the current show night; a clearing
+	// restart assigns a new one. "" is the legacy pre-session history.
+	SessionID string `json:"-"`
 }
 
 // GenerateOpenKJKey creates a secure, revocable integration key for OpenKJ.

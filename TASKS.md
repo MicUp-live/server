@@ -23,6 +23,11 @@
 
 Confirmed findings from a read-only review of the server and the `micup-player` MicUp.live integration (full write-up kept outside the repo). Listed in recommended fix order. Baseline checks on review day: `go vet` clean; `go test ./...` passes (26 store tests skip without `DATABASE_URL`, and all pass against PostgreSQL 17); web 199/199 + build OK; player 112/112 + build OK; `npm audit` 0. `govulncheck` flags GO-2026-6859 (stdlib net/http), and `.mise.toml` pins go 1.26.0.
 
+- [x] **R2 — 2026-12-11 review quick wins (branch `fix/security-privacy-reliability-hardening`)**
+  - Done: deny `imports/*` to CloudFront; purge `private/songbooks/<id>/` in account and songbook deletion (cascade step `delete_private_locations`); `PUT` in CORS; no auto-refresh on auth-endpoint 401s and `credentials: 'include'` for a cross-origin `VITE_API_URL`; malformed manifests fail the job and ack SQS; `ListImportJobsBySongbook` in deletion cascades; two-pass `Cache-Control` web sync with smoke assertions; local Postgres at `REPEATABLE READ`.
+  - Evidence: `mise run check`, `mise run test:postgres` (`-race -count=1`), `mise run check:fitness`, and `go test -race -count=3` on store/app/queue/event passed locally. Production header checks run in `deploy:smoke` after merge.
+  - Still open from that review: M6 (manifest size cap) and M1 (expired-row sweeper).
+
 - [ ] **H1 — Rate limiting keys on the CloudFront edge IP, and join, requests, and the kiosk PIN share one bucket (High)**
   - Problem: `clientIP` uses `RemoteAddr`, which `httpadapter.NewV2` sets to API Gateway `sourceIp`. Behind CloudFront, that's the edge server's IP, not the viewer's. One `"request"` limiter (12/min) covers `GET /join/{code}`, `kiosk/verify-pin`, `POST …/requests`, and `PATCH …/song`. One `"auth"` limiter (10/min) covers all auth routes.
   - Evidence: `internal/app/rate_limit.go:126-142`, `main.go:40`, `internal/app/router.go:149-151,203-209`, `infra/cloudfront.tf:56-80`. The `execute-api` endpoint is not disabled.
@@ -123,7 +128,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Developer keys: keys with no `ScopeVersion` or no scopes pass every scope check, even in enforce mode (`internal/handlers/developer.go:232-235`). The app default is `report` if the env var is unset (`internal/config/config.go:119`). Unknown scope strings are accepted.
   - Kiosk PIN: 4 digits, stored in plaintext (`HashKioskPIN` is unused), and only protected by the broken limiter from H1.
   - `tip_url`/`avatar_url` aren't validated (`internal/event/helpers.go:47`, `internal/handlers/auth.go:231`). `avatar_url` goes into `<img src>`. Require https.
-  - `imports/*` S3 objects are readable via CloudFront's default behavior. The bucket policy denies only `private/*` (`infra/s3.tf`). Move them under `private/` or deny the prefix.
+  - ~~`imports/*` S3 objects are readable via CloudFront's default behavior.~~ Done 2026-12-11: `DenyCloudFrontPrivatePrefix` denies `imports/*` too; `infra/bucket-policy.test.mjs` (`mise run test:edge`) guards it.
   - Token secrets: there's a hardcoded fallback cancel-token secret (`internal/handlers/queue.go:32`). One `AUTH_SECRET` signs sessions, cancel/edit, and verification tokens (key reuse). The secret is in plaintext in Lambda env and OpenTofu state. Progress (2026-12-11): v1.33.0 reads it from SSM `/micup/production/auth-secret` (seeded, `source=ssm`). Phase 2A (`chore/remove-legacy-auth-secret`) removes the Lambda env var, the fallback, and `random_password.auth_secret` from state (`removed`, `destroy = false`). Remaining: apply the hardened plan role in `aws-accounts`, add the PR `tofu plan` (Phase 2B), rotate once because old state versions hold the old value (RUNBOOK "SSM cutover"). Hardcoded fallback and key reuse still open.
   - Enumeration: login timing and register 409 reveal which emails have accounts.
   - Bad-random fallbacks: `"KARA"` and `"1234"` (`internal/event/helpers.go:17,30`) should fail closed instead.

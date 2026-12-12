@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
@@ -175,7 +176,9 @@ func (e *InlineExecutor) failImportJobBestEffort(ctx context.Context, jobID, rea
 	if e.Runner.Imports == nil {
 		return
 	}
-	if err := e.Runner.Imports.FailImportJob(ctx, jobID, reason); err != nil && !errors.Is(err, os.ErrNotExist) && !isImportJobFinishedErr(err) {
+	failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	if err := e.Runner.Imports.FailImportJob(failCtx, jobID, reason); err != nil && !errors.Is(err, os.ErrNotExist) && !isImportJobFinishedErr(err) {
 		logging.FromContext(ctx).Warn("failed to mark import job failed after inline error", "job_id", jobID, "error", err)
 	}
 }

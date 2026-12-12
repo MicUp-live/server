@@ -34,7 +34,15 @@ func main() {
 	flag.Parse()
 
 	logging.Init("api")
-	cfg, err := loadConfig(context.Background())
+	var (
+		cfg config.Config
+		err error
+	)
+	if *maintenanceFlag {
+		cfg, err = config.LoadWorkerEnvironment()
+	} else {
+		cfg, err = loadConfig(context.Background())
+	}
 	if err != nil {
 		logging.Fatal("configure application", "error", err)
 	}
@@ -49,7 +57,13 @@ func main() {
 		if err != nil {
 			logging.Fatal("maintenance failed", "error", err)
 		}
-		slog.Info("maintenance complete", "complete", report.Sweep.Complete, "deleted", report.Sweep.Deleted, "recovered_accounts", report.RecoveredAccounts)
+		slog.Info("maintenance complete",
+			"complete", report.Sweep.Complete,
+			"deleted", report.Sweep.Deleted,
+			"recovered_accounts", report.RecoveredAccounts,
+			"purged_catalogs", report.PurgedCatalogs,
+			"compacted_songbooks", report.CompactedSongbooks,
+		)
 		return
 	}
 
@@ -115,23 +129,31 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 		LocalPublicDir: "./web/public",
 		LocalDistDir:   "./dist",
 	}
-	s3Client, emailSender := configureAWS(cfg, referenceStore)
+	s3Client, emailSender, err := configureAWS(cfg, referenceStore)
+	if err != nil {
+		_ = s.Close()
+		return app.Dependencies{}, func() {
+			// No-op cleanup returned when AWS configuration fails.
+		}, err
+	}
 
 	deps := app.Dependencies{
-		Auth:              s,
-		Favorites:         s,
-		Passkeys:          s,
-		Songbooks:         s,
-		Requests:          s,
-		Events:            s,
-		CatalogChanges:    s,
-		Catalogs:          s,
-		ReferenceStore:    referenceStore,
-		DeveloperKeys:     s,
-		RateLimits:        s,
-		SongbookAccess:    s,
-		EmailSender:       emailSender,
-		ExpiredRowSweeper: s,
+		Auth:                    s,
+		Favorites:               s,
+		Passkeys:                s,
+		Songbooks:               s,
+		Requests:                s,
+		Events:                  s,
+		CatalogChanges:          s,
+		Catalogs:                s,
+		ReferenceStore:          referenceStore,
+		DeveloperKeys:           s,
+		RateLimits:              s,
+		SongbookAccess:          s,
+		EmailSender:             emailSender,
+		ExpiredRowSweeper:       s,
+		CatalogVersionLister:    s,
+		PendingCompactionLister: s,
 	}
 	inlineExec, err := buildInlineCatalogExecutor(cfg, s, s3Client)
 	if err != nil {
@@ -169,10 +191,10 @@ func needsAWS(cfg config.Config) bool {
 	return cfg.CatalogBucket != "" || cfg.EmailTransport == "ses"
 }
 
-func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3.Client, email.Sender) {
+func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3.Client, email.Sender, error) {
 	emailSender := email.Sender(email.NewLogSender())
 	if !needsAWS(cfg) {
-		return nil, emailSender
+		return nil, emailSender, nil
 	}
 
 	awsCfg, awsErr := awsclient.Load(context.Background(), awsclient.Config{
@@ -181,10 +203,13 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 		SESEndpoint: cfg.SESEndpoint,
 	})
 	if awsErr != nil {
+		if cfg.CatalogBucket != "" {
+			return nil, emailSender, awsErr
+		}
 		if cfg.EmailTransport == "ses" {
 			slog.Warn("failed to load AWS config for SES; falling back to log sender", "category", "email", "error", awsErr)
 		}
-		return nil, emailSender
+		return nil, emailSender, nil
 	}
 
 	var s3Client *s3.Client
@@ -199,7 +224,7 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 		emailSender = email.NewSESSender(sesClient, "MicUp.live <noreply@micup.live>")
 		slog.Info("configured AWS SESv2 sender", "category", "email", "region", cfg.AWSRegion)
 	}
-	return s3Client, emailSender
+	return s3Client, emailSender, nil
 }
 
 func buildInlineCatalogExecutor(cfg config.Config, s *pgstore.Store, s3Client *s3.Client) (*catalog.InlineExecutor, error) {
@@ -219,7 +244,7 @@ func buildInlineCatalogExecutor(cfg config.Config, s *pgstore.Store, s3Client *s
 		Builder: catalog.Builder{
 			Catalogs:        s,
 			Assets:          assets,
-			Options:         catalog.Options{SchemaVersion: 1},
+			Options:         catalog.Options{SchemaVersion: 2},
 			LeaseDuration:   45 * time.Second,
 			MaxWaitDuration: 15 * time.Second,
 			PollInterval:    250 * time.Millisecond,

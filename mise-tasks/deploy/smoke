@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Smoke-test production: prerendered pages, API health, SEO redirects, Help Center, robots.txt, and sitemap.xml"
+#MISE description="Smoke-test production: prerendered pages, API health, SEO redirects, Help Center, robots.txt, sitemap.xml, and cache headers"
 set -euo pipefail
 
 BASE_URL="${SMOKE_BASE_URL:-$(tofu -chdir=infra output -raw website_url)}"
@@ -59,6 +59,22 @@ probe_redirect() {
   return 1
 }
 
+# Asserts a response header (case-insensitive name and value) contains a string.
+probe_header() {
+  local path=$1 header=$2 needle=$3 got=""
+  for ((i = 1; i <= ATTEMPTS; i++)); do
+    got=$(curl -sS -o /dev/null -D - --max-time 15 "${BASE_URL}${path}" | tr -d '' | grep -i "^${header}:" | head -n1 || true)
+    if [[ "${got,,}" == *"${needle,,}"* ]]; then
+      echo "ok   ${BASE_URL}${path} -> ${got}"
+      return 0
+    fi
+    echo "wait ${BASE_URL}${path} -> '${got}' (want ${header} containing '${needle}', attempt ${i}/${ATTEMPTS})"
+    sleep "${DELAY}"
+  done
+  echo "FAIL ${BASE_URL}${path} -> '${got}' (want ${header} containing '${needle}')" >&2
+  return 1
+}
+
 probe_body / 200 "Clock out."
 probe_body /why 200 '<link rel="canonical" href="https://micup.live/why" />'
 probe_body /why 200 "Your library. Your rotation."
@@ -68,3 +84,11 @@ probe_body /docs/help/ 200 "MicUp.live Help Center"
 probe_body /robots.txt 200 "Sitemap:"
 probe_body /sitemap.xml 200 "<loc>https://micup.live/</loc>"
 probe_redirect "${BASE_URL%%://*}://www.${BASE_URL#*://}/" "${BASE_URL}/"
+probe_header / cache-control "max-age=0, must-revalidate"
+probe_header /sitemap.xml cache-control "max-age=0, must-revalidate"
+ASSET=$(curl -sS --max-time 15 "${BASE_URL}/" | grep -oE '/assets/[^"]+[.]js' | head -n1 || true)
+if [[ -z "${ASSET}" ]]; then
+  echo "FAIL ${BASE_URL}/ references no /assets/*.js chunk" >&2
+  exit 1
+fi
+probe_header "${ASSET}" cache-control "max-age=31536000, immutable"

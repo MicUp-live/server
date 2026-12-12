@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Unit-test the CloudFront viewer-request function (redirects, Help Center rewrite, SPA fallback)"
+#MISE description="Unit-test the CloudFront viewer-request function (redirects, Help Center rewrite, SPA fallback) and the bucket policy deny list"
 set -euo pipefail
 
-exec node --test infra/functions/spa-rewrite.test.mjs
+exec node --test infra/functions/spa-rewrite.test.mjs infra/bucket-policy.test.mjs

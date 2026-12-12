@@ -204,7 +204,7 @@ func loadManifest(ctx context.Context, db store.ImportJobStore, s3c s3ManifestRe
 // A manifest that fails to decode never succeeds on redelivery, so fail the job and
 // acknowledge instead of cycling through SQS retries into the DLQ.
 func rejectMalformedManifest(ctx context.Context, db store.ImportJobStore, s3c s3ManifestReader, bucket string, job importjob.Job, songbookID string, decodeErr error) error {
-	if err := db.FailImportJob(ctx, job.ID, malformedManifestReason); err != nil && !isImportJobFinishedErr(err) {
+	if err := db.FailImportJob(ctx, job.ID, malformedManifestReason); err != nil && !errors.Is(err, os.ErrNotExist) && !isImportJobFinishedErr(err) {
 		return fmt.Errorf("mark import job %s failed after malformed manifest: %w", job.ID, err)
 	}
 	log := logging.FromContext(ctx).With("songbook_id", songbookID, "manifest_key", job.ManifestKey)

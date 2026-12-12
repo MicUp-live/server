@@ -9,10 +9,13 @@ const infraDir = path.dirname(fileURLToPath(import.meta.url))
 const s3tf = fs.readFileSync(path.join(infraDir, 's3.tf'), 'utf8')
 
 function statementBlock(sid) {
-  const start = s3tf.indexOf(`Sid    = "${sid}"`)
-  assert.notEqual(start, -1, `statement ${sid} missing from infra/s3.tf`)
-  const end = s3tf.indexOf('Sid ', start + 1)
-  return s3tf.slice(start, end === -1 ? undefined : end)
+  const sidAt = /Sid\s*=\s*"/g
+  const found = [...s3tf.matchAll(sidAt)]
+  const index = found.findIndex((m) => s3tf.startsWith(`${sid}"`, m.index + m[0].length))
+  assert.notEqual(index, -1, `statement ${sid} missing from infra/s3.tf`)
+  const start = found[index].index
+  const end = index + 1 < found.length ? found[index + 1].index : undefined
+  return s3tf.slice(start, end)
 }
 
 function deniedResources() {

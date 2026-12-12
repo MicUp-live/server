@@ -46,5 +46,10 @@ func classifySingerCancelMissTx(ctx context.Context, tx pgx.Tx, eventID, request
 	if err != nil {
 		return fmt.Errorf("load song request %s after cancel miss: %w", requestID, err)
 	}
-	return store.ErrRequestAlreadyCalled
+	// Match the queue service's non-racy classification: only a request the
+	// host has called to stage is "already called"; terminal requests are gone.
+	if models.RequestStatus(status) == models.StatusUpNext {
+		return store.ErrRequestAlreadyCalled
+	}
+	return os.ErrNotExist
 }

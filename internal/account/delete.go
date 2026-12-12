@@ -101,30 +101,9 @@ func (s *Service) deleteSingleEvent(ctx context.Context, userID, eventID string,
 		logging.FromContext(ctx).Error("failed setting deletion barrier on event", "category", "privacy", "event_id", eventID, "user_id", userID, "error", err)
 		return s.failCascade(ctx, userID, "begin_event_deletion", "failed to begin event deletion", err, catalogVersionsToPurge)
 	}
-	if err := s.deleteEventRequests(ctx, userID, eventID, catalogVersionsToPurge); err != nil {
-		return err
-	}
 	if err := s.Events.DeleteEvent(ctx, eventID); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logging.FromContext(ctx).Error("failed deleting event", "category", "privacy", "event_id", eventID, "user_id", userID, "error", err)
 		return s.failCascade(ctx, userID, "delete_events", "failed to delete events", err, catalogVersionsToPurge)
-	}
-	return nil
-}
-
-func (s *Service) deleteEventRequests(ctx context.Context, userID, eventID string, catalogVersionsToPurge []string) error {
-	if s.Requests == nil {
-		return nil
-	}
-	reqs, err := s.Requests.ListRequestsByEvent(ctx, eventID)
-	if err != nil {
-		logging.FromContext(ctx).Error("failed listing requests for event", "category", "privacy", "event_id", eventID, "user_id", userID, "error", err)
-		return s.failCascade(ctx, userID, "list_requests", "failed to list event requests", err, catalogVersionsToPurge)
-	}
-	for _, rq := range reqs {
-		if err := s.Requests.DeleteRequest(ctx, rq.ID); err != nil && !errors.Is(err, os.ErrNotExist) {
-			logging.FromContext(ctx).Error("failed deleting song request", "category", "privacy", "song_request_id", rq.ID, "event_id", eventID, "error", err)
-			return s.failCascade(ctx, userID, "delete_requests", "failed to delete event requests", err, catalogVersionsToPurge)
-		}
 	}
 	return nil
 }

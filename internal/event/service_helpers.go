@@ -302,9 +302,21 @@ func (s *Service) restartWithClearedQueue(ctx, fencedCtx context.Context, id str
 			return nil, err
 		}
 		if !retry {
-			return restarted, nil
+			return restarted, s.clearReopenedRequestRetention(ctx, id)
 		}
 		conflicts = 0 // successful progress resets the bounded conflict budget
 	}
 	return nil, fmt.Errorf("queue restart exhausted conflict retries: %w", store.ErrAdmissionConflict)
+}
+
+// clearReopenedRequestRetention removes stale expires_at stamps from every
+// show session's requests once a clearing restart has reopened the show.
+// Archiving only visits the current session, so earlier sessions would
+// otherwise keep the deadline set when the show ended. The store clears
+// retention in 500-row batches and allows clearing on an active show.
+func (s *Service) clearReopenedRequestRetention(ctx context.Context, id string) error {
+	if err := s.Requests.SetRequestsTTLByEvent(ctx, id, time.Time{}); err != nil {
+		return fmt.Errorf("clear event request retention: %w", err)
+	}
+	return nil
 }

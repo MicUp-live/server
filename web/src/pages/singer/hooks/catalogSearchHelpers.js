@@ -1,7 +1,6 @@
 import {
     firstAvailableLetter,
     loadCatalogManifest,
-    loadCatalogShard,
     createCatalogWorker,
 } from '../../../api/catalogAssets.js'
 import { showToast } from '../../../components/toastState.js'
@@ -9,7 +8,6 @@ import { normalizeString, isFavoriteArtist } from '../../../utils/favoritesStore
 import { groupSongVersions } from '../utils/groupSongVersions.js'
 import {
     getLetterBucket,
-    songsInCatalogLetter,
     buildOverlayCatalog,
 } from '../utils/overlayCatalog.js'
 
@@ -42,25 +40,21 @@ export function resolveOverlayCatalog({ resolution, isCancelled, setters }) {
 }
 
 /**
- * Loads the static manifest, first letter shards, and optional public overrides.
+ * Loads the static manifest and optional public overrides; letter tracks are
+ * served from the background search worker once search.json.gz is indexed.
  */
 export async function loadStaticInitialShard({ resolution, isCancelled }) {
     const manifest = await loadCatalogManifest(resolution.manifest_url)
+    if (isCancelled()) return null
     const baseDir = resolution.manifest_url.substring(0, resolution.manifest_url.lastIndexOf('/') + 1)
     manifest._baseDir = baseDir
     const letter = firstAvailableLetter(manifest) || 'A'
-    const shards = (manifest.letters?.[letter]?.shards || []).map(s => baseDir + s)
-    const pages = await Promise.all(shards.map(loadCatalogShard))
-    if (isCancelled()) return null
-
-    const loadedOverrides = resolution.overrides
-    const songs = songsInCatalogLetter(pages.flat(), loadedOverrides, letter)
     return {
         manifest,
         baseDir,
         letter,
-        songs,
-        loadedOverrides,
+        songs: [],
+        loadedOverrides: resolution.overrides,
     }
 }
 

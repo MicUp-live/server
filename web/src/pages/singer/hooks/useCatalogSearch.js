@@ -1,7 +1,6 @@
 import { fetchCatalogSnapshot } from '../../../api/catalogSnapshot.js'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'preact/hooks'
 import { api } from '../../../api/client.js'
-import { loadCatalogShard } from '../../../api/catalogAssets.js'
 import { showToast } from '../../../components/toastState.js'
 import {
     normalizeString,
@@ -28,7 +27,6 @@ export {
 } from '../utils/overlayCatalog.js'
 import {
     getLetterBucket,
-    songsInCatalogLetter,
     firstAvailableLetterFromCounts,
     searchSongs,
     mergePendingSearchResults,
@@ -139,11 +137,23 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                     overrides: result.loadedOverrides,
                     workerRef,
                     isCancelled,
-                    onReady: ({ artists, total, letterCounts }) => {
+                    onReady: ({ artists, total, letterCounts, initialLetter, initialSongs }) => {
                         setWorkerArtists(artists || [])
                         setWorkerLetterCounts(letterCounts)
                         setTotalSongs(total)
-                        setActiveLetter(letter => letterCounts[letter] ? letter : firstAvailableLetterFromCounts(letterCounts))
+                        const resolvedLetter = letterCounts[result.letter] ? result.letter : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
+                        setActiveLetter(resolvedLetter)
+                        if (resolvedLetter === initialLetter) {
+                            setAllSongs(initialSongs || [])
+                            setLoadingSongs(false)
+                        } else if (workerRef.current) {
+                            workerRef.current.getLetterSongs(resolvedLetter)
+                                .then(res => { if (!isCancelled()) setAllSongs(res.songs || []) })
+                                .catch(() => {})
+                                .finally(() => { if (!isCancelled()) setLoadingSongs(false) })
+                        } else {
+                            setLoadingSongs(false)
+                        }
                         setWorkerReady(true)
                     },
                     setIndexing,
@@ -165,30 +175,27 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
         }
     }, [resolvedSongbookId, eventCode, eventId, retryCount])
 
-    // Load shard when active letter changes
+    // Load letter songs from the search worker when active letter changes
     useEffect(() => {
-        if (!staticManifest || !activeLetter) return
+        if (!staticManifest || !activeLetter || !workerReady || !workerRef.current) return
         const initial = initialShardRef.current
         if (initial && initial.manifest === staticManifest && initial.letter === activeLetter && (initial.overrides === null || initial.overrides === publicOverrides)) {
             initialShardRef.current = null
             return
         }
         initialShardRef.current = null
-        const baseDir = staticManifest._baseDir || ''
-        const shards = (staticManifest.letters?.[activeLetter]?.shards || []).map(s => baseDir + s)
         let cancelled = false
-        setLoadingSongs(true)
-        Promise.all(shards.map(loadCatalogShard)).then((pages) => {
-            if (!cancelled) {
-                setAllSongs(songsInCatalogLetter(pages.flat(), publicOverrides, activeLetter))
-            }
-        }).catch(() => {
-            if (!cancelled) showToast('Failed to load catalog page', 'error')
-        }).finally(() => {
-            if (!cancelled) setLoadingSongs(false)
-        })
+        workerRef.current.getLetterSongs(activeLetter)
+            .then((res) => {
+                if (!cancelled) {
+                    setAllSongs(res.songs || [])
+                }
+            })
+            .catch(() => {
+                if (!cancelled) showToast('Failed to load catalog page', 'error')
+            })
         return () => { cancelled = true }
-    }, [staticManifest, activeLetter, publicOverrides])
+    }, [staticManifest, activeLetter, publicOverrides, workerReady])
 
     // Search query changes
     useEffect(() => {

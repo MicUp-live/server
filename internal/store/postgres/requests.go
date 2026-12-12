@@ -513,27 +513,3 @@ func (s *Store) deleteRequest(ctx context.Context, id, expectedEventID string, e
 		return nil
 	})
 }
-
-// SetRequestsTTLByEvent sets or clears the retention expiration for an event's requests.
-func (s *Store) SetRequestsTTLByEvent(ctx context.Context, eventID string, expiresAt time.Time) error {
-	return s.withTx(ctx, func(tx pgx.Tx) error {
-		var status string
-		var restarting bool
-		err := tx.QueryRow(ctx, `SELECT status, restarting FROM events WHERE id = $1 FOR UPDATE`, eventID).Scan(&status, &restarting)
-		if err == nil {
-			if restarting {
-				return fmt.Errorf("set request retention for %s: restart in progress: %w", eventID, store.ErrAdmissionConflict)
-			}
-			if !expiresAt.IsZero() && status == string(models.EventStatusActive) {
-				return nil
-			}
-		} else if !isNotFound(err) {
-			return fmt.Errorf("get event for retention: %w", err)
-		}
-
-		if _, err := tx.Exec(ctx, `UPDATE event_requests SET expires_at = $1 WHERE event_id = $2`, nullTime(expiresAt), eventID); err != nil {
-			return fmt.Errorf("set request retention for %s: %w", eventID, err)
-		}
-		return nil
-	})
-}

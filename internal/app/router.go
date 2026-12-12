@@ -308,7 +308,6 @@ func registerHealthAndAuthRoutes(
 	mux.HandleFunc("DELETE /api/v1/auth/me", authHandler.RequireAccountDeletionAuth(privacyHandler.DeleteAccount))
 	mux.HandleFunc("POST /api/v1/auth/verify-email/request", authHandler.RequireAuth(limits.auth(authHandler.RequestEmailVerification)))
 	mux.HandleFunc("POST /api/v1/auth/verify-email/confirm", authHandler.ConfirmEmailVerification)
-	mux.HandleFunc("GET /api/v1/auth/verify-email/confirm", authHandler.ConfirmEmailVerification)
 	mux.HandleFunc("POST /api/v1/auth/forgot-password", limits.auth(authHandler.RequestPasswordReset))
 	mux.HandleFunc("POST /api/v1/auth/reset-password", limits.auth(authHandler.ConfirmPasswordReset))
 

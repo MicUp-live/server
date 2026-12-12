@@ -1710,8 +1710,8 @@ func TestContract_CrossAdapter_TenantIsolationAndAuthorization_PostgresRouter(t 
 }
 
 // TestContract_EmailVerificationConfirmAndRetiredAliases asserts that canonical
-// email verification confirmation routes reject invalid tokens with 400 Bad Request,
-// while retired /api/v1/auth/verify-email aliases return 404 Not Found.
+// POST email verification confirmation rejects invalid tokens with 400 Bad Request,
+// GET confirmation is gone (405), and retired /api/v1/auth/verify-email aliases return 404.
 func TestContract_EmailVerificationConfirmAndRetiredAliases(t *testing.T) {
 	h := setupCrossAdapterTestPostgres(t)
 
@@ -1723,7 +1723,9 @@ func TestContract_EmailVerificationConfirmAndRetiredAliases(t *testing.T) {
 		wantStatus int
 	}{
 		{"Canonical POST /confirm with invalid token", http.MethodPost, "/api/v1/auth/verify-email/confirm", `{"token":"invalid_mock_token"}`, http.StatusBadRequest},
-		{"Canonical GET /confirm with query token", http.MethodGet, "/api/v1/auth/verify-email/confirm?token=invalid_mock_token", "", http.StatusBadRequest},
+		// A GET would let link scanners and prefetchers confirm an address; the SPA
+		// /verify-email page POSTs the token instead.
+		{"Removed GET /confirm", http.MethodGet, "/api/v1/auth/verify-email/confirm?token=invalid_mock_token", "", http.StatusMethodNotAllowed},
 		{"Retired POST /verify-email alias", http.MethodPost, "/api/v1/auth/verify-email", `{"token":"invalid_mock_token"}`, http.StatusNotFound},
 		{"Retired GET /verify-email alias", http.MethodGet, "/api/v1/auth/verify-email?token=invalid_mock_token", "", http.StatusNotFound},
 	} {

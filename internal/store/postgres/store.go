@@ -140,7 +140,7 @@ func (s *Store) withTx(ctx context.Context, fn func(pgx.Tx) error) error {
 }
 
 func (s *Store) runTxAttempt(ctx context.Context, fn func(pgx.Tx) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := s.pool.BeginTx(ctx, s.txOptions())
 	if err != nil {
 		return err
 	}
@@ -149,6 +149,16 @@ func (s *Store) runTxAttempt(ctx context.Context, fn func(pgx.Tx) error) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// txOptions runs local PostgreSQL at REPEATABLE READ so tests see Aurora DSQL's
+// snapshot isolation (and its 40001 conflicts) instead of READ COMMITTED. DSQL
+// already provides that level, so its BEGIN stays unqualified.
+func (s *Store) txOptions() pgx.TxOptions {
+	if s.dsqlMode {
+		return pgx.TxOptions{}
+	}
+	return pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
 }
 
 func retryBackoff(ctx context.Context, attempt int) error {

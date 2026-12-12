@@ -7,6 +7,31 @@
 
 const API_BASE = import.meta.env?.VITE_API_URL || '/api/v1'
 
+// A 401 from these routes means bad credentials or a bad one-time token, not an expired session.
+const REFRESH_EXEMPT_PATHS = new Set([
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+])
+const REFRESH_EXEMPT_PREFIX = '/auth/passkey/'
+
+/**
+ * Fetch credentials mode for an API base: cookies (the HttpOnly refresh token)
+ * only cross origins when the API is served from another origin.
+ */
+export function resolveCredentialsMode(base, pageOrigin) {
+    if (!pageOrigin) return /^(https?:)?\/\//i.test(base) ? 'include' : 'same-origin'
+    try {
+        return new URL(base, pageOrigin).origin === pageOrigin ? 'same-origin' : 'include'
+    } catch {
+        return 'same-origin'
+    }
+}
+
+const CREDENTIALS = resolveCredentialsMode(API_BASE, globalThis.location?.origin)
+
 let accessToken = null
 let deletionRecoveryToken = null
 let onTokenRefresh = null
@@ -49,15 +74,20 @@ function buildRequestOptions(method, body, extraHeaders, isDeleteAccount) {
         headers['X-Deletion-Token'] = deletionRecoveryToken
     }
 
-    const opts = { method, headers }
+    const opts = { method, headers, credentials: CREDENTIALS }
     if (body && method !== 'GET') {
         opts.body = JSON.stringify(body)
     }
     return opts
 }
 
-function shouldAttemptRefresh(res, isDeleteAccount) {
-    if (res.status !== 401) return false
+function isRefreshExempt(path) {
+    const route = path.split('?')[0]
+    return REFRESH_EXEMPT_PATHS.has(route) || route.startsWith(REFRESH_EXEMPT_PREFIX)
+}
+
+function shouldAttemptRefresh(res, path, isDeleteAccount) {
+    if (res.status !== 401 || isRefreshExempt(path)) return false
     if (!isDeleteAccount) return true
     return !deletionRecoveryToken && !res.headers?.get?.('X-Deletion-Token')
 }
@@ -87,7 +117,7 @@ async function request(method, path, body = null, extraHeaders = null) {
     let res = await fetch(url, opts)
 
     // Try auto-refresh on 401
-    if (shouldAttemptRefresh(res, isDeleteAccount)) {
+    if (shouldAttemptRefresh(res, path, isDeleteAccount)) {
         const refreshed = await tryRefresh()
         if (refreshed) {
             opts.headers['Authorization'] = `Bearer ${accessToken}`
@@ -136,7 +166,7 @@ async function refreshAccessToken() {
         const res = await fetch(`${API_BASE}/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
+            credentials: CREDENTIALS,
         })
         if (!res.ok) {
             if (res.status === 400 || res.status === 401) {

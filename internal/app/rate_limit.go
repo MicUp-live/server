@@ -151,12 +151,15 @@ type routeLimiters struct {
 
 func newRouteLimiters(cfg config.Config, rateStore store.RateLimitStore) routeLimiters {
 	authPerMinute := defaultInt(cfg.AuthRateLimit, 10)
+	// Only brute-force-sensitive scopes write to DSQL; high-frequency show
+	// traffic (refresh, join, request) stays in-memory to avoid WriteDPU burn
+	// and OCC 40001 contention on shared venue NAT IPs.
 	return routeLimiters{
 		auth:     newRateLimiter(rateStore, "auth", authPerMinute, time.Minute).middleware,
-		refresh:  newRateLimiter(rateStore, "refresh", refreshLimitPerMinute, time.Minute).middleware,
+		refresh:  newRateLimiter(nil, "refresh", refreshLimitPerMinute, time.Minute).middleware,
 		invite:   newRateLimiter(rateStore, "invite", authPerMinute, time.Minute).middleware,
-		join:     newRateLimiter(rateStore, "join", joinLookupLimitPerMinute, time.Minute).middleware,
-		request:  newRateLimiter(rateStore, "request", defaultInt(cfg.PublicRequestLimit, 12), time.Minute).by(eventClientRateKey),
+		join:     newRateLimiter(nil, "join", joinLookupLimitPerMinute, time.Minute).middleware,
+		request:  newRateLimiter(nil, "request", defaultInt(cfg.PublicRequestLimit, 12), time.Minute).by(eventClientRateKey),
 		kioskPIN: newRateLimiter(rateStore, "kiosk-pin", kioskPINLimitPerMinute, time.Minute).by(eventRateKey),
 		account:  newRateLimiter(rateStore, "account", authPerMinute, time.Minute).by(userRateKey),
 	}

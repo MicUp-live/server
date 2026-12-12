@@ -228,6 +228,12 @@ func (s *Store) CreateRequestAtVersion(ctx context.Context, req *models.SongRequ
 
 	normSinger := strings.ToLower(strings.TrimSpace(req.SingerName))
 	id, created, updated, status, rank := prepareNewRequestDefaults(req, s.currentTime())
+	if len(reorderIDs) > 0 {
+		var err error
+		if rank, err = reorderedRequestRank(id, req.Round, reorderIDs); err != nil {
+			return err
+		}
+	}
 
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
 		if err := bumpExpectedEventVersionTx(ctx, tx, req.EventID, expectedVersion, updated); err != nil {
@@ -347,17 +353,10 @@ func (s *Store) updateRequestAndReorder(ctx context.Context, req *models.SongReq
 		if err := validateUniqueIDs(reorderIDs, "reorder"); err != nil {
 			return err
 		}
-		reqIndex := -1
-		for i, id := range reorderIDs {
-			if id == req.ID {
-				reqIndex = i
-				break
-			}
+		var err error
+		if newRank, err = reorderedRequestRank(req.ID, req.Round, reorderIDs); err != nil {
+			return err
 		}
-		if reqIndex < 0 {
-			return fmt.Errorf("request %s missing from reorder list: %w", req.ID, os.ErrInvalid)
-		}
-		newRank = computeRequestRank(req.Round, reqIndex)
 	}
 
 	now := s.currentTime()

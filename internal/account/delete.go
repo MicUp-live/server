@@ -234,15 +234,12 @@ func (s *Service) deleteSongbookImportJobs(ctx context.Context, userID, bookID s
 	if s.ImportJobs == nil {
 		return nil
 	}
-	jobs, err := s.ImportJobs.ListImportJobs(ctx)
+	jobs, err := s.ImportJobs.ListImportJobsBySongbook(ctx, bookID)
 	if err != nil {
 		logging.FromContext(ctx).Error("failed listing import jobs", "category", "privacy", "songbook_id", bookID, "user_id", userID, "error", err)
 		return s.failCascade(ctx, userID, "list_import_jobs", "failed to list import jobs", err, catalogVersionsToPurge)
 	}
 	for _, job := range jobs {
-		if job.SongbookID != bookID {
-			continue
-		}
 		if err := s.deleteSingleImportJob(ctx, userID, job, catalogVersionsToPurge); err != nil {
 			return err
 		}

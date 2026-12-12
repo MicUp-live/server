@@ -484,3 +484,55 @@ func TestSongbookGrantsAndInvitations(t *testing.T) {
 		t.Fatalf("expected ErrGrantNotFound after delete, got %v", err)
 	}
 }
+
+func TestListImportJobsBySongbookReturnsOnlyThatSongbook(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+
+	owner := createTestUser(t, s, "imp-scope@example.com", true, true)
+	sbA := createTestSongbook(t, s, owner.ID, "", false)
+	sbB := createTestSongbook(t, s, owner.ID, "", false)
+	empty := createTestSongbook(t, s, owner.ID, "", false)
+
+	t0 := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	for _, job := range []*models.ImportJob{
+		{ID: "scope-a-old", SongbookID: sbA.ID, ManifestKey: "imports/scope-a-old.json", CreatedAt: t0},
+		{ID: "scope-b", SongbookID: sbB.ID, ManifestKey: "imports/scope-b.json", CreatedAt: t0.Add(time.Minute)},
+		{ID: "scope-a-new", SongbookID: sbA.ID, ManifestKey: "imports/scope-a-new.json", CreatedAt: t0.Add(2 * time.Minute)},
+	} {
+		if err := s.CreateImportJob(ctx, job); err != nil {
+			t.Fatalf("CreateImportJob %s: %v", job.ID, err)
+		}
+	}
+
+	jobsA, err := s.ListImportJobsBySongbook(ctx, sbA.ID)
+	if err != nil {
+		t.Fatalf("ListImportJobsBySongbook A: %v", err)
+	}
+	if len(jobsA) != 2 || jobsA[0].ID != "scope-a-new" || jobsA[1].ID != "scope-a-old" {
+		t.Fatalf("songbook A jobs = %+v; want [scope-a-new scope-a-old]", importJobIDs(jobsA))
+	}
+	for _, job := range jobsA {
+		if job.SongbookID != sbA.ID || job.ManifestKey == "" {
+			t.Fatalf("unexpected job row %+v", job)
+		}
+	}
+
+	jobsB, err := s.ListImportJobsBySongbook(ctx, sbB.ID)
+	if err != nil || len(jobsB) != 1 || jobsB[0].ID != "scope-b" {
+		t.Fatalf("songbook B jobs = %v err=%v; want [scope-b]", importJobIDs(jobsB), err)
+	}
+
+	none, err := s.ListImportJobsBySongbook(ctx, empty.ID)
+	if err != nil || len(none) != 0 {
+		t.Fatalf("empty songbook jobs = %v err=%v; want none", importJobIDs(none), err)
+	}
+}
+
+func importJobIDs(jobs []*models.ImportJob) []string {
+	ids := make([]string, 0, len(jobs))
+	for _, job := range jobs {
+		ids = append(ids, job.ID)
+	}
+	return ids
+}

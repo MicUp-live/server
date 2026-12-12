@@ -2,5 +2,17 @@
 #MISE description="Validate OpenTofu configuration without cloud credentials or remote state"
 set -euo pipefail
 
-tofu -chdir=infra init -backend=false -input=false
-exec tofu -chdir=infra validate "$@"
+# "init -backend=false" reuses whatever backend was initialized earlier in
+# infra/.terraform, which on a developer machine is the production S3 backend
+# and needs AWS credentials. Initialize a throwaway data directory instead, so
+# validation never touches the S3 backend or the local backend metadata.
+TF_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/micup-tofu-validate.XXXXXXXX")"
+export TF_DATA_DIR
+trap 'rm -rf -- "${TF_DATA_DIR}"' EXIT
+
+# Never consult ambient AWS credentials, profiles, or instance metadata.
+unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+
+tofu -chdir=infra init -backend=false -input=false -lockfile=readonly
+tofu -chdir=infra validate "$@"

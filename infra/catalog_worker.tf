@@ -66,6 +66,13 @@ resource "aws_lambda_event_source_mapping" "catalog_build" {
   event_source_arn = aws_sqs_queue.catalog_build.arn
   function_name    = aws_lambda_function.catalog_worker.arn
   batch_size       = 1
+
+  # Cap concurrent worker invocations from this queue (2 is the SQS minimum).
+  # Builds and imports are rare, 1024 MB, and up to 900 s each; extra messages
+  # wait in the queue instead of fanning out Lambdas and DSQL write conflicts.
+  scaling_config {
+    maximum_concurrency = 2
+  }
 }
 
 resource "aws_cloudwatch_log_group" "import_worker" {
@@ -97,6 +104,13 @@ resource "aws_lambda_event_source_mapping" "import_jobs" {
   event_source_arn = aws_sqs_queue.import_jobs.arn
   function_name    = aws_lambda_function.import_worker.arn
   batch_size       = 1
+
+  # Cap concurrent worker invocations from this queue (2 is the SQS minimum).
+  # Builds and imports are rare, 1024 MB, and up to 900 s each; extra messages
+  # wait in the queue instead of fanning out Lambdas and DSQL write conflicts.
+  scaling_config {
+    maximum_concurrency = 2
+  }
 }
 
 resource "aws_cloudwatch_log_group" "compaction_dispatcher" {
@@ -166,9 +180,12 @@ resource "aws_lambda_function" "import_reconciler" {
   depends_on = [aws_cloudwatch_log_group.import_reconciler, aws_iam_role_policy.import_reconciler_policy]
 }
 
+# Safety net only: the API dispatches import jobs directly, so the reconciler
+# just re-dispatches jobs whose SQS send failed. 15 minutes bounds that delay
+# while cutting idle invocations (and DSQL reads) to a third.
 resource "aws_cloudwatch_event_rule" "import_reconciler" {
   name                = "micup-${var.environment}-import-reconciler"
-  schedule_expression = "rate(5 minutes)"
+  schedule_expression = "rate(15 minutes)"
 }
 
 resource "aws_cloudwatch_event_target" "import_reconciler" {

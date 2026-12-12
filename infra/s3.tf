@@ -40,6 +40,38 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "app" {
   }
 }
 
+# Import manifests (imports/<job-id>.json) are only read while their job is
+# queued or processing; catalog-gc already prunes orphans, and this rule is the
+# backstop. Incomplete multipart uploads anywhere in the bucket are aborted
+# after a day so their parts never accrue storage.
+resource "aws_s3_bucket_lifecycle_configuration" "app" {
+  bucket = aws_s3_bucket.app.id
+
+  rule {
+    id     = "expire-import-manifests"
+    status = "Enabled"
+
+    filter {
+      prefix = "imports/"
+    }
+
+    expiration {
+      days = 7
+    }
+  }
+
+  rule {
+    id     = "abort-incomplete-multipart-uploads"
+    status = "Enabled"
+
+    filter {}
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
+}
+
 # CloudFront Origin Access Control (OAC)
 resource "aws_cloudfront_origin_access_control" "oac" {
   name                              = "micup-app-${var.environment}-oac"

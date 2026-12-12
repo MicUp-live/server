@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the local PostgreSQL and LocalStack (S3, SQS, SES) emulators"
+#MISE description="Start the local PostgreSQL and LocalStack (S3, SES) emulators"
 set -euo pipefail
 
 exec docker compose up -d --wait

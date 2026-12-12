@@ -1,7 +1,7 @@
 # AGENTS.md — MicUp.live Server
 
 ## Stack
-Go 1.26 BFF + workers | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL prod | S3+CDN catalogs | SQS | mise
+Go 1.26 API Lambda | Vite+Preact `web/` | PostgreSQL 16 local / Aurora DSQL prod | S3+CDN catalogs | mise
 
 ## Sources of Truth
 [CONCEPTS](docs/CONCEPTS.md) | [CONTRACTS](docs/CONTRACTS.md) | [openapi.yaml](docs/openapi.yaml) (canonical; copies generated) | [TASKS](TASKS.md) | [ARCHITECTURE](ARCHITECTURE.md) | [RUNBOOK](RUNBOOK.md) | [CONTRIBUTING](docs/CONTRIBUTING.md) | `.mise.toml` + `mise-tasks/`

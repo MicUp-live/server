@@ -8,7 +8,6 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"micup.live/server/internal/app"
@@ -87,12 +86,7 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 		LocalPublicDir: "./web/public",
 		LocalDistDir:   "./dist",
 	}
-	s3Client, sqsClient, emailSender, err := configureAWS(cfg, referenceStore)
-	if err != nil {
-		return app.Dependencies{}, func() {
-			// No-op cleanup returned when AWS configuration fails.
-		}, err
-	}
+	s3Client, emailSender := configureAWS(cfg, referenceStore)
 
 	deps := app.Dependencies{
 		Auth:           s,
@@ -115,45 +109,32 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 			// No-op cleanup returned when inline catalog setup fails.
 		}, err
 	}
-	if err := configureCatalog(&deps, cfg, s3Client, sqsClient, inlineExec); err != nil {
-		return app.Dependencies{}, func() {
-			// No-op cleanup returned when catalog configuration fails.
-		}, err
-	}
-	configureImport(&deps, cfg, s, s3Client, sqsClient, inlineExec)
+	configureCatalog(&deps, cfg, s3Client, inlineExec)
+	configureImport(&deps, cfg, s, s3Client, inlineExec)
 
 	return deps, func() { _ = s.Close() }, nil
 }
 
 func needsAWS(cfg config.Config) bool {
-	return cfg.CatalogBucket != "" || cfg.EmailTransport == "ses" || cfg.CatalogBuildQueueURL != "" || cfg.ImportJobQueueURL != ""
+	return cfg.CatalogBucket != "" || cfg.EmailTransport == "ses"
 }
 
-func requiresSQS(cfg config.Config) bool {
-	return cfg.CatalogBuildQueueURL != "" || (cfg.ImportJobQueueURL != "" && cfg.CatalogBucket != "")
-}
-
-func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3.Client, *sqs.Client, email.Sender, error) {
+func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3.Client, email.Sender) {
 	emailSender := email.Sender(email.NewLogSender())
 	if !needsAWS(cfg) {
-		return nil, nil, emailSender, nil
+		return nil, emailSender
 	}
 
 	awsCfg, awsErr := awsclient.Load(context.Background(), awsclient.Config{
 		Region:      cfg.AWSRegion,
 		S3Endpoint:  cfg.S3Endpoint,
-		SQSEndpoint: cfg.SQSEndpoint,
 		SESEndpoint: cfg.SESEndpoint,
 	})
-	needsSQS := requiresSQS(cfg)
 	if awsErr != nil {
-		if needsSQS {
-			return nil, nil, nil, awsErr
-		}
 		if cfg.EmailTransport == "ses" {
 			slog.Warn("failed to load AWS config for SES; falling back to log sender", "category", "email", "error", awsErr)
 		}
-		return nil, nil, emailSender, nil
+		return nil, emailSender
 	}
 
 	var s3Client *s3.Client
@@ -168,18 +149,11 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 		emailSender = email.NewSESSender(sesClient, "MicUp.live <noreply@micup.live>")
 		slog.Info("configured AWS SESv2 sender", "category", "email", "region", cfg.AWSRegion)
 	}
-	var sqsClient *sqs.Client
-	if needsSQS {
-		sqsClient = awsclient.NewSQS(awsCfg, cfg.SQSEndpoint)
-	}
-	return s3Client, sqsClient, emailSender, nil
+	return s3Client, emailSender
 }
 
 func buildInlineCatalogExecutor(cfg config.Config, s backend.Store, s3Client *s3.Client) (*catalog.InlineExecutor, error) {
 	if cfg.CatalogBucket == "" || s3Client == nil {
-		return nil, nil
-	}
-	if cfg.CatalogBuildQueueURL != "" && cfg.ImportJobQueueURL != "" {
 		return nil, nil
 	}
 	assets, err := catalog.NewS3AssetStore(cfg.CatalogBucket, s3Client)
@@ -204,31 +178,20 @@ func buildInlineCatalogExecutor(cfg config.Config, s backend.Store, s3Client *s3
 	return catalog.NewInlineExecutor(runner, cfg.CatalogBucket, s3Client)
 }
 
-func configureCatalog(deps *app.Dependencies, cfg config.Config, s3Client *s3.Client, sqsClient *sqs.Client, inlineExec *catalog.InlineExecutor) error {
+func configureCatalog(deps *app.Dependencies, cfg config.Config, s3Client *s3.Client, inlineExec *catalog.InlineExecutor) {
 	if cfg.CatalogBucket != "" && s3Client != nil {
 		deps.CatalogReader = &catalog.S3CatalogReader{Bucket: cfg.CatalogBucket, Client: s3Client}
-	}
-	if cfg.CatalogBuildQueueURL != "" {
-		catalogJobs, err := catalog.NewSQSJobQueue(cfg.CatalogBuildQueueURL, sqsClient)
-		if err != nil {
-			return err
-		}
-		deps.CatalogJobs = catalogJobs
-		return nil
 	}
 	if inlineExec != nil {
 		deps.CatalogJobs = inlineExec.BuildQueue()
 	}
-	return nil
 }
 
-func configureImport(deps *app.Dependencies, cfg config.Config, s backend.Store, s3Client *s3.Client, sqsClient *sqs.Client, inlineExec *catalog.InlineExecutor) {
+func configureImport(deps *app.Dependencies, cfg config.Config, s backend.Store, s3Client *s3.Client, inlineExec *catalog.InlineExecutor) {
 	if cfg.CatalogBucket == "" || s3Client == nil {
 		return
 	}
-	if cfg.ImportJobQueueURL != "" {
-		deps.ImportQueue = &importjob.Queue{URL: cfg.ImportJobQueueURL, Client: sqsClient}
-	} else if inlineExec != nil {
+	if inlineExec != nil {
 		deps.ImportQueue = inlineExec.ImportQueue()
 	}
 	deps.ManifestWriter = &importjob.ManifestWriter{

@@ -52,12 +52,9 @@ type Config struct {
 	DSQLEndpoint          string
 	DSQLUser              string
 	S3Endpoint            string
-	SQSEndpoint           string
 	SESEndpoint           string
 	EmailTransport        string
 	CatalogBucket         string
-	CatalogBuildQueueURL  string
-	ImportJobQueueURL     string
 	AuthRateLimit         int
 	PublicRequestLimit    int
 	QueueRetentionDays    int
@@ -138,12 +135,9 @@ func loadBaseEnvironment() Config {
 		DSQLEndpoint:          strings.TrimSpace(os.Getenv("DSQL_ENDPOINT")),
 		DSQLUser:              strings.TrimSpace(os.Getenv("DSQL_USER")),
 		S3Endpoint:            endpointEnv("S3_ENDPOINT"),
-		SQSEndpoint:           endpointEnv("SQS_ENDPOINT"),
 		SESEndpoint:           endpointEnv("SES_ENDPOINT"),
 		EmailTransport:        strings.ToLower(strings.TrimSpace(os.Getenv("EMAIL_TRANSPORT"))),
 		CatalogBucket:         strings.TrimSpace(os.Getenv("CATALOG_ASSET_BUCKET")),
-		CatalogBuildQueueURL:  strings.TrimSpace(os.Getenv("CATALOG_BUILD_QUEUE_URL")),
-		ImportJobQueueURL:     strings.TrimSpace(os.Getenv("IMPORT_JOB_QUEUE_URL")),
 		AuthRateLimit:         intEnv("AUTH_RATE_LIMIT_PER_MINUTE", 10),
 		PublicRequestLimit:    intEnv("PUBLIC_REQUEST_LIMIT_PER_MINUTE", 12),
 		QueueRetentionDays:    intEnv("QUEUE_RETENTION_DAYS", 14),
@@ -182,9 +176,6 @@ func loadBaseEnvironment() Config {
 	// own environment-variable precedence rules.
 	if cfg.S3Endpoint == "" {
 		cfg.S3Endpoint = cfg.AWSEndpoint
-	}
-	if cfg.SQSEndpoint == "" {
-		cfg.SQSEndpoint = cfg.AWSEndpoint
 	}
 	if cfg.SESEndpoint == "" {
 		cfg.SESEndpoint = cfg.AWSEndpoint

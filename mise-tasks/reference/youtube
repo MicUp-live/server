@@ -7,4 +7,4 @@ BUCKET=$(tofu -chdir=infra output -raw s3_bucket_name)
 DIST_ID=$(tofu -chdir=infra output -raw cloudfront_distribution_id)
 # .mise.toml points S3_ENDPOINT at LocalStack for local work; production must
 # use the real S3 endpoint.
-exec env -u S3_ENDPOINT -u SQS_ENDPOINT go run ./cmd/youtube-catalog-updater -bucket "${BUCKET}" -cloudfront-id "${DIST_ID}" "$@"
+exec env -u S3_ENDPOINT go run ./cmd/youtube-catalog-updater -bucket "${BUCKET}" -cloudfront-id "${DIST_ID}" "$@"

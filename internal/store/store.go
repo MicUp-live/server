@@ -57,6 +57,9 @@ type CredentialChange struct {
 	User                                     *models.User
 }
 
+// ErrEmailExists means another account already holds the requested email address.
+var ErrEmailExists = errors.New("email already registered")
+
 // ErrCredentialChangeConflict means the account's email or auth epoch changed
 // concurrently (for example, another session reset the password).
 var ErrCredentialChangeConflict = errors.New("account changed during credential update")

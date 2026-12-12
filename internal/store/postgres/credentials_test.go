@@ -24,8 +24,9 @@ func TestChangeUserCredentialsRotatesEpochAndRevokesSessions(t *testing.T) {
 	// A second account already holds the target email: unique violation, nothing changes.
 	taken := *u
 	taken.Email, taken.AuthEpoch = other.Email, "epoch-taken"
-	if err := s.ChangeUserCredentials(ctx, store.CredentialChange{UserID: u.ID, ExpectedEmail: u.Email, ExpectedAuthEpoch: u.AuthEpoch, User: &taken}); err == nil {
-		t.Fatal("changing to another account's email succeeded")
+	err := s.ChangeUserCredentials(ctx, store.CredentialChange{UserID: u.ID, ExpectedEmail: u.Email, ExpectedAuthEpoch: u.AuthEpoch, User: &taken})
+	if !errors.Is(err, store.ErrEmailExists) {
+		t.Fatalf("changing to another account's email err = %v; want ErrEmailExists", err)
 	}
 
 	// The epoch must actually rotate.

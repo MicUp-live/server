@@ -186,6 +186,9 @@ func (s *Store) updateUserRecordAtEpoch(ctx context.Context, upd userRecordUpdat
 		}
 		tag, err := tx.Exec(ctx, query, args...)
 		if err != nil {
+			if isUniqueViolation(err) {
+				return fmt.Errorf("%s: %w", upd.op, store.ErrEmailExists)
+			}
 			return fmt.Errorf("%s: %w", upd.op, err)
 		}
 		if tag.RowsAffected() > 0 {

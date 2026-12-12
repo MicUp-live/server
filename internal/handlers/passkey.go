@@ -28,6 +28,7 @@ const (
 	errPasskeyReauthNeeded   = "Sign in again to add a passkey to this account."
 	headerSessionID          = "X-Session-ID"
 	errSessionHeaderRequired = "X-Session-ID header required"
+	passkeyRegisterPurpose   = "register"
 )
 
 // finishRegistrationFunc matches webauthn.WebAuthn.FinishRegistration; tests replace it.
@@ -58,6 +59,7 @@ func (u *webauthnUser) WebAuthnCredentials() []webauthn.Credential { return u.cr
 // IsExistingUser and AuthEpoch pin an attach ceremony to the signed-in caller
 // and the session generation that started it.
 type passkeyRegistrationMeta struct {
+	Purpose        string                `json:"purpose,omitempty"`
 	SessionData    *webauthn.SessionData `json:"session_data"`
 	UserID         string                `json:"user_id,omitempty"`
 	DisplayName    string                `json:"display_name,omitempty"`
@@ -221,6 +223,7 @@ func (h *PasskeyHandler) RegisterOptions(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	meta.Purpose = passkeyRegisterPurpose
 	meta.SessionData = sessionData
 	metaBytes, err := json.Marshal(meta)
 	if err != nil {
@@ -265,6 +268,10 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 	var meta passkeyRegistrationMeta
 	if err := json.Unmarshal(session.SessionData, &meta); err != nil || meta.SessionData == nil {
 		writeAuthError(w, http.StatusInternalServerError, "invalid session payload")
+		return
+	}
+	if meta.Purpose != passkeyRegisterPurpose {
+		writeAuthError(w, http.StatusBadRequest, "invalid or expired registration session")
 		return
 	}
 

@@ -181,7 +181,7 @@ export function EditProfileModal({ isOpen, onClose }) {
                     <Field
                         label="Current Password"
                         htmlFor="edit-current-password"
-                        hint="Changing your email or password signs out your other devices. Leave blank to confirm with a passkey instead."
+                        hint="Changing your email or password signs out your other devices. If your account has a passkey, you can leave this blank to confirm with it instead."
                     >
                         <input
                             id="edit-current-password"

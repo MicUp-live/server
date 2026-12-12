@@ -143,6 +143,7 @@ test('credential changes without a password confirm with a passkey first', async
     user.value = { id: 'u1', email: 'a@example.com' }
     setTokens('token-1')
     const calls = mockFetch(t, {
+        'GET /auth/passkeys': [200, { passkeys: [{ id: 'pk-1' }] }],
         'POST /auth/reauth/passkey/options': [200, { options: { publicKey: { challenge: 'AAAA' } }, session_id: 'sess-reauth' }],
         'POST /auth/reauth/passkey/verify': [200, { reauth_token: 'proof-1', expires_in: 300 }],
         'PATCH /auth/me': [200, { access_token: 'token-2', user: { id: 'u1', email: 'a@example.com' } }],
@@ -174,4 +175,40 @@ test('isReauthRequired recognizes the server refusal', () => {
     assert.equal(isReauthRequired(new ApiError(403, { detail: 'x', code: 'reauth_required' })), true)
     assert.equal(isReauthRequired(new ApiError(403, { detail: 'x' })), false)
     assert.equal(isReauthRequired(new ApiError(401, { code: 'reauth_required' })), false)
+})
+
+test('adding a passkey while signed in fails when the session cannot be restored', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com', display_name: 'A' }
+    setTokens('stale-token')
+    const calls = mockFetch(t, {
+        'POST /auth/refresh': [401, { detail: 'refresh token expired' }],
+        'POST /auth/passkey/register-options': [200, { options: { publicKey: { challenge: 'AAAA', user: { id: 'dTE' } } }, session_id: 'sess-reg' }],
+    })
+    await assert.rejects(registerPasskey({ friendlyName: 'Laptop' }), /Your session expired\. Sign in again to add a passkey\./)
+    assert.ok(!calls.some((c) => c.key === 'POST /auth/passkey/register-options'), 'register-options must not run without a session')
+})
+
+test('credential changes without a password ask password-only accounts for their current password', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com' }
+    setTokens('token-1')
+    const calls = mockFetch(t, {
+        'GET /auth/passkeys': [200, { passkeys: [] }],
+    })
+    await assert.rejects(saveAccountChanges({ email: 'b@example.com' }), /Enter your current password to confirm this change\./)
+    assert.ok(!calls.some((c) => c.key.includes('/auth/reauth/')), 'no passkey confirmation without registered passkeys')
+    assert.ok(!calls.some((c) => c.key === 'PATCH /auth/me'), 'nothing saved without confirmation')
+})
+
+test('credential changes without a password still confirm with a passkey when one is registered', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com' }
+    setTokens('token-1')
+    const calls = mockFetch(t, {
+        'GET /auth/passkeys': [200, { passkeys: [{ id: 'pk-1' }] }],
+        'POST /auth/reauth/passkey/options': [200, { options: { publicKey: { challenge: 'AAAA' } }, session_id: 'sess-reauth' }],
+        'POST /auth/reauth/passkey/verify': [200, { reauth_token: 'proof-1', expires_in: 300 }],
+        'PATCH /auth/me': [200, { access_token: 'token-2', user: { id: 'u1', email: 'b@example.com' } }],
+    })
+    const updated = await saveAccountChanges({ email: 'b@example.com' })
+    assert.equal(updated.email, 'b@example.com')
+    assert.equal(find(calls, 'PATCH /auth/me').body.reauth_token, 'proof-1')
 })

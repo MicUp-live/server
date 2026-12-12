@@ -41,7 +41,7 @@ type Manifest struct {
 	SearchPath    string                    `json:"search_path"`
 }
 
-// LetterManifest describes the shard files for one title-initial bucket.
+// LetterManifest describes the song count for one title-initial bucket.
 type LetterManifest struct {
 	Count  int      `json:"count"`
 	Shards []string `json:"shards,omitempty"`

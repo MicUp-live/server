@@ -23,13 +23,14 @@ type rateLimitEntry struct {
 const maxInMemoryRateLimitEntries = 10000
 
 type rateLimiter struct {
-	store     store.RateLimitStore
-	scope     string
-	limit     int
-	window    time.Duration
-	mu        sync.Mutex
-	entries   map[string]rateLimitEntry
-	nextSweep time.Time
+	store      store.RateLimitStore
+	scope      string
+	limit      int
+	window     time.Duration
+	maxEntries int
+	mu         sync.Mutex
+	entries    map[string]rateLimitEntry
+	nextSweep  time.Time
 }
 
 func newRateLimiter(rateStore store.RateLimitStore, scope string, limit int, window time.Duration) *rateLimiter {
@@ -103,10 +104,14 @@ func (l *rateLimiter) allow(ctx context.Context, key string) (bool, int, time.Du
 
 func (l *rateLimiter) allowInMemory(key string) (bool, int, time.Duration) {
 	now := time.Now()
+	maxEntries := l.maxEntries
+	if maxEntries <= 0 {
+		maxEntries = maxInMemoryRateLimitEntries
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if !now.Before(l.nextSweep) || len(l.entries) >= maxInMemoryRateLimitEntries {
+	if !now.Before(l.nextSweep) {
 		for entryKey, entry := range l.entries {
 			if !now.Before(entry.resetAt) {
 				delete(l.entries, entryKey)
@@ -116,8 +121,11 @@ func (l *rateLimiter) allowInMemory(key string) (bool, int, time.Duration) {
 	}
 
 	entry, exists := l.entries[key]
-	if !exists && len(l.entries) >= maxInMemoryRateLimitEntries {
-		return false, 0, l.window
+	if !exists && len(l.entries) >= maxEntries {
+		for evictKey := range l.entries {
+			delete(l.entries, evictKey)
+			break
+		}
 	}
 	if entry.resetAt.IsZero() || !now.Before(entry.resetAt) {
 		entry = rateLimitEntry{resetAt: now.Add(l.window)}

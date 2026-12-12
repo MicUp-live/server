@@ -31,7 +31,6 @@ export function Kiosk({ id, code }) {
 
     // Catalog state
     const [staticManifest, setStaticManifest] = useState(null)
-    const [catalogOverrides, setCatalogOverrides] = useState([])
     const [allSongs, setAllSongs] = useState([])
     const [workerArtists, setWorkerArtists] = useState([])
     const [workerLetterCounts, setWorkerLetterCounts] = useState(null)
@@ -143,7 +142,6 @@ export function Kiosk({ id, code }) {
         let cancelled = false
         setLoading(true)
         setStaticManifest(null)
-        setCatalogOverrides([])
         setAllSongs([])
         setWorkerArtists([])
         setWorkerLetterCounts(null)
@@ -170,7 +168,6 @@ export function Kiosk({ id, code }) {
                 const { initial } = result
                 initialShardRef.current = { manifest: initial.manifest, letter: initial.resolvedLetter }
                 setStaticManifest(initial.manifest)
-                setCatalogOverrides(initial.overrides)
                 setAllSongs(initial.songs)
                 setCatalogTotal(initial.total)
                 setActiveLetter(initial.resolvedLetter)
@@ -196,7 +193,7 @@ export function Kiosk({ id, code }) {
                         setActiveLetter(resolvedLetter)
                         setWorkerReady(true)
                     },
-                    onError: () => showToast('Failed to load catalog search', 'error'),
+                    onError: () => setError('Failed to load catalog. Please try again.'),
                     onDone: () => setIndexing(false),
                 })
             } catch (err) {
@@ -221,7 +218,7 @@ export function Kiosk({ id, code }) {
             .then(res => { if (!cancelled) setAllSongs(res.songs || []) })
             .catch(() => { if (!cancelled) showToast('Failed to load catalog page', 'error') })
         return () => { cancelled = true }
-    }, [staticManifest, activeLetter, catalogOverrides, workerReady])
+    }, [staticManifest, activeLetter, workerReady])
 
     // Search
     useEffect(() => {

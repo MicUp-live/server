@@ -7,7 +7,9 @@ export async function loadCatalogManifest(url) {
 }
 
 export function firstAvailableLetter(manifest) {
-    const letters = Object.keys(manifest?.letters || {})
+    const lettersMap = manifest?.letters || {}
+    if ((lettersMap['A']?.count || 0) > 0) return 'A'
+    const letters = Object.keys(lettersMap).filter(k => (lettersMap[k]?.count || 0) > 0)
     return letters.sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b))[0] || null
 }
 

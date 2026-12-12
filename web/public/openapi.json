@@ -2810,6 +2810,9 @@
           "404": {
             "description": "Request not found in the event; repeated deletion also returns 404"
           },
+          "409": {
+            "description": "Singer cancellation refused because the request is already called to stage (up_next) or was finalized concurrently (error request_already_called); hosts can still remove it"
+          },
           "500": {
             "description": "Request lookup or deletion failed"
           }

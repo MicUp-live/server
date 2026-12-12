@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -302,6 +303,30 @@ func TestRouterQueueAdmissionPoliciesAndCancel_Postgres(t *testing.T) {
 	}
 	if !foundCancelled {
 		t.Fatalf("expected singer-cancelled request retained for host history, got %+v", hostListBody.Requests)
+	}
+
+	// Singer cancel after the host called the request to stage is 409; the host can still remove it.
+	calledTarget := submitUnlim("Journey", "Separate Ways", false)
+	called, err := pgStore.GetRequest(ctx, calledTarget.ID)
+	if err != nil {
+		t.Fatalf("load called request: %v", err)
+	}
+	called.Status = models.StatusUpNext
+	if err := pgStore.UpdateRequest(ctx, called); err != nil {
+		t.Fatalf("call request to stage: %v", err)
+	}
+	if rec := executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodDelete, Path: "/api/v1/events/" + evUnlim.JoinCode + "/requests/" + calledTarget.ID + "?cancel_token=" + calledTarget.CancelToken,
+	}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "request_already_called") {
+		t.Fatalf("singer cancel of up_next = %d %s; want 409 request_already_called", rec.Code, rec.Body.String())
+	}
+	if stored, err := pgStore.GetRequest(ctx, calledTarget.ID); err != nil || stored.Status != models.StatusUpNext {
+		t.Fatalf("refused singer cancel changed the request: %+v err=%v", stored, err)
+	}
+	if rec := executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodDelete, Path: "/api/v1/events/" + evUnlim.ID + "/requests/" + calledTarget.ID, Headers: authA,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("host delete of up_next = %d; want 204", rec.Code)
 	}
 
 	// Cross-event delete & reorder scoping + missing ID reorder 400.

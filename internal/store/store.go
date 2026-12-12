@@ -340,6 +340,9 @@ type RequestStore interface {
 	ListRequestsByEvent(ctx context.Context, eventID string) ([]*models.SongRequest, error)
 	UpdateRequest(ctx context.Context, req *models.SongRequest) error
 	ReplaceRequestSongAtomic(ctx context.Context, eventID, requestID string, replacement SongReplacementUpdate) (*models.SongRequest, int64, error)
+	// CancelRequestBySinger marks a pending or accepted request cancelled and
+	// advances queue_version; any other current status is ErrRequestAlreadyCalled.
+	CancelRequestBySinger(ctx context.Context, eventID, requestID string) error
 	DeleteRequest(ctx context.Context, id string) error
 	DeleteEventRequestAtomic(ctx context.Context, eventID, requestID string) error
 	ReorderRequests(ctx context.Context, eventID string, orderedIDs []string) error

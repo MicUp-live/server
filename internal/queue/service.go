@@ -152,7 +152,7 @@ func (s *Service) UpdateEventRequest(ctx context.Context, cmd UpdateEventRequest
 	}
 
 	req, err := s.Requests.GetRequest(ctx, cmd.RequestID)
-	if err != nil || (req.EventID != "" && req.EventID != cmd.EventID) {
+	if err != nil || req == nil || req.EventID != cmd.EventID {
 		return nil, nil, ErrRequestNotFound
 	}
 
@@ -253,21 +253,29 @@ func (s *Service) DeleteRequest(ctx context.Context, cmd DeleteRequestCmd) error
 	return s.Requests.DeleteRequest(ctx, req.ID)
 }
 
-// cancelRequest records a singer withdrawal as a cancelled request. The store
-// update advances queue_version in the same transaction, so polls refresh.
+// cancelRequest records a singer withdrawal as a cancelled request. Once the
+// host has called the singer (up_next) only the host can remove it. The store
+// re-checks the status in the same write and advances queue_version, so a
+// concurrent call to stage wins and polls refresh.
 func (s *Service) cancelRequest(ctx context.Context, req *models.SongRequest) error {
 	switch req.Status {
-	case models.StatusCompleted, models.StatusRejected, models.StatusCancelled:
+	case models.StatusPending, models.StatusAccepted:
+	case models.StatusUpNext:
+		return ErrRequestAlreadyCalled
+	default:
 		return ErrRequestNotFound
 	}
-	req.Status = models.StatusCancelled
-	if err := s.Requests.UpdateRequest(ctx, req); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrRequestNotFound
-		}
-		return fmt.Errorf("cancel request: %w", err)
+	err := s.Requests.CancelRequestBySinger(ctx, req.EventID, req.ID)
+	switch {
+	case err == nil:
+		req.Status = models.StatusCancelled
+		return nil
+	case errors.Is(err, os.ErrNotExist):
+		return ErrRequestNotFound
+	case errors.Is(err, store.ErrRequestAlreadyCalled):
+		return ErrRequestAlreadyCalled
 	}
-	return nil
+	return fmt.Errorf("cancel request: %w", err)
 }
 
 // GetPublicQueue returns sanitized queue items and event metadata.

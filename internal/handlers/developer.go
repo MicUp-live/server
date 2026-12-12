@@ -147,7 +147,9 @@ func (h *DeveloperHandler) RequireDeveloperKey(next http.HandlerFunc) http.Handl
 		if !ok {
 			return
 		}
-		_ = h.store.TouchDeveloperKeyLastUsed(r.Context(), key.ID)
+		if developerKeyTouchDue(key, time.Now()) {
+			_ = h.store.TouchDeveloperKeyLastUsed(r.Context(), key.ID)
+		}
 		user, ok := h.resolveDeveloperUser(w, r, key)
 		if !ok {
 			return
@@ -306,4 +308,11 @@ func writeDeveloperJSON(w http.ResponseWriter, status int, value interface{}) {
 	if err := json.NewEncoder(w).Encode(value); err != nil {
 		slog.Error("failed to encode developer response", "category", "devkey", "error", err)
 	}
+}
+
+// developerKeyTouchDue reports whether the loaded key's last_used_at is unset or
+// older than store.DeveloperKeyTouchInterval. It skips the write transaction for
+// keys used recently; the store repeats the check in its UPDATE.
+func developerKeyTouchDue(key *models.DeveloperKey, now time.Time) bool {
+	return key.LastUsedAt.IsZero() || now.Sub(key.LastUsedAt) >= store.DeveloperKeyTouchInterval
 }

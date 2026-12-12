@@ -133,9 +133,9 @@ type Event struct {
 	Restarting       bool       `json:"-"` // durable admission barrier while a queue is cleared
 	Detaching        bool       `json:"-"` // durable barrier while songbook deletion finishes event request retention
 	PendingDetachTTL int64      `json:"-"` // exact retention deadline preserved while ttl is temporarily removed during detach
-	Deleting         bool       `json:"-" dynamodbav:"deleting,omitempty"`
+	Deleting         bool       `json:"-"`
 	OpenKJKey        string     `json:"openkj_key,omitempty"`
-	TTL              int64      `json:"-" dynamodbav:"ttl,omitempty"`
+	TTL              int64      `json:"-"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 	EndedAt          *time.Time `json:"ended_at,omitempty"`

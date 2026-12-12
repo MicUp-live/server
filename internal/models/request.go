@@ -62,12 +62,12 @@ type SongRequest struct {
 	Rank          int64         `json:"rank"`                  // Relative order in rotation
 	Round         int           `json:"round"`                 // Assigned rotation round (1, 2, 3...)
 	SingerTurn    int           `json:"singer_turn,omitempty"` // Turn index for singer tonight (1st song, 2nd song, etc.)
-	CancelToken   string        `json:"cancel_token,omitempty" dynamodbav:"-"`
-	EditToken     string        `json:"edit_token,omitempty" dynamodbav:"-"`
+	CancelToken   string        `json:"cancel_token,omitempty"`
+	EditToken     string        `json:"edit_token,omitempty"`
 	CreatedAt     time.Time     `json:"created_at"`
 	UpdatedAt     time.Time     `json:"updated_at"`
 	CompletedAt   *time.Time    `json:"completed_at,omitempty"`
-	TTL           int64         `json:"-" dynamodbav:"ttl,omitempty"`
+	TTL           int64         `json:"-"`
 	// SessionID is the show session (events.current_session_id) the request
 	// was admitted in; "" is the legacy pre-session history.
 	SessionID string `json:"-"`

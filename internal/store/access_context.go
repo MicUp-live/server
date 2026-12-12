@@ -9,7 +9,7 @@ const (
 	songbookHostFenceKey accessContextKey = "songbook-host-fence"
 )
 
-// SongbookHostFence requests commit-time DynamoDB validation that ActorID
+// SongbookHostFence requests commit-time validation (inside the write transaction) that ActorID
 // currently holds hosting authority on SongbookID and that SongbookID is not deleting.
 type SongbookHostFence struct {
 	SongbookID string

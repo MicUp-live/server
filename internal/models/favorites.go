@@ -21,17 +21,17 @@ var (
 
 // FavoriteSong represents a singer's bookmarked song with pitch preference.
 type FavoriteSong struct {
-	Artist       string `json:"artist" dynamodbav:"artist"`
-	Title        string `json:"title" dynamodbav:"title"`
-	PreferredKey int    `json:"preferred_key" dynamodbav:"preferred_key"`
-	CanonicalID  string `json:"canonical_id,omitempty" dynamodbav:"canonical_id,omitempty"`
-	AddedAt      int64  `json:"added_at" dynamodbav:"added_at"`
+	Artist       string `json:"artist"`
+	Title        string `json:"title"`
+	PreferredKey int    `json:"preferred_key"`
+	CanonicalID  string `json:"canonical_id,omitempty"`
+	AddedAt      int64  `json:"added_at"`
 }
 
 // FavoriteArtist represents a bookmarked artist name.
 type FavoriteArtist struct {
-	Name    string `json:"name" dynamodbav:"name"`
-	AddedAt int64  `json:"added_at" dynamodbav:"added_at"`
+	Name    string `json:"name"`
+	AddedAt int64  `json:"added_at"`
 }
 
 // UserFavorites wraps a user's bookmarked songs and artists.

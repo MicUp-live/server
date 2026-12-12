@@ -61,7 +61,7 @@ func (h *EventHandler) RequireOwnership(next http.HandlerFunc) http.HandlerFunc 
 			http.Error(w, "event not found", http.StatusNotFound)
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withOwnedEvent(r, ev))
 	}
 }
 
@@ -114,10 +114,14 @@ func (h *EventHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 // GetEvent returns details for an event by ID (management view).
 func (h *EventHandler) GetEvent(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	ev, err := h.getEventService().GetEvent(r.Context(), id)
-	if err != nil {
-		http.Error(w, "event not found", http.StatusNotFound)
-		return
+	ev := ownedEventFromContext(r.Context(), id)
+	if ev == nil {
+		loaded, err := h.getEventService().GetEvent(r.Context(), id)
+		if err != nil {
+			http.Error(w, "event not found", http.StatusNotFound)
+			return
+		}
+		ev = loaded
 	}
 
 	w.Header().Set("Content-Type", "application/json")

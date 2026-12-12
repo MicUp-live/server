@@ -306,8 +306,7 @@ func (s *Store) RecordPasskeyUse(ctx context.Context, observed *models.PasskeyCr
 }
 
 func classifyPasskeyUseFailure(ctx context.Context, tx pgx.Tx, observed *models.PasskeyCredential) error {
-	// Classify failure matching DynamoDB transaction cancellation order:
-	// credential mismatch/absence returns ErrPasskeyChanged before checking user deletion.
+	// Classify in a fixed order: credential mismatch/absence returns ErrPasskeyChanged before checking user deletion.
 	var (
 		curUserID         string
 		curPubKey         []byte

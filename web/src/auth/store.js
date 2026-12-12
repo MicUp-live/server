@@ -96,8 +96,10 @@ async function adoptSession(session, flow) {
             console.warn(`[MicUp Auth] Failed to fetch /auth/me after ${flow}:`, e)
         }
     }
-    user.value = profile
-    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
+    user.value = profile ?? null
+    if (profile) {
+        syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
+    }
 
     return profile
 }

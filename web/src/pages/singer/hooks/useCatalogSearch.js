@@ -160,7 +160,10 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                         setActiveLetter(resolvedLetter)
                         setWorkerReady(true)
                     },
-                    onError: () => setLoadingSongs(false),
+                    onError: () => {
+                        setCatalogError('Failed to load catalog. Please try again.')
+                        setLoadingSongs(false)
+                    },
                     setIndexing,
                 })
             } catch (err) {
@@ -203,7 +206,7 @@ export function useCatalogSearch({ resolvedSongbookId, eventCode, eventId, favSo
                 if (!cancelled) setLoadingSongs(false)
             })
         return () => { cancelled = true }
-    }, [staticManifest, activeLetter, publicOverrides, workerReady])
+    }, [staticManifest, activeLetter, workerReady])
 
     // Search query changes
     useEffect(() => {

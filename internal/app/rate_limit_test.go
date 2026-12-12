@@ -264,3 +264,25 @@ func TestRateLimiter_FallbackOnStoreError(t *testing.T) {
 		t.Fatalf("expected 429 on in-memory fallback limit, got %d", w3.Code)
 	}
 }
+
+func TestRateLimiterInMemoryCapEvictsWithoutGlobalLockout(t *testing.T) {
+	limiter := newRateLimiter(nil, "request", 2, time.Minute)
+	limiter.maxEntries = 3
+
+	for _, key := range []string{"k1", "k2", "k3"} {
+		if allowed, _, _ := limiter.allowInMemory(key); !allowed {
+			t.Fatalf("expected %s to be allowed", key)
+		}
+	}
+	if len(limiter.entries) != 3 {
+		t.Fatalf("expected 3 entries, got %d", len(limiter.entries))
+	}
+
+	// A new legitimate key when full must still be allowed and keep map bounded.
+	if allowed, _, _ := limiter.allowInMemory("legit"); !allowed {
+		t.Fatalf("expected new key to be allowed via O(1) eviction instead of failing closed")
+	}
+	if len(limiter.entries) > 3 {
+		t.Fatalf("expected entries bounded to 3, got %d", len(limiter.entries))
+	}
+}

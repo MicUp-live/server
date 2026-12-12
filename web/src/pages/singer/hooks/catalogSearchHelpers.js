@@ -86,7 +86,7 @@ export function initCatalogSearchWorker({
         .catch((err) => {
             console.error('Failed to init catalog worker:', err)
             if (!isCancelled()) {
-                showToast('Full search is temporarily unavailable', 'error')
+                showToast('Failed to load catalog', 'error')
                 onError?.(err)
             }
         })

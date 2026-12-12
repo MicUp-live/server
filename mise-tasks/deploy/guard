@@ -35,6 +35,8 @@ STATEFUL_TYPES = {
     "aws_s3_bucket",
     "aws_sqs_queue",
     "aws_cloudfront_distribution",
+    # Holds the out-of-band origin-verify value; a replacement starts empty.
+    "aws_cloudfront_key_value_store",
     "aws_route53_zone",
     "aws_acm_certificate",
     "aws_sesv2_email_identity",

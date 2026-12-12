@@ -27,7 +27,6 @@ func TestLoadEnvironmentUsesDevelopmentDefaults(t *testing.T) {
 	t.Setenv("AWS_REGION", "")
 	t.Setenv("AWS_ENDPOINT_URL", "")
 	t.Setenv("S3_ENDPOINT", "")
-	t.Setenv("SQS_ENDPOINT", "")
 	t.Setenv("SES_ENDPOINT", "")
 	t.Setenv("EMAIL_TRANSPORT", "")
 	t.Setenv("CATALOG_ASSET_BUCKET", "")
@@ -82,19 +81,18 @@ func TestLoadEnvironmentResolvesServiceEndpoints(t *testing.T) {
 	t.Setenv("AUTH_SECRET", testAuthSecret)
 	t.Setenv("AWS_ENDPOINT_URL", "http://127.0.0.1:4566/")
 	t.Setenv("S3_ENDPOINT", "")
-	t.Setenv("SQS_ENDPOINT", "http://localhost:4566/")
-	t.Setenv("SES_ENDPOINT", "")
+	t.Setenv("SES_ENDPOINT", "http://localhost:4566/")
 	setTestPostgresEnv(t)
 
 	cfg, err := LoadEnvironment()
 	if err != nil {
 		t.Fatalf("load configuration: %v", err)
 	}
-	if cfg.S3Endpoint != "http://127.0.0.1:4566" || cfg.SESEndpoint != "http://127.0.0.1:4566" {
-		t.Fatalf("shared endpoint fallback not applied: S3=%q SES=%q", cfg.S3Endpoint, cfg.SESEndpoint)
+	if cfg.S3Endpoint != "http://127.0.0.1:4566" {
+		t.Fatalf("shared endpoint fallback not applied: S3=%q", cfg.S3Endpoint)
 	}
-	if cfg.SQSEndpoint != "http://localhost:4566" {
-		t.Fatalf("explicit SQS endpoint = %q", cfg.SQSEndpoint)
+	if cfg.SESEndpoint != "http://localhost:4566" {
+		t.Fatalf("explicit SES endpoint = %q", cfg.SESEndpoint)
 	}
 }
 

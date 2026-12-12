@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -158,10 +159,16 @@ func newRouteLimiters(cfg config.Config, rateStore store.RateLimitStore) routeLi
 	}
 }
 
+// eventIDPathValue folds case and surrounding space so spelling variants of
+// one event ID cannot open fresh buckets.
+func eventIDPathValue(r *http.Request) string {
+	return strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+}
+
 func eventRateKey(r *http.Request) string {
-	return r.PathValue("id")
+	return eventIDPathValue(r)
 }
 
 func eventClientRateKey(r *http.Request) string {
-	return r.PathValue("id") + "|" + clientRateKey(r)
+	return eventIDPathValue(r) + "|" + clientRateKey(r)
 }

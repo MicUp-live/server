@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"micup.live/server/internal/config"
@@ -102,8 +103,10 @@ func peerIP(remoteAddr string) string {
 }
 
 // viewerAddressIP strips the port from a CloudFront-Viewer-Address value.
-// IPv4 arrives as "198.51.100.10:46532". IPv6 may arrive unbracketed
-// ("2001:db8::1:46532"), so the port is whatever follows the last colon.
+// IPv4 arrives as "198.51.100.10:46532". IPv6 arrives unbracketed
+// ("2001:db8::1:46532"), which is ambiguous: "2001:db8::1:1234" is also a
+// valid address. CloudFront always appends the port, so the port is split
+// off unless the value is bracketed without one ("[2001:db8::1]").
 func viewerAddressIP(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -115,6 +118,9 @@ func viewerAddressIP(value string) string {
 		}
 		return canonicalIP(host)
 	}
+	if strings.HasPrefix(value, "[") {
+		return canonicalIP(value)
+	}
 	if i := strings.LastIndexByte(value, ':'); i > 0 && isPort(value[i+1:]) {
 		if ip := canonicalIP(value[:i]); ip != "" {
 			return ip
@@ -124,15 +130,8 @@ func viewerAddressIP(value string) string {
 }
 
 func isPort(value string) bool {
-	if value == "" || len(value) > 5 {
-		return false
-	}
-	for _, c := range value {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return true
+	port, err := strconv.Atoi(value)
+	return err == nil && port >= 1 && port <= 65535
 }
 
 func canonicalIP(value string) string {

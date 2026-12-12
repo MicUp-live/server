@@ -41,6 +41,7 @@ locals {
     "font-src 'self' data:",
     "connect-src 'self'",
     local.csp_common,
+    "upgrade-insecure-requests",
   ])
 }
 

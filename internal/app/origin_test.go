@@ -91,6 +91,13 @@ func TestViewerAddressIP(t *testing.T) {
 		"not-an-ip:443":               "",
 		"198.51.100.10:443, 10.0.0.1": "",
 		"999.1.1.1:443":               "",
+		"[2001:db8::1:1234]":          "2001:db8::1:1234",
+		"198.51.100.10:0":             "",
+		"198.51.100.10:99999":         "",
+		"[2001:db8::1]:0":             "",
+		"[2001:db8::1]:65536":         "",
+		"2001:db8::1:0":               "2001:db8::1:0",
+		"2001:db8::1:65535":           "2001:db8::1",
 	}
 	for value, want := range tests {
 		if got := viewerAddressIP(value); got != want {
@@ -239,5 +246,49 @@ func TestRouteRateLimiterWiring(t *testing.T) {
 				t.Fatalf("bucket = %+v; want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestEventRateKeysFoldEventIDCaseAndSpace(t *testing.T) {
+	mux := http.NewServeMux()
+	var pinKeys, requestKeys []string
+	mux.HandleFunc("POST /api/v1/events/{id}/kiosk/verify-pin", func(_ http.ResponseWriter, r *http.Request) {
+		pinKeys = append(pinKeys, eventRateKey(r))
+	})
+	mux.HandleFunc("POST /api/v1/events/{id}/requests", func(_ http.ResponseWriter, r *http.Request) {
+		requestKeys = append(requestKeys, eventClientRateKey(r))
+	})
+	for _, id := range []string{"omalley", "OMALLEY", "%20OmAlLeY%20"} {
+		for _, route := range []string{"kiosk/verify-pin", "requests"} {
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/events/"+id+"/"+route, nil)
+			req.RemoteAddr = "203.0.113.7:4000"
+			mux.ServeHTTP(httptest.NewRecorder(), req)
+		}
+	}
+	for _, key := range pinKeys {
+		if key != "omalley" {
+			t.Errorf("kiosk PIN key = %q; want %q", key, "omalley")
+		}
+	}
+	for _, key := range requestKeys {
+		if key != "omalley|203.0.113.7" {
+			t.Errorf("request key = %q; want %q", key, "omalley|203.0.113.7")
+		}
+	}
+	if len(pinKeys) != 3 || len(requestKeys) != 3 {
+		t.Fatalf("collected %d PIN keys and %d request keys; want 3 each", len(pinKeys), len(requestKeys))
+	}
+}
+
+func TestEmailVerificationConfirmIsRateLimited(t *testing.T) {
+	limits := &denyAllRateLimits{}
+	router := newOriginRouter(t, config.OriginVerifyReport, limits)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, edgeRequest(http.MethodPost, "/api/v1/auth/verify-email/confirm", testOriginSecret, "203.0.113.7:4000"))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d; want 429", rec.Code)
+	}
+	if got, want := limits.last(t), (recordedLimit{"auth", "203.0.113.7", 10}); got != want {
+		t.Fatalf("bucket = %+v; want %+v", got, want)
 	}
 }

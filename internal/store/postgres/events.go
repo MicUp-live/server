@@ -543,16 +543,3 @@ func (s *Store) BeginEventDeletion(ctx context.Context, id string) error {
 		return nil
 	})
 }
-
-// DeleteEvent removes an event and all of its requests atomically.
-func (s *Store) DeleteEvent(ctx context.Context, id string) error {
-	return s.withTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM event_requests WHERE event_id = $1`, id); err != nil {
-			return fmt.Errorf("delete requests for event %s: %w", id, err)
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM events WHERE id = $1`, id); err != nil {
-			return fmt.Errorf("delete event %s: %w", id, err)
-		}
-		return nil
-	})
-}

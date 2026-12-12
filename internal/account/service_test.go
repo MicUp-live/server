@@ -49,6 +49,9 @@ func (f *fakeAuthStore) UpdateUser(_ context.Context, _ *models.User) error { re
 func (f *fakeAuthStore) ChangeUserEmail(_ context.Context, _, _, _ string, _ *models.User) error {
 	return nil
 }
+func (f *fakeAuthStore) ChangeUserCredentials(_ context.Context, _ store.CredentialChange) error {
+	return nil
+}
 func (f *fakeAuthStore) BeginAccountDeletion(_ context.Context, userID string, pendingCatalogVersions []string) (*models.User, error) {
 	if f.beginDeleteErr != nil {
 		return nil, f.beginDeleteErr

@@ -27,7 +27,10 @@ const (
 	maxAuthCASAttempts = 32
 )
 
-var errAuthCASRetry = errors.New("auth CAS retry")
+var (
+	errAuthCASRetry    = errors.New("auth CAS retry")
+	errStaleUserRecord = errors.New("conditional user update matched no row")
+)
 
 func normalizedEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
@@ -87,7 +90,7 @@ func classifyUserMutationFailure(ctx context.Context, tx pgx.Tx, userID, op, fal
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
-	return fmt.Errorf("%s: %s", op, fallback)
+	return fmt.Errorf("%s: %s: %w", op, fallback, errStaleUserRecord)
 }
 
 // ResetPassword consumes reset authority, changes the password, and invalidates
@@ -146,13 +149,19 @@ func (s *Store) CreateUser(ctx context.Context, user *models.User) error {
 }
 
 func (s *Store) updateUserRecord(ctx context.Context, userID, oldEmail string, checkOldEmail bool, user *models.User, op, staleMsg string) error {
+	return s.updateUserRecordAtEpoch(ctx, userID, oldEmail, checkOldEmail, user.AuthEpoch, user, op, staleMsg)
+}
+
+// updateUserRecordAtEpoch writes user while the stored epoch equals expectedEpoch.
+// Passing an expectedEpoch different from user.AuthEpoch rotates the epoch.
+func (s *Store) updateUserRecordAtEpoch(ctx context.Context, userID, oldEmail string, checkOldEmail bool, expectedEpoch string, user *models.User, op, staleMsg string) error {
 	return s.withTx(ctx, func(tx pgx.Tx) error {
 		query := `UPDATE users SET email = $1, display_name = $2, avatar_url = $3, password_hash = $4,
 			auth_epoch = $5, is_host = $6, email_verified = $7, updated_at = $8
 			WHERE id = $9 AND deleting = FALSE AND auth_epoch = $10`
 		args := []any{
 			normalizedEmail(user.Email), user.DisplayName, user.AvatarURL, user.PasswordHash,
-			user.AuthEpoch, user.IsHost, user.EmailVerified, user.UpdatedAt, userID, user.AuthEpoch,
+			user.AuthEpoch, user.IsHost, user.EmailVerified, user.UpdatedAt, userID, expectedEpoch,
 		}
 		if checkOldEmail {
 			query += ` AND email = $11`
@@ -192,6 +201,30 @@ func (s *Store) ChangeUserEmail(ctx context.Context, userID, oldEmail, newEmail 
 		return s.updateUserRecord(ctx, userID, "", false, user, "update user", "auth epoch conflict")
 	}
 	return s.updateUserRecord(ctx, userID, normOld, true, user, "change user email", "stale email or auth epoch")
+}
+
+// ChangeUserCredentials replaces email and/or password and rotates auth_epoch
+// in one conditional update (M3). Rotating the epoch revokes every access token
+// and refresh session issued under the previous epoch.
+func (s *Store) ChangeUserCredentials(ctx context.Context, change store.CredentialChange) error {
+	user := change.User
+	if user == nil || change.UserID == "" || user.ID != change.UserID {
+		return errors.New("change user credentials: user is required")
+	}
+	if user.Deleting {
+		return store.ErrAccountDeleting
+	}
+	if user.AuthEpoch == "" || user.AuthEpoch == change.ExpectedAuthEpoch {
+		return errors.New("change user credentials: a new auth epoch is required")
+	}
+	user.UpdatedAt = s.currentTime()
+	user.Email = normalizedEmail(user.Email)
+	err := s.updateUserRecordAtEpoch(ctx, change.UserID, normalizedEmail(change.ExpectedEmail), true,
+		change.ExpectedAuthEpoch, user, "change user credentials", "stale email or auth epoch")
+	if errors.Is(err, errStaleUserRecord) {
+		return fmt.Errorf("%w: %w", store.ErrCredentialChangeConflict, err)
+	}
+	return err
 }
 
 func (s *Store) getUserWhere(ctx context.Context, where, arg, op string) (*models.User, error) {

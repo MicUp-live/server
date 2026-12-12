@@ -48,6 +48,19 @@ type PasswordResetCommit struct {
 	ExpiresAt                                                 time.Time
 }
 
+// CredentialChange replaces a user's email and/or password and advances
+// auth_epoch in one conditional update. User is the desired record; its
+// AuthEpoch must differ from ExpectedAuthEpoch. The update applies only while
+// the stored email and epoch still equal ExpectedEmail and ExpectedAuthEpoch.
+type CredentialChange struct {
+	UserID, ExpectedEmail, ExpectedAuthEpoch string
+	User                                     *models.User
+}
+
+// ErrCredentialChangeConflict means the account's email or auth epoch changed
+// concurrently (for example, another session reset the password).
+var ErrCredentialChangeConflict = errors.New("account changed during credential update")
+
 // FavoritesStore persists user-curated favorite songs and artists.
 type FavoritesStore interface {
 	GetUserFavorites(ctx context.Context, userID string) (*models.UserFavorites, error)
@@ -62,6 +75,7 @@ type AuthStore interface {
 	CreateUser(ctx context.Context, user *models.User) error
 	UpdateUser(ctx context.Context, user *models.User) error
 	ChangeUserEmail(ctx context.Context, userID, oldEmail, newEmail string, user *models.User) error
+	ChangeUserCredentials(ctx context.Context, change CredentialChange) error
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
 	GetUser(ctx context.Context, id string) (*models.User, error)
 	CreateAuthSession(ctx context.Context, session *models.AuthSession) error

@@ -301,14 +301,20 @@ func isTerminalImportJob(ctx context.Context, runner *catalog.Runner, jobID stri
 	return err == nil && latest != nil && (latest.Status == models.ImportJobCompleted || latest.Status == models.ImportJobFailed)
 }
 
+// normalizeManifestSongs derives a missing song ID from (fingerprint, nth
+// occurrence of that fingerprint) instead of the manifest position, so adding,
+// removing, or reordering other songs keeps the IDs the Player maps to files.
 func normalizeManifestSongs(songs []*models.Song, songbookID string) {
-	for i, song := range songs {
+	occurrences := make(map[string]int)
+	for _, song := range songs {
 		if song == nil {
 			continue
 		}
 		song.SongbookID = songbookID
 		if song.ID == "" {
-			sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d", song.Fingerprint, i)))
+			n := occurrences[song.Fingerprint]
+			occurrences[song.Fingerprint] = n + 1
+			sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d", song.Fingerprint, n)))
 			song.ID = "import-" + hex.EncodeToString(sum[:])[:24]
 		}
 	}

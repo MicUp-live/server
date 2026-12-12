@@ -332,6 +332,20 @@ type SongReplacementUpdate struct {
 	Notes      string
 }
 
+// ExpiredRowSweepReport counts the rows one expired-row sweep removed, keyed
+// by table. Complete is false when the time budget ran out first; the next
+// scheduled run resumes where this one stopped.
+type ExpiredRowSweepReport struct {
+	Deleted  map[string]int64
+	Complete bool
+}
+
+// ExpiredRowSweeper enforces expires_at retention, which PostgreSQL and Aurora
+// DSQL (unlike DynamoDB TTL) never apply on their own.
+type ExpiredRowSweeper interface {
+	SweepExpiredRows(ctx context.Context, now time.Time) (ExpiredRowSweepReport, error)
+}
+
 // RequestStore persists live song requests and atomic, versioned, idempotent queue mutations.
 type RequestStore interface {
 	CreateRequest(ctx context.Context, req *models.SongRequest) error

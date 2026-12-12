@@ -182,6 +182,7 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
 | HTTP API (browser, developer API, OpenKJ, compatibility routes) | Lambda `micup-production-api` (`timeout = 29s`) | Record current setting with `aws lambda get-function-concurrency --function-name micup-production-api`, then set `aws lambda put-function-concurrency --function-name micup-production-api --reserved-concurrent-executions 0` | Wait at least the $29\text{s}$ timeout ceiling **and** confirm `ConcurrentExecutions == 0` in CloudWatch Metrics plus matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-api` (note: `tofu apply` clears out-of-band reserved concurrency unless set in `infra/lambda.tf`) |
 | Scheduled import reconciler | EventBridge rule `micup-production-import-reconciler` (`rate(5 minutes)`) -> Lambda `micup-production-import-reconciler` (`timeout = 60s`) | `aws events disable-rule --name micup-production-import-reconciler` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-import-reconciler` (up to $60\text{s}$ execution ceiling) |
 | Scheduled catalog compaction | EventBridge rule `micup-production-catalog-compaction` (`rate(1 hour)`) -> Lambda `micup-production-compaction-dispatcher` (`timeout = 60s`) | `aws events disable-rule --name micup-production-catalog-compaction` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-compaction-dispatcher` (up to $60\text{s}$ execution ceiling) |
+| Scheduled expired-row sweep | EventBridge rule `micup-production-expired-row-sweep` (`rate(1 hour)`, input `{"task":"sweep-expired"}`) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`, sweep stops 15s early) | `aws events disable-rule --name micup-production-expired-row-sweep` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
 | Scheduled catalog GC | EventBridge rule `micup-production-catalog-gc` (`cron(0 3 ? * SUN *)`, weekly Sunday 03:00 UTC) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`) | `aws events disable-rule --name micup-production-catalog-gc` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
 | Background import worker | SQS `micup-production-import-jobs` EventSourceMapping -> Lambda `micup-production-import-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-import-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-import-worker` (up to $900\text{s}$ max timeout) |
 | Background catalog builder | SQS `micup-production-catalog-build` EventSourceMapping -> Lambda `micup-production-catalog-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-catalog-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-catalog-worker` (up to $900\text{s}$ max timeout) |
@@ -292,9 +293,15 @@ Account deletion (`DELETE /api/v1/auth/me`) is a multi-step cascade that immedia
 
 Use the KJ Live Queue to reject, complete, or delete a request. End an event
 from its event controls; ending stamps `expires_at` (now + queue retention, default 14 days) on the
-event and its requests, but nothing deletes expired rows yet (see TASKS M1), so ended data
-stays until it is deleted explicitly. Delete a test event from the host event
-controls.
+event and its requests. The hourly expired-row sweep (`catalog-gc` task
+`sweep-expired`) then deletes ended shows past `expires_at` with their requests,
+plus expired auth and WebAuthn sessions, idempotency records, and rate-limit
+buckets, 500 rows per transaction. Shows that are active, restarting, or
+detaching are skipped; a restart clears `expires_at`. Each run logs
+`expired-row sweep finished` with `complete` and `deleted_<table>` counts;
+`complete=false` means the time budget ran out and the next run resumes. Run it
+on demand with `go run ./cmd/catalog-gc -sweep-expired` against the target
+store. Delete a test event from the host event controls.
 
 ## Logs and cost budget
 

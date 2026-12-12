@@ -1,4 +1,4 @@
-# Automated weekly catalog garbage collection.
+# Automated weekly catalog garbage collection (and the hourly expired-row sweep below).
 # Purges unreferenced immutable S3 assets, orphan prefixes, stale import files,
 # and expired catalog version / import job records.
 
@@ -40,6 +40,31 @@ resource "aws_cloudwatch_event_target" "catalog_gc" {
   rule      = aws_cloudwatch_event_rule.catalog_gc.name
   target_id = "catalog-gc"
   arn       = aws_lambda_function.catalog_gc.arn
+}
+
+# Hourly expired-row sweep (M1): ended shows past retention with their
+# requests, then expired requests, auth/WebAuthn sessions, idempotency records,
+# and rate-limit buckets, in 500-row DSQL transactions. It reuses the catalog-gc
+# function, role, and DSQL connection; the input selects the task.
+resource "aws_cloudwatch_event_rule" "expired_row_sweep" {
+  name                = "micup-${var.environment}-expired-row-sweep"
+  description         = "Delete rows past expires_at hourly via catalog-gc"
+  schedule_expression = "rate(1 hour)"
+}
+
+resource "aws_cloudwatch_event_target" "expired_row_sweep" {
+  rule      = aws_cloudwatch_event_rule.expired_row_sweep.name
+  target_id = "expired-row-sweep"
+  arn       = aws_lambda_function.catalog_gc.arn
+  input     = jsonencode({ task = "sweep-expired" })
+}
+
+resource "aws_lambda_permission" "expired_row_sweep_schedule" {
+  statement_id  = "AllowEventBridgeExpiredRowSweep"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.catalog_gc.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.expired_row_sweep.arn
 }
 
 resource "aws_lambda_permission" "catalog_gc_schedule" {

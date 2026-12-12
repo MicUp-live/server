@@ -61,6 +61,7 @@ var (
 	_ store.RequestStore          = (*Store)(nil)
 	_ store.SongbookAccessStore   = (*Store)(nil)
 	_ store.RateLimitStore        = (*Store)(nil)
+	_ store.ExpiredRowSweeper     = (*Store)(nil)
 )
 
 // New connects to PostgreSQL / Aurora DSQL and verifies connectivity.

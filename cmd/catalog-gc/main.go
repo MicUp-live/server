@@ -76,10 +76,14 @@ func main() {
 			}
 		}
 		dryRun := os.Getenv("GC_DRY_RUN") == "true"
-		lambda.Start(func(ctx context.Context) error {
+		lambda.Start(func(ctx context.Context, in gcInvocation) error {
 			ctx = logging.WithInvocation(ctx)
-			logging.FromContext(ctx).Info("starting catalog-gc", "dry_run", dryRun, "grace", grace)
-			return executeGC(ctx, rt.store, rt.s3c, rt.bucket, dryRun, grace)
+			return dispatchInvocation(ctx, in, func(ctx context.Context) error {
+				logging.FromContext(ctx).Info("starting catalog-gc", "dry_run", dryRun, "grace", grace)
+				return executeGC(ctx, rt.store, rt.s3c, rt.bucket, dryRun, grace)
+			}, func(ctx context.Context) error {
+				return runExpiredRowSweep(ctx, rt.store, time.Now().UTC())
+			})
 		})
 		return
 	}
@@ -89,6 +93,7 @@ func main() {
 	listDeletingAccounts := flag.Bool("list-deleting-accounts", false, "list all accounts currently undergoing deletion")
 	recoverDeletingAccounts := flag.Bool("recover-deleting-accounts", false, "resume and complete cascading deletion for all deleting accounts")
 	recoverAccount := flag.String("recover-account", "", "resume and complete cascading deletion for a specific user ID")
+	sweepExpired := flag.Bool("sweep-expired", false, "delete rows past expires_at (the scheduled "+taskSweepExpired+" task) and exit")
 	flag.Parse()
 
 	rt, err := initRuntime(ctx)
@@ -96,6 +101,13 @@ func main() {
 		logging.Fatal("init runtime", "error", err)
 	}
 	defer rt.store.Close()
+
+	if *sweepExpired {
+		if err := runExpiredRowSweep(ctx, rt.store, time.Now().UTC()); err != nil {
+			logging.Fatal("expired-row sweep failed", "error", err)
+		}
+		return
+	}
 
 	opOpts := OperatorOptions{
 		ListDeletingAccounts:    *listDeletingAccounts,

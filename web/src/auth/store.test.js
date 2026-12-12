@@ -235,3 +235,20 @@ test('password sign-in falls back to /auth/me when the response has no user', as
     assert.equal((await passwordLogin('a@example.com', 'pw')).id, 'u-me')
     assert.equal(find(calls, 'GET /auth/me').headers.Authorization, 'Bearer tok-login')
 })
+
+test('password sign-in leaves user null and skips favorites sync when /auth/me fallback fails', async (t) => {
+    const calls = mockFetch(t, {
+        'POST /auth/login': [200, { access_token: 'tok-login' }],
+        'GET /auth/me': [500, { error: 'boom' }],
+    })
+    const originalWarn = console.warn
+    console.warn = () => {}
+    t.after(() => { console.warn = originalWarn })
+    user.value = { id: 'stale' }
+    const result = await passwordLogin('a@example.com', 'pw')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(result, undefined)
+    assert.equal(user.value, null, 'user stays null rather than undefined')
+    assert.ok(find(calls, 'GET /auth/me'), 'fallback /auth/me was attempted')
+    assert.equal(find(calls, 'GET /auth/favorites'), undefined, 'favorites sync skipped')
+})

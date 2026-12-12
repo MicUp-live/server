@@ -106,7 +106,11 @@ Pending intake is separate from live positions. Preserve round robin, fair
 priority, FCFS, and supported manual behavior, including deterministic ties,
 round movement, and singer-history effects. Automatic placement and rotation
 switches preserve the first three live positions; explicit host operations
-retain their documented permissions. Status aliases are translated at adapters:
+retain their documented permissions. A singer may withdraw (cancel token) only a
+`pending` or `accepted` request; the status predicate is part of the commit, so
+a concurrent call to stage or completion wins and the singer gets `409`
+(`up_next`) or `404` (terminal), while hosts can still remove the request.
+Status aliases are translated at adapters:
 `playing` to `up_next`, `declined` to `rejected`. No new playback states appear
 in persisted/public request statuses as a side effect of refactoring.
 

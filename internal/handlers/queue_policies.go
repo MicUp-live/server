@@ -78,6 +78,15 @@ func (h *QueueHandler) ReplaceEventRequestSong(w http.ResponseWriter, r *http.Re
 	writePolicyJSON(w, http.StatusOK, updated)
 }
 
+// writeRequestAlreadyCalled answers a singer action refused because the host
+// already called the request to stage or it was finalized.
+func writeRequestAlreadyCalled(w http.ResponseWriter, message string) {
+	writePolicyJSON(w, http.StatusConflict, map[string]string{
+		"error":   "request_already_called",
+		"message": message,
+	})
+}
+
 func writeReplaceSongError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, queue.ErrUnauthorized):
@@ -93,10 +102,7 @@ func writeReplaceSongError(w http.ResponseWriter, err error) {
 	case errors.Is(err, queue.ErrWriteInsDisabled):
 		http.Error(w, "write-in requests are not enabled for this show", http.StatusForbidden)
 	case errors.Is(err, queue.ErrRequestAlreadyCalled):
-		writePolicyJSON(w, http.StatusConflict, map[string]string{
-			"error":   "request_already_called",
-			"message": "Your song has already been called to stage and can no longer be changed here. Please ask the host.",
-		})
+		writeRequestAlreadyCalled(w, "Your song has already been called to stage and can no longer be changed here. Please ask the host.")
 	case errors.Is(err, store.ErrAdmissionConflict):
 		http.Error(w, "queue changed; please retry", http.StatusConflict)
 	case errors.Is(err, os.ErrInvalid):

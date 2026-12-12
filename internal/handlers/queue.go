@@ -416,6 +416,10 @@ func (h *QueueHandler) DeleteRequest(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "request not found", http.StatusNotFound)
 			return
 		}
+		if errors.Is(err, queue.ErrRequestAlreadyCalled) {
+			writeRequestAlreadyCalled(w, "Your song has already been called to stage and can no longer be cancelled here. Please ask the host.")
+			return
+		}
 		http.Error(w, "failed to delete request", http.StatusInternalServerError)
 		return
 	}

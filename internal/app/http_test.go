@@ -1,8 +1,11 @@
 package app
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -284,4 +287,63 @@ func TestCORSMiddlewareNoOriginHeader(t *testing.T) {
 			t.Fatalf("allow origin set on OPTIONS without origin: %q", response.Header().Get("Access-Control-Allow-Origin"))
 		}
 	})
+}
+
+func TestCORSPreflightAllowsPUTOnFavorites(t *testing.T) {
+	called := false
+	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		called = true
+	})
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/favorites", nil)
+	request.Header.Set("Origin", "https://micup.live")
+	request.Header.Set("Access-Control-Request-Method", http.MethodPut)
+	request.Header.Set("Access-Control-Request-Headers", "Content-Type, Authorization")
+	response := httptest.NewRecorder()
+
+	corsMiddleware(next, []string{"https://micup.live"}).ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("preflight status = %d; want %d", response.Code, http.StatusNoContent)
+	}
+	if called {
+		t.Fatal("preflight called downstream handler")
+	}
+	if got := response.Header().Get("Access-Control-Allow-Origin"); got != "https://micup.live" {
+		t.Fatalf("allow origin = %q; want https://micup.live", got)
+	}
+	if !slices.Contains(allowedCORSMethods(response.Header()), http.MethodPut) {
+		t.Fatalf("allow methods %q missing PUT", response.Header().Get("Access-Control-Allow-Methods"))
+	}
+}
+
+// Every method the gateway routes to the router must survive a cross-origin preflight.
+func TestCORSAllowedMethodsCoverEveryGatewayRoute(t *testing.T) {
+	data, err := os.ReadFile("../../infra/api-routes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var routes []string
+	if err := json.Unmarshal(data, &routes); err != nil {
+		t.Fatal(err)
+	}
+	header := http.Header{}
+	header.Set("Access-Control-Allow-Methods", corsAllowedMethods)
+	allowed := allowedCORSMethods(header)
+	for _, route := range routes {
+		method, _, ok := strings.Cut(route, " ")
+		if !ok {
+			t.Fatalf("route %q has no method", route)
+		}
+		if !slices.Contains(allowed, method) {
+			t.Errorf("corsAllowedMethods %q does not allow %s (route %q)", corsAllowedMethods, method, route)
+		}
+	}
+}
+
+func allowedCORSMethods(header http.Header) []string {
+	var methods []string
+	for _, method := range strings.Split(header.Get("Access-Control-Allow-Methods"), ",") {
+		methods = append(methods, strings.TrimSpace(method))
+	}
+	return methods
 }

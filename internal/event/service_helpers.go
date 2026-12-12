@@ -272,8 +272,8 @@ func (s *Service) stepQueueRestart(ctx, fencedCtx context.Context, id string) (*
 		return nil, false, err
 	}
 	if len(slots) > 0 {
-		if len(slots) > 99 {
-			slots = slots[:99]
+		if len(slots) > store.MaxAtomicQueueRows {
+			slots = slots[:store.MaxAtomicQueueRows]
 		}
 		return nil, true, s.Events.DeleteRestartSlots(ctx, id, current.QueueVersion, slots)
 	}

@@ -186,8 +186,8 @@ type ReorderEventRequestsCmd struct {
 
 // ReorderEventRequests validates and commits manual queue reordering.
 func (s *Service) ReorderEventRequests(ctx context.Context, cmd ReorderEventRequestsCmd) (*store.QueueMutationResult, error) {
-	if len(cmd.Order) > 99 {
-		return nil, fmt.Errorf("reorder list exceeds atomic limit of 99: %w", os.ErrInvalid)
+	if len(cmd.Order) > store.MaxAtomicQueueRows {
+		return nil, fmt.Errorf("reorder list exceeds atomic limit of %d: %w", store.MaxAtomicQueueRows, os.ErrInvalid)
 	}
 	seen := make(map[string]struct{}, len(cmd.Order))
 	for _, id := range cmd.Order {
@@ -278,19 +278,15 @@ func (s *Service) cancelRequest(ctx context.Context, req *models.SongRequest) er
 	return fmt.Errorf("cancel request: %w", err)
 }
 
-// GetPublicQueue returns sanitized queue items and event metadata.
-func (s *Service) GetPublicQueue(ctx context.Context, eventID string) (*models.Event, []models.PublicQueueItem, error) {
-	if s.Events == nil {
-		return nil, nil, ErrEventNotFound
+// GetPublicQueue returns sanitized queue items for an event the caller has
+// already loaded, so a queue poll reads the event row once.
+func (s *Service) GetPublicQueue(ctx context.Context, event *models.Event) ([]models.PublicQueueItem, error) {
+	if event == nil {
+		return nil, ErrEventNotFound
 	}
-	event, err := s.Events.GetEvent(ctx, eventID)
-	if err != nil || event == nil {
-		return nil, nil, ErrEventNotFound
-	}
-
-	requests, err := s.Requests.ListRequestsByEvent(ctx, eventID)
+	requests, err := s.Requests.ListRequestsByEvent(ctx, event.ID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	items := make([]models.PublicQueueItem, 0, len(requests))
@@ -316,22 +312,18 @@ func (s *Service) GetPublicQueue(ctx context.Context, eventID string) (*models.E
 		}
 	}
 
-	return event, items, nil
+	return items, nil
 }
 
-// ListRequests returns all requests and the current queue version for an event.
-func (s *Service) ListRequests(ctx context.Context, eventID string) (*models.Event, []*models.SongRequest, error) {
-	if s.Events == nil {
-		return nil, nil, ErrEventNotFound
+// ListRequests returns all requests in the current show session of an event
+// the caller has already loaded.
+func (s *Service) ListRequests(ctx context.Context, event *models.Event) ([]*models.SongRequest, error) {
+	if event == nil {
+		return nil, ErrEventNotFound
 	}
-	event, err := s.Events.GetEvent(ctx, eventID)
-	if err != nil || event == nil {
-		return nil, nil, ErrEventNotFound
-	}
-
-	requests, err := s.Requests.ListRequestsByEvent(ctx, eventID)
+	requests, err := s.Requests.ListRequestsByEvent(ctx, event.ID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if requests == nil {
 		requests = []*models.SongRequest{}
@@ -339,8 +331,7 @@ func (s *Service) ListRequests(ctx context.Context, eventID string) (*models.Eve
 	for _, req := range requests {
 		req.Round = models.ResolveRound(req.Round, req.Rank)
 	}
-
-	return event, requests, nil
+	return requests, nil
 }
 
 func mutationHash(payload interface{}) string {

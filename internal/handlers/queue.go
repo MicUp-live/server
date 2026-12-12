@@ -138,36 +138,36 @@ func (h *QueueHandler) GetEventPublicQueue(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	ev, items, err := h.getQueueService().GetPublicQueue(r.Context(), event.ID)
+	items, err := h.getQueueService().GetPublicQueue(r.Context(), event)
 	if err != nil {
 		http.Error(w, "failed to list queue", http.StatusInternalServerError)
 		return
 	}
 
-	currentRound := ev.CurrentRound
+	currentRound := event.CurrentRound
 	if currentRound <= 0 {
 		currentRound = 1
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("X-Queue-Version", strconv.FormatInt(ev.QueueVersion, 10))
+	w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
 	payload := map[string]interface{}{
-		"event_id":         ev.ID,
-		"event_name":       ev.Name,
-		"venue_name":       ev.VenueName,
-		"join_code":        ev.JoinCode,
-		"event_status":     ev.Status,
-		"songbook_id":      ev.SongbookID,
-		"tip_url":          ev.TipURL,
-		"announcement":     ev.Announcement,
-		"rotation_mode":    ev.RotationMode,
-		"auto_accept":      ev.AutoAccept,
-		"submission_delay": ev.SubmissionDelay,
+		"event_id":         event.ID,
+		"event_name":       event.Name,
+		"venue_name":       event.VenueName,
+		"join_code":        event.JoinCode,
+		"event_status":     event.Status,
+		"songbook_id":      event.SongbookID,
+		"tip_url":          event.TipURL,
+		"announcement":     event.Announcement,
+		"rotation_mode":    event.RotationMode,
+		"auto_accept":      event.AutoAccept,
+		"submission_delay": event.SubmissionDelay,
 		"current_round":    currentRound,
-		"queue_version":    ev.QueueVersion,
+		"queue_version":    event.QueueVersion,
 		"queue":            items,
 	}
-	if ev.AllowSongReplacement {
+	if event.AllowSongReplacement {
 		payload["allow_song_replacement"] = true
 	}
 	_ = json.NewEncoder(w).Encode(payload)
@@ -176,7 +176,7 @@ func (h *QueueHandler) GetEventPublicQueue(w http.ResponseWriter, r *http.Reques
 // ListEventRequests returns all requests for an event to the host.
 func (h *QueueHandler) ListEventRequests(w http.ResponseWriter, r *http.Request) {
 	eventID := r.PathValue("id")
-	event, err := h.Events.GetEvent(r.Context(), eventID)
+	event, err := h.ownedEvent(r, eventID)
 	if err != nil {
 		http.Error(w, "event not found", http.StatusNotFound)
 		return
@@ -187,23 +187,23 @@ func (h *QueueHandler) ListEventRequests(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	ev, requests, err := h.getQueueService().ListRequests(r.Context(), eventID)
+	requests, err := h.getQueueService().ListRequests(r.Context(), event)
 	if err != nil {
 		http.Error(w, "failed to list requests", http.StatusInternalServerError)
 		return
 	}
 
-	currentRound := ev.CurrentRound
+	currentRound := event.CurrentRound
 	if currentRound <= 0 {
 		currentRound = 1
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("X-Queue-Version", strconv.FormatInt(ev.QueueVersion, 10))
+	w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"requests":      requests,
 		"current_round": currentRound,
-		"queue_version": ev.QueueVersion,
+		"queue_version": event.QueueVersion,
 	})
 }
 

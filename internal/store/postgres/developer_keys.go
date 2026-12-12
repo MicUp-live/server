@@ -183,18 +183,20 @@ func (s *Store) RevokeDeveloperKey(ctx context.Context, id, ownerID string) erro
 	})
 }
 
-// TouchDeveloperKeyLastUsed records the last use of an unrevoked key by its stored ID.
+// TouchDeveloperKeyLastUsed records the last use of an unrevoked key by its
+// stored ID. The conditional UPDATE skips keys used within
+// store.DeveloperKeyTouchInterval, so repeat calls neither write nor contend
+// for the row under DSQL optimistic concurrency. A skipped, revoked, or
+// unknown key is not an error.
 func (s *Store) TouchDeveloperKeyLastUsed(ctx context.Context, id string) error {
+	now := s.currentTime()
 	return s.withTx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx,
-			`UPDATE developer_keys SET last_used_at = $1 WHERE id = $2 AND revoked = FALSE`,
-			s.currentTime(), id,
-		)
-		if err != nil {
+		if _, err := tx.Exec(ctx,
+			`UPDATE developer_keys SET last_used_at = $1
+			 WHERE id = $2 AND revoked = FALSE AND (last_used_at IS NULL OR last_used_at < $3)`,
+			now, id, now.Add(-store.DeveloperKeyTouchInterval),
+		); err != nil {
 			return fmt.Errorf("touch developer key last used: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			return fmt.Errorf("touch developer key last used: key not found or revoked")
 		}
 		return nil
 	})

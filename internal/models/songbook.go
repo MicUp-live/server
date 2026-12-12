@@ -19,8 +19,8 @@ type Songbook struct {
 	IsPublic          bool                 `json:"is_public"`
 	SongCount         int                  `json:"song_count"`
 	CatalogGeneration int64                `json:"catalog_generation,omitempty"`
-	Deleting          bool                 `json:"-" dynamodbav:"deleting,omitempty"`
-	DeletionConfirmed bool                 `json:"-" dynamodbav:"deletion_confirmed,omitempty"`
+	Deleting          bool                 `json:"-"`
+	DeletionConfirmed bool                 `json:"-"`
 	Permissions       *SongbookPermissions `json:"permissions,omitempty"`
 	CreatedAt         time.Time            `json:"created_at"`
 	UpdatedAt         time.Time            `json:"updated_at"`

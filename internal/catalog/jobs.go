@@ -12,7 +12,7 @@ import (
 )
 
 // BuildJob identifies the songbook and, when available, its durable source
-// manifest. Manifest-backed jobs avoid a second full read from DynamoDB.
+// manifest. Manifest-backed jobs avoid a second full read from the database.
 type BuildJob struct {
 	SongbookID    string `json:"songbook_id"`
 	ManifestKey   string `json:"manifest_key,omitempty"`

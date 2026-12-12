@@ -20,8 +20,8 @@ type User struct {
 	DeletionStep           string           `json:"-"`
 	DeletionError          string           `json:"-"`
 	PendingCatalogVersions []string         `json:"-"`
-	FavoriteSongs          []FavoriteSong   `json:"favorite_songs,omitempty" dynamodbav:"favorite_songs,omitempty"`
-	FavoriteArtists        []FavoriteArtist `json:"favorite_artists,omitempty" dynamodbav:"favorite_artists,omitempty"`
+	FavoriteSongs          []FavoriteSong   `json:"favorite_songs,omitempty"`
+	FavoriteArtists        []FavoriteArtist `json:"favorite_artists,omitempty"`
 	CreatedAt              time.Time        `json:"created_at"`
 	UpdatedAt              time.Time        `json:"updated_at"`
 }

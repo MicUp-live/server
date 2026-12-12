@@ -221,8 +221,8 @@ func (s *Service) deferEventRequestOnce(ctx context.Context, cmd DeferEventReque
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(plan.ReorderIDs) > 99 {
-		return nil, nil, fmt.Errorf("defer reorder exceeds atomic limit of 99: %w", os.ErrInvalid)
+	if len(plan.ReorderIDs) > store.MaxAtomicQueueRows {
+		return nil, nil, fmt.Errorf("defer reorder exceeds atomic limit of %d: %w", store.MaxAtomicQueueRows, os.ErrInvalid)
 	}
 
 	plan.Target.UpdatedAt = time.Now().UTC()

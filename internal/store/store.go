@@ -388,6 +388,16 @@ type RequestStore interface {
 	SetRequestsTTLByEvent(ctx context.Context, eventID string, expiresAt time.Time) error
 }
 
+// MaxAtomicQueueRows caps the request rows one queue mutation (manual reorder,
+// deferral, restart slot cleanup) changes in a single transaction. It replaces
+// the DynamoDB-era 99-item TransactWriteItems cap and matches the 500-row
+// batches used elsewhere, well inside Aurora DSQL's 3,000-row limit.
+const MaxAtomicQueueRows = 500
+
+// DeveloperKeyTouchInterval is the minimum gap between last_used_at writes for
+// one developer key.
+const DeveloperKeyTouchInterval = 10 * time.Minute
+
 // DeveloperKeyStore persists scoped Personal Access Tokens for third-party integrations.
 type DeveloperKeyStore interface {
 	// CreateDeveloperKey hashes rawKey (SHA-256 hex) and persists it as the key's ID.
@@ -396,6 +406,9 @@ type DeveloperKeyStore interface {
 	GetDeveloperKey(ctx context.Context, rawKey string) (*models.DeveloperKey, error)
 	ListDeveloperKeys(ctx context.Context, ownerID string) ([]*models.DeveloperKey, error)
 	RevokeDeveloperKey(ctx context.Context, id, ownerID string) error
+	// TouchDeveloperKeyLastUsed records a use of an unrevoked key. It writes only
+	// when last_used_at is unset or older than DeveloperKeyTouchInterval, so a
+	// busy integration does not write a row on every request.
 	TouchDeveloperKeyLastUsed(ctx context.Context, id string) error
 }
 

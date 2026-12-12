@@ -285,10 +285,6 @@ func (h *OpenKJHandler) AddSongs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if added > 0 {
-		h.triggerCompaction(fencedCtx, ev.SongbookID)
-	}
-
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"command": "addSongs",

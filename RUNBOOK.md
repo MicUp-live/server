@@ -219,7 +219,7 @@ Inspect `/aws/lambda/micup-production-api` for specific inline catalog build err
 
 ### Recover from interrupted catalog cleanup or partial asset deletion
 
-Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`internal/account/service.go`) use a two-phase deletion protocol in `store.CatalogStore` to prevent asset deletion races with concurrent publication:
+Daily maintenance (`internal/app/maintenance.go` on `micup-production-api`) and user account deletion cascades (`internal/account/service.go`) use a two-phase deletion protocol in `store.CatalogStore` to prevent asset deletion races with concurrent publication:
 - **Physically disjoint epoch namespaces**: Builders write new catalog assets to disjoint epoch namespaces (`catalogs/epochs/<id>/<epochToken>`). If a legacy cleanup worker is delayed during S3 asset deletion of `catalogs/<id>` and its lease expires, a builder reclaims and publishes to the disjoint epoch namespace. When the stale legacy worker resumes, its S3 deletion of `catalogs/<id>` cannot reach `catalogs/epochs/<id>/<epochToken>`. All new assets remain 100% available and intact.
 - **Layout-aware discovery & letter shard protection**: `catalog-gc` prefix discovery distinguishes `catalogs/epochs/` from legacy `catalogs/<id>/` layouts. Internal legacy shard folders like `catalogs/<id>/letters/` are never treated as independent orphan prefixes, and `PurgeOrphanCatalogPrefix` protects active asset descendants, ensuring letter shards of referenced legacy catalogs are preserved.
 - **Reservation lock (`status = deleting`)**: The version is locked in `deleting` status with a time-bounded lease (`LeaseExpiresAt`, default 10 minutes) and unique lease token. Concurrent publications (`PublishCatalogVersion`) are rejected by transactional status checks (`status = 'ready'`), preventing any live songbook from pointing to assets being deleted.
@@ -234,6 +234,13 @@ Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`i
 - **Operational diagnosis**:
   - Filter `/aws/lambda/micup-production-api` logs for `category = "maintenance"` or `level = "ERROR"`.
   - Source manifests under `imports/` expire automatically after 7 days via the S3 lifecycle rule `expire-import-manifests`.
+  - Daily maintenance (`micup-production-maintenance`) runs `RecoverDeletingAccounts`, `SweepExpiredRows`, stale-`processing` import cleanup, bounded unreferenced catalog GC, and pending overlay compaction within the API Lambda timeout budget. Run it on demand with `go run . -maintenance`.
+
+### Single-Lambda cutover (removing legacy SQS queues & worker log groups)
+
+1. Confirm `micup-production-catalog-build`, `micup-production-import-jobs`, and both DLQs have 0 visible and 0 in-flight messages.
+2. Merge to `main` (the automatic `push` deploy will stop at `mise-tasks/deploy/guard` because `aws_sqs_queue` and `aws_cloudwatch_log_group` are classified as stateful).
+3. Run **Actions → Main → Run workflow** on `main` with `allow_destructive` set to `destroy stateful resources`.
 
 ### Recover failed import jobs
 

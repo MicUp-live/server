@@ -45,12 +45,14 @@ type Dependencies struct {
 		DeleteKey(context.Context, string) error
 		DeletePrefix(context.Context, string) error
 	}
-	ReferenceStore    reference.Store
-	DeveloperKeys     store.DeveloperKeyStore
-	RateLimits        store.RateLimitStore
-	SongbookAccess    store.SongbookAccessStore
-	EmailSender       email.Sender
-	ExpiredRowSweeper store.ExpiredRowSweeper
+	ReferenceStore          reference.Store
+	DeveloperKeys           store.DeveloperKeyStore
+	RateLimits              store.RateLimitStore
+	SongbookAccess          store.SongbookAccessStore
+	EmailSender             email.Sender
+	ExpiredRowSweeper       store.ExpiredRowSweeper
+	CatalogVersionLister    CatalogVersionLister
+	PendingCompactionLister PendingCompactionLister
 }
 
 // NewRouter builds the complete API route and middleware stack.

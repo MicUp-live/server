@@ -56,14 +56,14 @@ resource "aws_iam_role_policy" "lambda_policy" {
           "${aws_cloudwatch_log_group.lambda.arn}:*"
         ]
       },
-      # SES Sending Permissions
+      # SES sending, only as the verified micup.live domain identity
       {
         Effect = "Allow"
         Action = [
           "ses:SendEmail",
           "ses:SendRawEmail"
         ]
-        Resource = "*"
+        Resource = [aws_sesv2_email_identity.domain.arn]
       },
       # List bucket for asset checks
       {

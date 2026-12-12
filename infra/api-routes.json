@@ -15,7 +15,6 @@
   "GET /api/v1/auth/me",
   "GET /api/v1/auth/me/export",
   "GET /api/v1/auth/passkeys",
-  "GET /api/v1/auth/verify-email/confirm",
   "GET /api/v1/events",
   "GET /api/v1/events/{id}",
   "GET /api/v1/events/{id}/public",

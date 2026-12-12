@@ -175,17 +175,11 @@ Record the date, account, event code, and result after each release.
 
 #### 1. Writer Stop and Drain Matrix
 
-Before executing any cross-revision rollback, schema reconciliation, or emergency state repair in AWS, stop all active writers and verify that in-flight invocations have drained. **Fixed timeout waits alone do not prove that all writers have drained**: Lambda function timeouts bound a single execution after it starts, but disabling an SQS `EventSourceMapping` or EventBridge rule is eventually consistent, and batches already polled by the Lambda poller can still invoke the function shortly after the disable API call returns. Always verify both that the trigger/concurrency state has transitioned (`Disabled` / `0`) and that active executions have dropped to zero in CloudWatch Metrics (`ConcurrentExecutions == 0`) and CloudWatch Logs (`REPORT RequestId:` emitted for every `START RequestId:`).
+Before executing any cross-revision rollback, schema reconciliation, or emergency state repair in AWS, stop the single API writer (`micup-production-api`) and verify that in-flight invocations have drained. Always verify both that reserved concurrency is set to `0` and that active executions have dropped to zero in CloudWatch Metrics (`ConcurrentExecutions == 0`) and CloudWatch Logs (`REPORT RequestId:` emitted for every `START RequestId:`).
 
 | Writer Surface | AWS Resource | Stop Command | Drain Verification (Fixed Waits Alone Are Insufficient) |
 | --- | --- | --- | --- |
-| HTTP API (browser, developer API, OpenKJ, compatibility routes) | Lambda `micup-production-api` (`timeout = 29s`) | Record current setting with `aws lambda get-function-concurrency --function-name micup-production-api`, then set `aws lambda put-function-concurrency --function-name micup-production-api --reserved-concurrent-executions 0` | Wait at least the $29\text{s}$ timeout ceiling **and** confirm `ConcurrentExecutions == 0` in CloudWatch Metrics plus matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-api` (note: `tofu apply` clears out-of-band reserved concurrency unless set in `infra/lambda.tf`) |
-| Scheduled import reconciler | EventBridge rule `micup-production-import-reconciler` (`rate(15 minutes)`) -> Lambda `micup-production-import-reconciler` (`timeout = 60s`) | `aws events disable-rule --name micup-production-import-reconciler` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-import-reconciler` (up to $60\text{s}$ execution ceiling) |
-| Scheduled catalog compaction | EventBridge rule `micup-production-catalog-compaction` (`rate(1 hour)`) -> Lambda `micup-production-compaction-dispatcher` (`timeout = 60s`) | `aws events disable-rule --name micup-production-catalog-compaction` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-compaction-dispatcher` (up to $60\text{s}$ execution ceiling) |
-| Scheduled expired-row sweep | EventBridge rule `micup-production-expired-row-sweep` (`rate(1 hour)`, input `{"task":"sweep-expired"}`) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`, sweep stops 15s early) | `aws events disable-rule --name micup-production-expired-row-sweep` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
-| Scheduled catalog GC | EventBridge rule `micup-production-catalog-gc` (`cron(0 3 ? * SUN *)`, weekly Sunday 03:00 UTC) -> Lambda `micup-production-catalog-gc` (`timeout = 120s`) | `aws events disable-rule --name micup-production-catalog-gc` | Confirm rule `State == "DISABLED"` via `aws events describe-rule`, then verify `ConcurrentExecutions == 0` and no unfinished `START RequestId:` in `/aws/lambda/micup-production-catalog-gc` (up to $120\text{s}$ execution ceiling) |
-| Background import worker | SQS `micup-production-import-jobs` EventSourceMapping -> Lambda `micup-production-import-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-import-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-import-worker` (up to $900\text{s}$ max timeout) |
-| Background catalog builder | SQS `micup-production-catalog-build` EventSourceMapping -> Lambda `micup-production-catalog-worker` (`timeout = 900s`) | `aws lambda list-event-source-mappings --function-name micup-production-catalog-worker` then `aws lambda update-event-source-mapping --uuid <uuid> --no-enabled` | Poll `aws lambda get-event-source-mapping --uuid <uuid>` until `State == "Disabled"`, then verify `ConcurrentExecutions == 0`, `ApproximateNumberOfMessagesNotVisible == 0` on the queue, and matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-catalog-worker` (up to $900\text{s}$ max timeout) |
+| HTTP API (browser, developer API, OpenKJ, inline catalog imports/compactions) | Lambda `micup-production-api` (`timeout = 29s`) | Record current setting with `aws lambda get-function-concurrency --function-name micup-production-api`, then set `aws lambda put-function-concurrency --function-name micup-production-api --reserved-concurrent-executions 0` | Wait at least the $29\text{s}$ timeout ceiling **and** confirm `ConcurrentExecutions == 0` in CloudWatch Metrics plus matching `REPORT RequestId:` lines in `/aws/lambda/micup-production-api` (note: `tofu apply` clears out-of-band reserved concurrency unless set in `infra/lambda.tf`) |
 
 #### 2. Rollback and Forward-Recovery Procedures
 
@@ -200,16 +194,16 @@ Before executing any cross-revision rollback, schema reconciliation, or emergenc
   3. Either:
      - **Revert on `main` (preferred)**: open and merge a PR that reverts the bad commits. `Main` verifies, deploys, and smoke-tests it like any other merge. Merging pauses nothing, so stop writers first if step 2 applies; or
      - **Local operator apply from the target tag**: check out the target tag (`git checkout <tag>`), then run `mise run deploy:production` with production credentials. It rebuilds `dist/*.zip` and `web/dist` from that tree and runs the same plan, guard, migrate, apply, web sync, and smoke steps as CI. Review the plan output; the guard still blocks stateful deletions. The next merge to `main` deploys `main` again.
-  4. Re-enable EventBridge rules, SQS event-source mappings, and `micup-production-api` concurrency, then execute the production smoke flow.
+  4. Restore `micup-production-api` concurrency, then execute the production smoke flow.
 
 - **Forward-Recovery Procedure (Required Across Any Incompatible State Boundary)**:
   When a regression cannot be safely rolled back without crossing an incompatible persisted-state or schema boundary:
-  1. **Contain**: If an active code path is corrupting data, pause the affected writer(s) and verify drain using the matrix above (`put-function-concurrency --reserved-concurrent-executions 0` on `micup-production-api`, `disable-rule` on EventBridge schedules, or `--no-enabled` on SQS event-source mappings).
+  1. **Contain**: If an active code path is corrupting data, pause `micup-production-api` (`put-function-concurrency --reserved-concurrent-executions 0`) and verify drain using the matrix above.
   2. **Patch & Verify Forward**: Author a forward fix on top of `HEAD` that preserves all persisted schema state (`deleting*`, `pending_catalog_versions`, `dispatch_*`, `catalog_generation`, `metadata_version`, `auth_epoch`, `catalogs/epochs/*`, and `event_requests`). Verify locally with `mise run ci:verify` (or `mise run check` plus `mise run build:all`).
   3. **Deploy Forward**: Merge the fix to `main`; `Main` deploys it and tags a patch release for a `fix:` commit. To check the plan before merging, run `mise run build:all && mise run deploy:plan` locally from the fix branch with production credentials, or read the PR's `Plan infrastructure` check (`plan_only=true` on `main` previews only what is already merged).
-  4. **Reconcile & Resume**: Run the applicable idempotent operator recovery commands below (`cmd/import-reconciler`, `cmd/catalog-gc`) against the production Aurora DSQL environment (`STORE_BACKEND=postgres`, `POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<cluster-endpoint>`, `AWS_REGION=us-east-2`), re-enable any paused EventBridge/SQS/Lambda triggers, and verify with the production smoke flow.
+  4. **Resume & Verify**: Restore `micup-production-api` concurrency and verify with the production smoke flow.
 
-  For local schema bootstrapping against PostgreSQL 16 (`micup-postgres`), run `go run ./cmd/pg-migrate` (or `mise run local:bootstrap`). Note: `scripts/local/rehearse-m9-recovery.py` is the legacy DynamoDB-era rehearsal script and has not been ported to PostgreSQL 16.
+  For local schema bootstrapping against PostgreSQL 16 (`micup-postgres`), run `go run ./cmd/pg-migrate` (or `mise run local:bootstrap`).
 
 ### Rebuild a failed catalog
 
@@ -222,7 +216,7 @@ fully published. Content-addressed catalog builds use exclusive, time-bounded le
 - **Concurrent reuse**: When multiple songbooks share identical content, workers wait boundedly for active builds and publish each songbook to the resulting catalog; unfinished builds propagate `ErrBuildInProgress` to SQS for redelivery without dropping jobs.
 - **Publication fencing & supersession**: Competing imports and compactions are fenced inside PostgreSQL / Aurora DSQL transactions (checking `catalog_generation`, `last_import_generation`, and `catalog_version_id` with `FOR UPDATE` fencing and `SQLSTATE 40001` OCC retries). If an older delayed import finishes after a newer one has published, publication rolls back and the worker marks the import failed (`import superseded by newer catalog publication`) to prevent catalog regression. Additive imports and compactions reload the newer active catalog, re-merge, and retry safely (up to 3 attempts).
 
-Inspect `/aws/lambda/micup-production-catalog-worker` for specific worker errors.
+Inspect `/aws/lambda/micup-production-api` for specific inline catalog build errors.
 
 ### Recover from interrupted catalog cleanup or partial asset deletion
 
@@ -259,16 +253,6 @@ Songbook imports follow a durable dispatch and worker processing protocol. If an
    - **List exhausted jobs**: Run `go run ./cmd/import-reconciler --list-exhausted` to inspect all jobs that reached the attempt limit, showing job IDs, songbook IDs, attempt counts, and recorded error strings.
    - **Reset exhausted job for retry**: Run `go run ./cmd/import-reconciler --reset-job <job-id>` to clear the error, reset dispatch attempts to 0, and clear claim tokens. The next reconciler run (or direct invocation) will re-attempt dispatch cleanly. The S3 lifecycle rule `expire-import-manifests` deletes `imports/` manifests 7 days after upload, so reset within 7 days; after that the host must upload the songbook again.
    - **Terminal failed jobs**: If manifest parsing failed or an import was superseded by a newer publication, the job is in terminal `failed` status (`ImportJobFailed`). Terminal failed jobs cannot be resumed or reset; hosts must upload a fresh manifest.
-
-### Dead-letter queue alarms
-
-CloudWatch alarms `micup-production-catalog-build-dlq-not-empty` and `micup-production-import-jobs-dlq-not-empty` enter `ALARM` when the matching DLQ (`micup-production-*-dlq`) holds a visible message (`ApproximateNumberOfMessagesVisible` > 0, 5-minute maximum). A message lands there only after 3 failed receives, and DLQs keep messages 14 days. The alarms have no SNS action (alert email was deferred), so check them in the CloudWatch console or with `aws cloudwatch describe-alarms --state-value ALARM --alarm-name-prefix micup-production-`.
-
-- Catalog build DLQ: read the failure in `/aws/lambda/micup-production-catalog-worker`, fix the cause, then follow "Rebuild a failed catalog".
-- Import jobs DLQ: read `/aws/lambda/micup-production-import-worker`, then follow "Recover stuck or exhausted import jobs".
-- Once handled, redrive with `aws sqs start-message-move-task --source-arn <dlq-arn>` or purge the DLQ; the alarm returns to `OK` when it is empty.
-
-Each SQS event source mapping caps the worker at 2 concurrent invocations (`scaling_config.maximum_concurrency`), so a burst of builds or imports waits in the queue rather than failing.
 
 ### Recover interrupted account deletion
 
@@ -316,7 +300,6 @@ store. Delete a test event from the host event controls.
 ## Logs and cost budget
 
 - API logs: `/aws/lambda/micup-production-api`
-- Catalog worker logs: `/aws/lambda/micup-production-catalog-worker`
 - Cost budget: `micup-production-cost-guardrail`
 
 Every Go Lambda and CLI logs through `log/slog` (`internal/logging`). In Lambda

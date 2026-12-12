@@ -3,10 +3,6 @@ package handlers
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -38,7 +34,7 @@ const userContextKey contextKey = "authenticated-user"
 type AuthHandler struct {
 	Store         store.AuthStore
 	PasswordReset *auth.Service
-	secret        []byte
+	keys          authKeys
 	EmailSender   email.Sender
 	PublicBaseURL string
 	CookieSecure  bool
@@ -77,13 +73,14 @@ type verificationClaims struct {
 
 // NewAuthHandler constructs an auth handler using the required signing secret.
 func NewAuthHandler(authStore store.AuthStore, secret string) (*AuthHandler, error) {
-	if len(secret) < 32 {
+	keys, err := newAuthKeys([]byte(secret))
+	if err != nil {
 		return nil, errors.New("AUTH_SECRET must be at least 32 bytes")
 	}
 	return &AuthHandler{
 		Store:         authStore,
 		PasswordReset: auth.NewService(authStore, secret),
-		secret:        []byte(secret),
+		keys:          keys,
 		EmailSender:   email.NewLogSender(),
 		CookieSecure:  true,
 	}, nil
@@ -177,106 +174,6 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	user := UserFromContext(r.Context())
 	writeAuthJSON(w, http.StatusOK, user)
-}
-
-type updateProfileRequest struct {
-	DisplayName *string `json:"display_name"`
-	Email       *string `json:"email"`
-	AvatarURL   *string `json:"avatar_url"`
-	IsHost      *bool   `json:"is_host"`
-	Password    *string `json:"password"`
-}
-
-// UpdateMe updates profile settings (display name, email, is_host, avatar, password) for the authenticated user.
-func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
-	user := UserFromContext(r.Context())
-	if user == nil || user.Deleting {
-		writeAuthError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-
-	var req updateProfileRequest
-	if err := decodeJSON(w, r, &req, authBodyLimit); err != nil {
-		writeAuthError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	updatedUser := *user
-	emailChanged := applyProfileUpdates(&updatedUser, user.Email, req)
-	if status, msg := applyPasswordUpdate(&updatedUser, req.Password); status != 0 {
-		writeAuthError(w, status, msg)
-		return
-	}
-
-	if !h.saveProfileUpdate(w, r, user, &updatedUser, emailChanged) {
-		return
-	}
-	logging.FromContext(r.Context()).Info("profile updated", "category", "auth", "user_id", updatedUser.ID, "is_host", updatedUser.IsHost)
-	writeAuthJSON(w, http.StatusOK, &updatedUser)
-}
-
-func applyProfileUpdates(updated *models.User, currentEmail string, req updateProfileRequest) bool {
-	if req.DisplayName != nil {
-		if name := strings.TrimSpace(*req.DisplayName); name != "" {
-			updated.DisplayName = name
-		}
-	}
-	emailChanged := false
-	if req.Email != nil {
-		if newEmail := normalizeEmail(*req.Email); newEmail != currentEmail {
-			emailChanged = true
-			updated.Email = newEmail
-			updated.EmailVerified = false
-		}
-	}
-	if req.AvatarURL != nil {
-		updated.AvatarURL = strings.TrimSpace(*req.AvatarURL)
-	}
-	if req.IsHost != nil {
-		updated.IsHost = *req.IsHost
-	}
-	return emailChanged
-}
-
-func applyPasswordUpdate(updated *models.User, password *string) (int, string) {
-	if password == nil || strings.TrimSpace(*password) == "" {
-		return 0, ""
-	}
-	if err := auth.ValidatePassword(*password); err != nil {
-		return http.StatusBadRequest, err.Error()
-	}
-	passwordHash, err := bcrypt.GenerateFromPassword([]byte(*password), bcrypt.DefaultCost)
-	if err != nil {
-		return http.StatusInternalServerError, "failed to hash password"
-	}
-	updated.PasswordHash = string(passwordHash)
-	return 0, ""
-}
-
-func (h *AuthHandler) saveProfileUpdate(w http.ResponseWriter, r *http.Request, current, updated *models.User, emailChanged bool) bool {
-	if emailChanged {
-		if err := h.Store.ChangeUserEmail(r.Context(), current.ID, current.Email, updated.Email, updated); err != nil {
-			logging.FromContext(r.Context()).Error("failed changing email", "category", "auth", "user_id", current.ID, "error", err)
-			if errors.Is(err, store.ErrAccountDeleting) {
-				writeAuthError(w, http.StatusUnauthorized, "invalid access token")
-				return false
-			}
-			writeAuthError(w, http.StatusConflict, "an account with this email already exists")
-			return false
-		}
-		h.SendVerificationEmailSafe(r.Context(), h.publicBaseURL(r), updated)
-		return true
-	}
-	if err := h.Store.UpdateUser(r.Context(), updated); err != nil {
-		logging.FromContext(r.Context()).Error("failed updating profile", "category", "auth", "user_id", current.ID, "error", err)
-		if errors.Is(err, store.ErrAccountDeleting) {
-			writeAuthError(w, http.StatusUnauthorized, "invalid access token")
-			return false
-		}
-		writeAuthError(w, http.StatusInternalServerError, "failed to update profile")
-		return false
-	}
-	return true
 }
 
 // Logout revokes all refresh sessions for the authenticated user.
@@ -496,7 +393,7 @@ func (h *AuthHandler) authenticateDeletionRequest(r *http.Request) (*models.User
 		primaryToken = bearerToken
 	}
 
-	claims, err := h.parseAccessToken(primaryToken)
+	claims, err := h.parseDeletionCapableToken(primaryToken)
 	if err != nil {
 		return nil, http.StatusUnauthorized, "invalid access token"
 	}
@@ -521,11 +418,11 @@ func (h *AuthHandler) validateDeletionTokenPair(delHeader, bearerToken string) (
 	if delHeader == "" || bearerToken == "" {
 		return 0, ""
 	}
-	delClaims, delErr := h.parseAccessToken(delHeader)
+	delClaims, delErr := h.parseDeletionCapableToken(delHeader)
 	if delErr != nil {
 		return http.StatusUnauthorized, errInvalidDeletionRecoveryToken
 	}
-	if bearerClaims, bErr := h.parseAccessToken(bearerToken); bErr == nil && bearerClaims.UserID != delClaims.UserID {
+	if bearerClaims, bErr := h.parseDeletionCapableToken(bearerToken); bErr == nil && bearerClaims.UserID != delClaims.UserID {
 		return http.StatusForbidden, "cannot resume account deletion for another user"
 	}
 	return 0, ""
@@ -565,27 +462,6 @@ func (h *AuthHandler) resolveDeletionSessionUser(ctx context.Context, claims *ac
 		return nil, http.StatusUnauthorized, "invalid access token"
 	}
 	return user, 0, ""
-}
-
-// NewDeletionRecoveryToken issues a single-purpose token scoped strictly to resuming
-// DELETE /api/v1/auth/me for the given user and deletion epoch.
-func (h *AuthHandler) NewDeletionRecoveryToken(userID, deletionEpoch string) (string, error) {
-	if strings.TrimSpace(userID) == "" || strings.TrimSpace(deletionEpoch) == "" {
-		return "", errors.New("user ID and deletion epoch are required")
-	}
-	payload, err := json.Marshal(accessClaims{
-		UserID:        userID,
-		Action:        deletionRecoveryAction,
-		DeletionEpoch: deletionEpoch,
-		ExpiresAt:     time.Now().Add(deletionRecoveryTokenLifetime).Unix(),
-	})
-	if err != nil {
-		return "", err
-	}
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, h.secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
 // RequireHost permits management endpoints only for host accounts.
@@ -650,81 +526,102 @@ func (h *AuthHandler) WriteSession(w http.ResponseWriter, r *http.Request, user 
 	writeAuthJSON(w, status, tokenResponse{AccessToken: accessToken, User: user})
 }
 
-func (h *AuthHandler) newAccessToken(userID, epoch string) (string, error) {
-	payload, err := json.Marshal(accessClaims{UserID: userID, AuthEpoch: epoch, ExpiresAt: time.Now().Add(accessTokenLifetime).Unix()})
-	if err != nil {
-		return "", err
-	}
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, h.secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
+type updateProfileRequest struct {
+	DisplayName *string `json:"display_name"`
+	Email       *string `json:"email"`
+	AvatarURL   *string `json:"avatar_url"`
+	IsHost      *bool   `json:"is_host"`
+	Password    *string `json:"password"`
 }
 
-func (h *AuthHandler) parseAccessToken(token string) (*accessClaims, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 2 {
-		return nil, errors.New("invalid token format")
+// UpdateMe updates profile settings (display name, email, is_host, avatar, password) for the authenticated user.
+func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	user := UserFromContext(r.Context())
+	if user == nil || user.Deleting {
+		writeAuthError(w, http.StatusUnauthorized, "unauthorized")
+		return
 	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, err
+
+	var req updateProfileRequest
+	if err := decodeJSON(w, r, &req, authBodyLimit); err != nil {
+		writeAuthError(w, http.StatusBadRequest, "invalid request body")
+		return
 	}
-	mac := hmac.New(sha256.New, h.secret)
-	mac.Write([]byte(parts[0]))
-	if !hmac.Equal(signature, mac.Sum(nil)) {
-		return nil, errors.New("invalid token signature")
+
+	updatedUser := *user
+	emailChanged := applyProfileUpdates(&updatedUser, user.Email, req)
+	if status, msg := applyPasswordUpdate(&updatedUser, req.Password); status != 0 {
+		writeAuthError(w, status, msg)
+		return
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return nil, err
+
+	if !h.saveProfileUpdate(w, r, user, &updatedUser, emailChanged) {
+		return
 	}
-	var claims accessClaims
-	if err := json.Unmarshal(payload, &claims); err != nil || claims.UserID == "" || claims.ExpiresAt <= time.Now().Unix() {
-		return nil, errors.New("expired or invalid token")
-	}
-	return &claims, nil
+	logging.FromContext(r.Context()).Info("profile updated", "category", "auth", "user_id", updatedUser.ID, "is_host", updatedUser.IsHost)
+	writeAuthJSON(w, http.StatusOK, &updatedUser)
 }
 
-const verificationTokenLifetime = 24 * time.Hour
-
-func (h *AuthHandler) newVerificationToken(userID, email string) (string, error) {
-	payload, err := json.Marshal(verificationClaims{
-		UserID:    userID,
-		Email:     email,
-		Action:    "verify-email",
-		ExpiresAt: time.Now().Add(verificationTokenLifetime).Unix(),
-	})
-	if err != nil {
-		return "", err
+func applyProfileUpdates(updated *models.User, currentEmail string, req updateProfileRequest) bool {
+	if req.DisplayName != nil {
+		if name := strings.TrimSpace(*req.DisplayName); name != "" {
+			updated.DisplayName = name
+		}
 	}
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, h.secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
+	emailChanged := false
+	if req.Email != nil {
+		if newEmail := normalizeEmail(*req.Email); newEmail != currentEmail {
+			emailChanged = true
+			updated.Email = newEmail
+			updated.EmailVerified = false
+		}
+	}
+	if req.AvatarURL != nil {
+		updated.AvatarURL = strings.TrimSpace(*req.AvatarURL)
+	}
+	if req.IsHost != nil {
+		updated.IsHost = *req.IsHost
+	}
+	return emailChanged
 }
 
-func (h *AuthHandler) parseVerificationToken(token string) (*verificationClaims, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 2 {
-		return nil, errors.New("invalid token format")
+func applyPasswordUpdate(updated *models.User, password *string) (int, string) {
+	if password == nil || strings.TrimSpace(*password) == "" {
+		return 0, ""
 	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err := auth.ValidatePassword(*password); err != nil {
+		return http.StatusBadRequest, err.Error()
+	}
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(*password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, err
+		return http.StatusInternalServerError, "failed to hash password"
 	}
-	mac := hmac.New(sha256.New, h.secret)
-	mac.Write([]byte(parts[0]))
-	if !hmac.Equal(signature, mac.Sum(nil)) {
-		return nil, errors.New("invalid token signature")
+	updated.PasswordHash = string(passwordHash)
+	return 0, ""
+}
+
+func (h *AuthHandler) saveProfileUpdate(w http.ResponseWriter, r *http.Request, current, updated *models.User, emailChanged bool) bool {
+	if emailChanged {
+		if err := h.Store.ChangeUserEmail(r.Context(), current.ID, current.Email, updated.Email, updated); err != nil {
+			logging.FromContext(r.Context()).Error("failed changing email", "category", "auth", "user_id", current.ID, "error", err)
+			if errors.Is(err, store.ErrAccountDeleting) {
+				writeAuthError(w, http.StatusUnauthorized, "invalid access token")
+				return false
+			}
+			writeAuthError(w, http.StatusConflict, "an account with this email already exists")
+			return false
+		}
+		h.SendVerificationEmailSafe(r.Context(), h.publicBaseURL(r), updated)
+		return true
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return nil, err
+	if err := h.Store.UpdateUser(r.Context(), updated); err != nil {
+		logging.FromContext(r.Context()).Error("failed updating profile", "category", "auth", "user_id", current.ID, "error", err)
+		if errors.Is(err, store.ErrAccountDeleting) {
+			writeAuthError(w, http.StatusUnauthorized, "invalid access token")
+			return false
+		}
+		writeAuthError(w, http.StatusInternalServerError, "failed to update profile")
+		return false
 	}
-	var claims verificationClaims
-	if err := json.Unmarshal(payload, &claims); err != nil || claims.UserID == "" || claims.Action != "verify-email" || claims.ExpiresAt <= time.Now().Unix() {
-		return nil, errors.New("expired or invalid verification link")
-	}
-	return &claims, nil
+	return true
 }

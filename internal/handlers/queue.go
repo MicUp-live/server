@@ -25,11 +25,13 @@ type QueueHandler struct {
 	QueueSvc  *queue.Service
 }
 
+// getSecret returns the configured AUTH_SECRET. There is no fallback: without a
+// secret, cancel and edit tokens are neither issued nor accepted (fail closed).
 func (h *QueueHandler) getSecret() []byte {
-	if h != nil && len(h.Secret) > 0 {
-		return h.Secret
+	if h == nil {
+		return nil
 	}
-	return []byte("micup-production-queue-cancellation-secret-key-32b")
+	return h.Secret
 }
 
 func (h *QueueHandler) getQueueService() *queue.Service {

@@ -2,9 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -16,6 +13,7 @@ import (
 	"micup.live/server/internal/handlers"
 	"micup.live/server/internal/models"
 	pgstore "micup.live/server/internal/store/postgres"
+	"micup.live/server/internal/tokenkey"
 )
 
 const crossAdapterSigningSecret = "contract-cross-signing-secret-at-least-32-bytes"
@@ -33,10 +31,11 @@ func makeHostSessionToken(userID, authEpoch string, secret []byte) string {
 	if err != nil {
 		panic(err)
 	}
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	key, err := tokenkey.New(secret, tokenkey.PurposeAccessToken)
+	if err != nil {
+		panic(err)
+	}
+	return key.Sign(payload)
 }
 
 type crossAdapterHarness struct {

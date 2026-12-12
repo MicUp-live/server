@@ -42,7 +42,7 @@ func newShowSessionFixture(t *testing.T, s *Store, mode, joinCode string) *showS
 	return &showSessionFixture{
 		t: t, ctx: ctx, store: s, event: ev,
 		events: event.NewService(s, s, s, 14*24*time.Hour),
-		queue:  queue.NewService(s, s, []byte("session-test-secret")),
+		queue:  queue.NewService(s, s, []byte("session-test-secret-with-at-least-32-bytes")),
 	}
 }
 

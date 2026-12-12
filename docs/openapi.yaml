@@ -114,6 +114,8 @@ paths:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Rate limit exceeded
   /auth/favorites:
     get:
       tags:
@@ -751,6 +753,8 @@ paths:
           description: Invitation not found or invalidated
         '410':
           description: Invitation expired or no longer valid
+        '429':
+          description: Rate limit exceeded
   /songbook-invitations/accept:
     post:
       tags:
@@ -782,6 +786,8 @@ paths:
           description: Invitation not found or invalidated
         '410':
           description: Invitation expired, canceled, replaced, or already accepted
+        '429':
+          description: Rate limit exceeded
   /songbooks/{id}/songs:
     get:
       tags:
@@ -1437,6 +1443,8 @@ paths:
           description: Public event resolved
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          description: Rate limit exceeded
   /events/{id}/public:
     get:
       tags:
@@ -1479,6 +1487,8 @@ paths:
           description: Invalid PIN
         '403':
           description: PIN not configured by host
+        '429':
+          description: Rate limit exceeded
   /events/{id}/queue:
     get:
       tags:

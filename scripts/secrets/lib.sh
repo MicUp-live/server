@@ -24,6 +24,7 @@ export AWS_REGION="${AWS_REGION:-us-east-2}"
 # infra/secrets.tf and docs (RUNBOOK.md "Secrets").
 declare -A SECRET_MIN_LENGTH=(
   [auth-secret]=32
+  [origin-verify]=32
 )
 
 secret_names() {
@@ -89,7 +90,7 @@ overwrite_flag() {
   local path=$1 force=$2 version
   version=$(param_version "${path}")
   if [[ -n "${version}" && "${force}" != "true" ]]; then
-    die "${path} already exists (version ${version}). Re-run with --force to replace it (rotating AUTH_SECRET signs every user out)."
+    die "${path} already exists (version ${version}). Re-run with --force to replace it (RUNBOOK Secrets: rotating auth-secret signs every user out; origin-verify also needs secrets:push-origin-verify)."
   fi
   if [[ -n "${version}" ]]; then echo true; else echo false; fi
 }

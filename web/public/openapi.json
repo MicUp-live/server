@@ -175,6 +175,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
           }
         }
       }
@@ -1215,6 +1218,9 @@
           },
           "410": {
             "description": "Invitation expired or no longer valid"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
           }
         }
       }
@@ -1266,6 +1272,9 @@
           },
           "410": {
             "description": "Invitation expired, canceled, replaced, or already accepted"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
           }
         }
       }
@@ -2386,6 +2395,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
           }
         }
       }
@@ -2455,6 +2467,9 @@
           },
           "403": {
             "description": "PIN not configured by host"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
           }
         }
       }

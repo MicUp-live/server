@@ -23,6 +23,23 @@ resource "aws_cloudfront_function" "spa_rewrite" {
   code    = file("${path.module}/functions/spa-rewrite.js")
 }
 
+# Holds only the origin-verify key, written out of band by
+# `mise run secrets:push-origin-verify`. OpenTofu manages the store, never its
+# keys, so the secret stays out of state and plans.
+resource "aws_cloudfront_key_value_store" "origin_verify" {
+  name    = "micup-${var.environment}-origin-verify"
+  comment = "X-Origin-Verify value for API requests (seeded from SSM, not managed by OpenTofu)"
+}
+
+resource "aws_cloudfront_function" "api_origin_verify" {
+  name                         = "micup-${var.environment}-api-origin-verify"
+  runtime                      = "cloudfront-js-2.0"
+  comment                      = "Adds X-Origin-Verify from the KeyValueStore to API requests"
+  publish                      = true
+  code                         = file("${path.module}/functions/api-origin-verify.js")
+  key_value_store_associations = [aws_cloudfront_key_value_store.origin_verify.arn]
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -57,9 +74,16 @@ resource "aws_cloudfront_distribution" "site" {
     cached_methods  = ["GET", "HEAD"]
     compress        = true
 
+    # AllViewerExceptHostHeader forwards CloudFront-Viewer-Address and the
+    # X-Origin-Verify header the function adds.
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host_header.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.api_origin_verify.arn
+    }
   }
 
   ordered_cache_behavior {

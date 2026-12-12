@@ -146,11 +146,9 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 		developerHandler.ScopeMode = cfg.DeveloperKeyScopeMode
 	}
 	mux := http.NewServeMux()
-	authLimited := newRateLimiter(dependencies.RateLimits, "auth", defaultInt(cfg.AuthRateLimit, 10), time.Minute).middleware
-	requestLimited := newRateLimiter(dependencies.RateLimits, "request", defaultInt(cfg.PublicRequestLimit, 12), time.Minute).middleware
-	inviteLimited := newRateLimiter(dependencies.RateLimits, "invite", defaultInt(cfg.AuthRateLimit, 10), time.Minute).middleware
+	limits := newRouteLimiters(cfg, dependencies.RateLimits)
 
-	registerHealthAndAuthRoutes(mux, dependencies, authHandler, privacyHandler, passkeyHandler, authLimited)
+	registerHealthAndAuthRoutes(mux, dependencies, authHandler, privacyHandler, passkeyHandler, limits)
 
 	guards := routeGuards{
 		auth:      authHandler,
@@ -167,13 +165,13 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 
 	// Songbook collaboration access and invitation routes (host session required)
 	mux.HandleFunc("GET /api/v1/songbooks/{id}/access", guards.manageAccess(songbookHandler.GetSongbookAccess))
-	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations", inviteLimited(guards.manageAccess(songbookHandler.CreateSongbookInvitation)))
-	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations/{invitationID}/resend", inviteLimited(guards.manageAccess(songbookHandler.ResendSongbookInvitation)))
+	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations", limits.invite(guards.manageAccess(songbookHandler.CreateSongbookInvitation)))
+	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations/{invitationID}/resend", limits.invite(guards.manageAccess(songbookHandler.ResendSongbookInvitation)))
 	mux.HandleFunc("DELETE /api/v1/songbooks/{id}/invitations/{invitationID}", guards.manageAccess(songbookHandler.CancelSongbookInvitation))
 	mux.HandleFunc("PATCH /api/v1/songbooks/{id}/members/{userID}", guards.manageAccess(songbookHandler.UpdateSongbookMember))
 	mux.HandleFunc("DELETE /api/v1/songbooks/{id}/members/{userID}", guards.manageAccess(songbookHandler.RemoveSongbookMember))
-	mux.HandleFunc("GET /api/v1/songbook-invitations/preview", authLimited(authHandler.OptionalAuth(songbookHandler.PreviewSongbookInvitation)))
-	mux.HandleFunc("POST /api/v1/songbook-invitations/accept", authHandler.RequireAuth(songbookHandler.AcceptSongbookInvitation))
+	mux.HandleFunc("GET /api/v1/songbook-invitations/preview", limits.invite(authHandler.OptionalAuth(songbookHandler.PreviewSongbookInvitation)))
+	mux.HandleFunc("POST /api/v1/songbook-invitations/accept", limits.invite(authHandler.RequireAuth(songbookHandler.AcceptSongbookInvitation)))
 
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/songs", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CreateSong))
 	mux.HandleFunc("GET /api/v1/songbooks/{id}/songs", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.ListSongs))
@@ -205,13 +203,13 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	mux.HandleFunc("DELETE /api/v1/events/{id}", guards.ownedEvent(handlers.DeveloperScopeEventsWrite, eventHandler.DeleteEvent))
 
 	// Public Event & Join Code resolution
-	mux.HandleFunc("GET /api/v1/join/{code}", requestLimited(eventHandler.GetEventByCode))
+	mux.HandleFunc("GET /api/v1/join/{code}", limits.join(eventHandler.GetEventByCode))
 	mux.HandleFunc("GET /api/v1/events/{id}/public", eventHandler.GetPublicEvent)
-	mux.HandleFunc("POST /api/v1/events/{id}/kiosk/verify-pin", requestLimited(eventHandler.VerifyKioskPIN))
-	mux.HandleFunc("POST /api/v1/events/{id}/requests", requestLimited(queueHandler.CreateEventRequest))
+	mux.HandleFunc("POST /api/v1/events/{id}/kiosk/verify-pin", limits.kioskPIN(eventHandler.VerifyKioskPIN))
+	mux.HandleFunc("POST /api/v1/events/{id}/requests", limits.request(queueHandler.CreateEventRequest))
 	mux.HandleFunc("GET /api/v1/events/{id}/queue", queueHandler.GetEventPublicQueue)
 	mux.HandleFunc("GET /api/v1/events/{id}/requests/{requestID}", authHandler.OptionalAuth(queueHandler.GetRequest))
-	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}/song", requestLimited(queueHandler.ReplaceEventRequestSong))
+	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}/song", limits.request(queueHandler.ReplaceEventRequestSong))
 	mux.HandleFunc("DELETE /api/v1/events/{id}/requests/{requestID}", authHandler.OptionalAuth(queueHandler.DeleteRequest))
 
 	// Host Event Queue Management
@@ -232,7 +230,8 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	// Undocumented Reference Catalog & Source Archive API
 	registerReferenceRoutes(mux, dependencies.ReferenceStore)
 
-	return loggingMiddleware(corsMiddleware(mux, cfg.AllowedOrigins)), nil
+	origin := newOriginGuard(cfg)
+	return origin.mark(loggingMiddleware(origin.require(corsMiddleware(mux, cfg.AllowedOrigins)))), nil
 }
 
 func newAuthAndPrivacyHandlers(
@@ -291,7 +290,7 @@ func registerHealthAndAuthRoutes(
 	authHandler *handlers.AuthHandler,
 	privacyHandler *handlers.PrivacyHandler,
 	passkeyHandler *handlers.PasskeyHandler,
-	authLimited func(http.HandlerFunc) http.HandlerFunc,
+	limits routeLimiters,
 ) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -299,19 +298,19 @@ func registerHealthAndAuthRoutes(
 	mux.HandleFunc("GET /api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	mux.HandleFunc("POST /api/v1/auth/register", authLimited(authHandler.Register))
-	mux.HandleFunc("POST /api/v1/auth/login", authLimited(authHandler.Login))
-	mux.HandleFunc("POST /api/v1/auth/refresh", authHandler.Refresh)
+	mux.HandleFunc("POST /api/v1/auth/register", limits.auth(authHandler.Register))
+	mux.HandleFunc("POST /api/v1/auth/login", limits.auth(authHandler.Login))
+	mux.HandleFunc("POST /api/v1/auth/refresh", limits.refresh(authHandler.Refresh))
 	mux.HandleFunc("GET /api/v1/auth/me", authHandler.RequireAuth(authHandler.Me))
 	mux.HandleFunc("PATCH /api/v1/auth/me", authHandler.RequireAuth(authHandler.UpdateMe))
 	mux.HandleFunc("POST /api/v1/auth/logout", authHandler.RequireAuth(authHandler.Logout))
 	mux.HandleFunc("GET /api/v1/auth/me/export", authHandler.RequireAuth(privacyHandler.ExportData))
 	mux.HandleFunc("DELETE /api/v1/auth/me", authHandler.RequireAccountDeletionAuth(privacyHandler.DeleteAccount))
-	mux.HandleFunc("POST /api/v1/auth/verify-email/request", authHandler.RequireAuth(authLimited(authHandler.RequestEmailVerification)))
+	mux.HandleFunc("POST /api/v1/auth/verify-email/request", authHandler.RequireAuth(limits.auth(authHandler.RequestEmailVerification)))
 	mux.HandleFunc("POST /api/v1/auth/verify-email/confirm", authHandler.ConfirmEmailVerification)
 	mux.HandleFunc("GET /api/v1/auth/verify-email/confirm", authHandler.ConfirmEmailVerification)
-	mux.HandleFunc("POST /api/v1/auth/forgot-password", authLimited(authHandler.RequestPasswordReset))
-	mux.HandleFunc("POST /api/v1/auth/reset-password", authLimited(authHandler.ConfirmPasswordReset))
+	mux.HandleFunc("POST /api/v1/auth/forgot-password", limits.auth(authHandler.RequestPasswordReset))
+	mux.HandleFunc("POST /api/v1/auth/reset-password", limits.auth(authHandler.ConfirmPasswordReset))
 
 	var favStore store.FavoritesStore = dependencies.Favorites
 	if favStore == nil {
@@ -324,10 +323,10 @@ func registerHealthAndAuthRoutes(
 	}
 
 	if passkeyHandler != nil {
-		mux.HandleFunc("POST /api/v1/auth/passkey/register-options", authLimited(passkeyHandler.RegisterOptions))
-		mux.HandleFunc("POST /api/v1/auth/passkey/register-verify", authLimited(passkeyHandler.RegisterVerify))
-		mux.HandleFunc("POST /api/v1/auth/passkey/login-options", authLimited(passkeyHandler.LoginOptions))
-		mux.HandleFunc("POST /api/v1/auth/passkey/login-verify", authLimited(passkeyHandler.LoginVerify))
+		mux.HandleFunc("POST /api/v1/auth/passkey/register-options", limits.auth(passkeyHandler.RegisterOptions))
+		mux.HandleFunc("POST /api/v1/auth/passkey/register-verify", limits.auth(passkeyHandler.RegisterVerify))
+		mux.HandleFunc("POST /api/v1/auth/passkey/login-options", limits.auth(passkeyHandler.LoginOptions))
+		mux.HandleFunc("POST /api/v1/auth/passkey/login-verify", limits.auth(passkeyHandler.LoginVerify))
 		mux.HandleFunc("GET /api/v1/auth/passkeys", authHandler.RequireAuth(passkeyHandler.ListPasskeys))
 		mux.HandleFunc("DELETE /api/v1/auth/passkeys/{id}", authHandler.RequireAuth(passkeyHandler.DeletePasskey))
 	}

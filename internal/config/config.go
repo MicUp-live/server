@@ -63,6 +63,14 @@ type Config struct {
 	QueueRetentionDays    int
 	PublicBaseURL         string
 	DeveloperKeyScopeMode string
+	// OriginVerifyParam names the SSM SecureString holding the X-Origin-Verify
+	// value CloudFront adds to API requests (ORIGIN_VERIFY_PARAM). Only
+	// requests that present it may use CloudFront-Viewer-Address as the
+	// client IP. Unset in local development and tests.
+	OriginVerifyParam  string
+	OriginVerifySecret string
+	// OriginVerifyMode is report (default) or enforce (ORIGIN_VERIFY_MODE).
+	OriginVerifyMode string
 }
 
 // SecretResolver returns the value of the secret stored in the named external
@@ -95,6 +103,9 @@ func LoadEnvironmentWithSecrets(ctx context.Context, resolve SecretResolver) (Co
 			return Config{}, fmt.Errorf("resolve AUTH_SECRET from %s: %w", cfg.AuthSecretParam, err)
 		}
 		cfg.AuthSecret = secret
+	}
+	if err := cfg.resolveOriginVerifySecret(ctx, resolve); err != nil {
+		return Config{}, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -138,6 +149,8 @@ func loadBaseEnvironment() Config {
 		QueueRetentionDays:    intEnv("QUEUE_RETENTION_DAYS", 14),
 		PublicBaseURL:         strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/"),
 		DeveloperKeyScopeMode: strings.ToLower(strings.TrimSpace(os.Getenv("DEVELOPER_KEY_SCOPE_MODE"))),
+		OriginVerifyParam:     strings.TrimSpace(os.Getenv("ORIGIN_VERIFY_PARAM")),
+		OriginVerifyMode:      strings.ToLower(strings.TrimSpace(os.Getenv("ORIGIN_VERIFY_MODE"))),
 	}
 	if cfg.Environment == "" {
 		cfg.Environment = Development
@@ -154,6 +167,9 @@ func loadBaseEnvironment() Config {
 	}
 	if cfg.DeveloperKeyScopeMode == "" {
 		cfg.DeveloperKeyScopeMode = DeveloperKeyScopeReport
+	}
+	if cfg.OriginVerifyMode == "" {
+		cfg.OriginVerifyMode = OriginVerifyReport
 	}
 	if cfg.StoreBackend == "" {
 		cfg.StoreBackend = StoreBackendPostgres
@@ -227,7 +243,7 @@ func (c Config) Validate() error {
 	if c.DeveloperKeyScopeMode != DeveloperKeyScopeReport && c.DeveloperKeyScopeMode != DeveloperKeyScopeEnforce {
 		return fmt.Errorf("DEVELOPER_KEY_SCOPE_MODE must be %q or %q", DeveloperKeyScopeReport, DeveloperKeyScopeEnforce)
 	}
-	return nil
+	return c.validateOriginVerify()
 }
 
 func (c Config) validateProduction() error {

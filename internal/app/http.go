@@ -61,6 +61,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 			"request_id", requestID(r.Context()),
 			"method", r.Method,
 			"path", r.URL.Path,
+			"origin_verified", originVerified(r.Context()),
 		)
 		r = r.WithContext(logging.WithLogger(r.Context(), logger))
 

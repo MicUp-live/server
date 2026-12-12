@@ -33,6 +33,8 @@ type s3ManifestAPI interface {
 	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 }
 
+const malformedManifestReason = "invalid import manifest JSON"
+
 type sourceManifest struct {
 	Songs        []*models.Song `json:"songs"`
 	PruneMissing *bool          `json:"prune_missing,omitempty"`
@@ -268,10 +270,27 @@ func fetchSourceManifest(ctx context.Context, runner *catalog.Runner, client s3M
 	}
 	var manifest sourceManifest
 	if err := json.Unmarshal(body, &manifest); err != nil {
-		return nil, false, fmt.Errorf("decode source manifest: %w", err)
+		return nil, true, rejectMalformedManifest(ctx, runner, client, ref, err)
 	}
 	normalizeManifestSongs(manifest.Songs, ref.songbookID)
 	return &manifest, false, nil
+}
+
+// A manifest that fails to decode never succeeds on redelivery, so fail the job and
+// acknowledge instead of cycling through SQS retries into the DLQ.
+func rejectMalformedManifest(ctx context.Context, runner *catalog.Runner, client s3ManifestAPI, ref manifestRef, decodeErr error) error {
+	if runner.Imports != nil {
+		err := runner.Imports.FailImportJob(ctx, ref.jobID, malformedManifestReason)
+		if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, store.ErrImportJobAlreadyCompleted) && !errors.Is(err, store.ErrImportJobTerminal) {
+			return fmt.Errorf("record malformed source manifest: %w", err)
+		}
+	}
+	log := logging.FromContext(ctx).With("job_id", ref.jobID, "songbook_id", ref.songbookID)
+	log.Warn("rejected malformed source manifest", "error", decodeErr)
+	if err := deleteSourceManifest(ctx, client, ref, "delete malformed source manifest"); err != nil {
+		log.Warn("failed to delete malformed source manifest; catalog-gc sweeps it after the grace period", "error", err)
+	}
+	return nil
 }
 
 func isTerminalImportJob(ctx context.Context, runner *catalog.Runner, jobID string) bool {

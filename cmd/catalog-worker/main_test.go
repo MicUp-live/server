@@ -1227,3 +1227,70 @@ func TestBuildFromManifest_TerminalFailedJob_DeleteErrorPropagated(t *testing.T)
 		t.Fatalf("expected error wrapping s3 delete error, got: %v", err)
 	}
 }
+
+func TestBuildFromManifest_MalformedManifest_FailsJobDeletesManifestAndReturnsNil(t *testing.T) {
+	ctx := context.Background()
+	importStore := &fakeImportJobStore{jobs: map[string]*models.ImportJob{
+		"job-bad": {ID: "job-bad", SongbookID: "book-1", Status: models.ImportJobProcessing, Generation: 1},
+	}}
+	s3Client := &fakeS3Client{
+		objects: map[string][]byte{"imports/job-bad.json": []byte("{\"songs\": [")},
+		deleted: make(map[string]bool),
+	}
+	runner := &catalog.Runner{Imports: importStore}
+
+	if err := buildFromManifestWithClient(ctx, runner, s3Client, "test-bucket", "book-1", "imports/job-bad.json", false, 1); err != nil {
+		t.Fatalf("malformed manifest must be acknowledged (nil), got: %v", err)
+	}
+	job := importStore.jobs["job-bad"]
+	if job.Status != models.ImportJobFailed || job.Error != "invalid import manifest JSON" {
+		t.Fatalf("job = status %q error %q; want failed with sanitized reason", job.Status, job.Error)
+	}
+	if !s3Client.deleted["imports/job-bad.json"] {
+		t.Fatal("expected malformed manifest deleted from S3")
+	}
+}
+
+func TestBuildFromManifest_MalformedManifest_DeleteFailureStillReturnsNil(t *testing.T) {
+	ctx := context.Background()
+	importStore := &fakeImportJobStore{jobs: map[string]*models.ImportJob{
+		"job-bad-del": {ID: "job-bad-del", SongbookID: "book-1", Status: models.ImportJobProcessing, Generation: 1},
+	}}
+	s3Client := &fakeS3Client{
+		objects:   map[string][]byte{"imports/job-bad-del.json": []byte("not json")},
+		deleted:   make(map[string]bool),
+		deleteErr: errors.New("s3 delete outage"),
+	}
+	runner := &catalog.Runner{Imports: importStore}
+
+	if err := buildFromManifestWithClient(ctx, runner, s3Client, "test-bucket", "book-1", "imports/job-bad-del.json", false, 1); err != nil {
+		t.Fatalf("manifest cleanup is best-effort once the job is failed; got: %v", err)
+	}
+	if importStore.jobs["job-bad-del"].Status != models.ImportJobFailed {
+		t.Fatalf("job status = %q; want failed", importStore.jobs["job-bad-del"].Status)
+	}
+}
+
+func TestBuildFromManifest_MalformedManifest_StatusWriteFailurePreservesManifestForRetry(t *testing.T) {
+	ctx := context.Background()
+	writeErr := errors.New("db outage")
+	importStore := &fakeImportJobStore{
+		jobs: map[string]*models.ImportJob{
+			"job-bad-db": {ID: "job-bad-db", SongbookID: "book-1", Status: models.ImportJobProcessing, Generation: 1},
+		},
+		updateErr: writeErr,
+	}
+	s3Client := &fakeS3Client{
+		objects: map[string][]byte{"imports/job-bad-db.json": []byte("[]")},
+		deleted: make(map[string]bool),
+	}
+	runner := &catalog.Runner{Imports: importStore}
+
+	err := buildFromManifestWithClient(ctx, runner, s3Client, "test-bucket", "book-1", "imports/job-bad-db.json", false, 1)
+	if !errors.Is(err, writeErr) {
+		t.Fatalf("expected status write error for SQS retry, got: %v", err)
+	}
+	if s3Client.deleted["imports/job-bad-db.json"] {
+		t.Fatal("manifest must be kept until the job is durably failed")
+	}
+}

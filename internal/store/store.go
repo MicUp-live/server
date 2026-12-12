@@ -136,6 +136,12 @@ type PrivateLocationsRef struct {
 	Key       string
 }
 
+// PrivateSongbookPrefix is the S3 prefix holding every host-only private
+// locations snapshot for one songbook.
+func PrivateSongbookPrefix(songbookID string) string {
+	return "private/songbooks/" + songbookID + "/"
+}
+
 // PublicationOptions controls publication fencing conditions on a songbook.
 type PublicationOptions struct {
 	ExpectedBaseVersion      *string                 // If non-nil, songbook.catalog_version_id must match (*ExpectedBaseVersion == "" requires no current version)

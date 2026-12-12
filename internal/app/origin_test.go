@@ -125,9 +125,9 @@ func TestClientIPTrustsViewerAddressOnlyWithOriginSecret(t *testing.T) {
 			limits := &denyAllRateLimits{}
 			router := newOriginRouter(t, config.OriginVerifyReport, limits)
 			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, edgeRequest(http.MethodPost, "/api/v1/auth/refresh", tt.secret, tt.viewer))
+			router.ServeHTTP(rec, edgeRequest(http.MethodPost, "/api/v1/auth/login", tt.secret, tt.viewer))
 			if rec.Code != http.StatusTooManyRequests {
-				t.Fatalf("status = %d; want 429 from the refresh limiter", rec.Code)
+				t.Fatalf("status = %d; want 429 from the auth limiter", rec.Code)
 			}
 			if got := limits.last(t).key; got != tt.want {
 				t.Fatalf("rate limit key = %q; want %q", got, tt.want)
@@ -225,12 +225,8 @@ func TestRouteRateLimiterWiring(t *testing.T) {
 		want   recordedLimit
 	}{
 		{http.MethodPost, "/api/v1/auth/login", recordedLimit{"auth", viewer, 10}},
-		{http.MethodPost, "/api/v1/auth/refresh", recordedLimit{"refresh", viewer, refreshLimitPerMinute}},
 		{http.MethodGet, "/api/v1/songbook-invitations/preview?token=x", recordedLimit{"invite", viewer, 10}},
 		{http.MethodPost, "/api/v1/songbook-invitations/accept", recordedLimit{"invite", viewer, 10}},
-		{http.MethodGet, "/api/v1/join/ABCD", recordedLimit{"join", viewer, joinLookupLimitPerMinute}},
-		{http.MethodPost, "/api/v1/events/ev-1/requests", recordedLimit{"request", "ev-1|" + viewer, 12}},
-		{http.MethodPatch, "/api/v1/events/ev-1/requests/req-1/song", recordedLimit{"request", "ev-1|" + viewer, 12}},
 		{http.MethodPost, "/api/v1/events/ev-1/kiosk/verify-pin", recordedLimit{"kiosk-pin", "ev-1", kioskPINLimitPerMinute}},
 	}
 	for _, tt := range tests {
@@ -246,6 +242,43 @@ func TestRouteRateLimiterWiring(t *testing.T) {
 				t.Fatalf("bucket = %+v; want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRouteLimitersInMemoryScopesSkipDistributedStore(t *testing.T) {
+	limits := &denyAllRateLimits{}
+	routeLimits := newRouteLimiters(config.Config{AuthRateLimit: 10, PublicRequestLimit: 2}, limits)
+	okHandler := func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}
+
+	cases := []struct {
+		name      string
+		handler   http.HandlerFunc
+		method    string
+		path      string
+		wantLimit string
+	}{
+		{"refresh", routeLimits.refresh(okHandler), http.MethodPost, "/api/v1/auth/refresh", "30"},
+		{"join", routeLimits.join(okHandler), http.MethodGet, "/api/v1/join/ABCD", "60"},
+		{"request", routeLimits.request(okHandler), http.MethodPost, "/api/v1/events/ev-1/requests", "2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.RemoteAddr = "203.0.113.7:4000"
+			rec := httptest.NewRecorder()
+			tc.handler(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d; want 200", rec.Code)
+			}
+			if got := rec.Header().Get("RateLimit-Limit"); got != tc.wantLimit {
+				t.Fatalf("RateLimit-Limit = %q; want %q", got, tc.wantLimit)
+			}
+		})
+	}
+	if len(limits.calls) != 0 {
+		t.Fatalf("expected in-memory scopes to skip distributed store, got %+v", limits.calls)
 	}
 }
 

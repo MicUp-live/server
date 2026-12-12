@@ -389,22 +389,22 @@ health and the affected route.
 
 ## Operational Rate Limiting & Troubleshooting 429s
 
-MicUp enforces distributed multi-instance rate limits across API Lambda containers via the `rate_limits` table in Aurora DSQL (PostgreSQL 16 locally):
+MicUp enforces distributed multi-instance rate limits via the `rate_limits` table in Aurora DSQL (PostgreSQL 16 locally) on brute-force-sensitive scopes, and per-instance in-memory rate limits on high-frequency show traffic (`refresh`, `join`, `request`) to avoid unnecessary DSQL WriteDPUs and OCC contention on shared venue NAT IPs:
 
 Each scope is a separate bucket. "Client" is the CloudFront viewer address on
 origin-verified requests and the API Gateway `sourceIp` otherwise (see
 [Origin verification](#origin-verification-tasks-h1)); IPv6 clients are
 bucketed per `/64`.
 
-| Scope | Routes | Limit | Key |
-| --- | --- | --- | --- |
-| `auth` | register, login, forgot/reset password, email-verification request, passkey register/login options and verify | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
-| `refresh` | `POST /api/v1/auth/refresh` | 30/min | client |
-| `invite` | create and resend invitations, invitation preview and accept | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
-| `join` | `GET /api/v1/join/{code}` | 60/min | client |
-| `request` | `POST /api/v1/events/{id}/requests`, `PATCH /api/v1/events/{id}/requests/{requestID}/song` | 12/min (`PUBLIC_REQUEST_LIMIT_PER_MINUTE`) | event + client |
-| `kiosk-pin` | `POST /api/v1/events/{id}/kiosk/verify-pin` | 10/min | event (all clients) |
-| `account` | `PATCH /api/v1/auth/me`, `POST /api/v1/auth/reauth/passkey/options` and `verify` | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | signed-in user |
+| Scope | Backing | Routes | Limit | Key |
+| --- | --- | --- | --- | --- |
+| `auth` | DSQL | register, login, forgot/reset password, email-verification request, passkey register/login options and verify | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
+| `refresh` | in-memory | `POST /api/v1/auth/refresh` | 30/min | client |
+| `invite` | DSQL | create and resend invitations, invitation preview and accept | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
+| `join` | in-memory | `GET /api/v1/join/{code}` | 60/min | client |
+| `request` | in-memory | `POST /api/v1/events/{id}/requests`, `PATCH /api/v1/events/{id}/requests/{requestID}/song` | 12/min (`PUBLIC_REQUEST_LIMIT_PER_MINUTE`) | event + client |
+| `kiosk-pin` | DSQL | `POST /api/v1/events/{id}/kiosk/verify-pin` | 10/min | event (all clients) |
+| `account` | DSQL | `PATCH /api/v1/auth/me`, `POST /api/v1/auth/reauth/passkey/options` and `verify` | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | signed-in user |
 
 `GET /api/v1/auth/me`, `logout`, favorites, and queue polling are not rate limited.
 

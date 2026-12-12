@@ -80,6 +80,28 @@ export async function restoreSession() {
 
 // --- Auth actions ---
 
+/**
+ * Adopt a newly issued session. Session responses (TokenResponse) already carry
+ * the user, so /auth/me is fetched only when an older server omits it.
+ */
+async function adoptSession(session, flow) {
+    setTokens(session.access_token)
+    setSessionHint(true)
+
+    let profile = session.user
+    if (!profile) {
+        try {
+            profile = await api.get('/auth/me')
+        } catch (e) {
+            console.warn(`[MicUp Auth] Failed to fetch /auth/me after ${flow}:`, e)
+        }
+    }
+    user.value = profile
+    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
+
+    return profile
+}
+
 /** Register with email + password. */
 export async function register(email, password, displayName, isHost = true) {
     const tokens = await api.post('/auth/register', {
@@ -89,14 +111,7 @@ export async function register(email, password, displayName, isHost = true) {
         is_host: Boolean(isHost),
     })
 
-    setTokens(tokens.access_token)
-    setSessionHint(true)
-
-    const profile = await api.get('/auth/me')
-    user.value = profile
-    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
-
-    return profile
+    return adoptSession(tokens, 'registration')
 }
 
 /** Login with email + password. */
@@ -106,14 +121,7 @@ export async function passwordLogin(email, password) {
         password,
     })
 
-    setTokens(tokens.access_token)
-    setSessionHint(true)
-
-    const profile = await api.get('/auth/me')
-    user.value = profile
-    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
-
-    return profile
+    return adoptSession(tokens, 'password sign-in')
 }
 
 /** Logout — clear everything. */
@@ -173,21 +181,7 @@ export async function loginWithPasskey(email = '') {
     const payload = await requestAssertion(options, 'Passkey sign-in cancelled or timed out.')
     const loginRes = await api.post('/auth/passkey/login-verify', payload, { [SESSION_ID_HEADER]: session_id })
 
-    setTokens(loginRes.access_token)
-    setSessionHint(true)
-
-    let profile = loginRes.user
-    if (!profile) {
-        try {
-            profile = await api.get('/auth/me')
-        } catch (e) {
-            console.warn('[MicUp Auth] Failed to fetch /auth/me after passkey login:', e)
-        }
-    }
-    user.value = profile
-    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
-
-    return profile
+    return adoptSession(loginRes, 'passkey login')
 }
 
 /**
@@ -244,21 +238,7 @@ export async function registerPasskey({ displayName, email, isHost = false, frie
         return verifyRes.passkey
     }
 
-    setTokens(verifyRes.access_token)
-    setSessionHint(true)
-
-    let profile = verifyRes.user
-    if (!profile) {
-        try {
-            profile = await api.get('/auth/me')
-        } catch (e) {
-            console.warn('[MicUp Auth] Failed to fetch /auth/me after passkey registration:', e)
-        }
-    }
-    user.value = profile
-    syncFavoritesOnLogin().catch(err => console.warn('[Favorites Sync] failed to sync:', err))
-
-    return profile
+    return adoptSession(verifyRes, 'passkey registration')
 }
 
 /**

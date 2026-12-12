@@ -4,6 +4,8 @@ import { setTokens, clearTokens, ApiError } from '../api/client.js'
 import {
     user,
     loginWithPasskey,
+    passwordLogin,
+    register,
     registerPasskey,
     saveAccountChanges,
     changesCredentials,
@@ -211,4 +213,25 @@ test('credential changes without a password still confirm with a passkey when on
     const updated = await saveAccountChanges({ email: 'b@example.com' })
     assert.equal(updated.email, 'b@example.com')
     assert.equal(find(calls, 'PATCH /auth/me').body.reauth_token, 'proof-1')
+})
+
+test('password sign-in and registration use the user in the session response', async (t) => {
+    const calls = mockFetch(t, {
+        'POST /auth/login': [200, { access_token: 'tok-login', user: { id: 'u-login' } }],
+        'POST /auth/register': [201, { access_token: 'tok-reg', user: { id: 'u-reg' } }],
+    })
+    assert.equal((await passwordLogin('a@example.com', 'pw')).id, 'u-login')
+    assert.equal(user.value.id, 'u-login')
+    assert.equal((await register('b@example.com', 'pw', 'B')).id, 'u-reg')
+    assert.equal(user.value.id, 'u-reg')
+    assert.equal(find(calls, 'GET /auth/me'), undefined, 'no redundant /auth/me fetch')
+})
+
+test('password sign-in falls back to /auth/me when the response has no user', async (t) => {
+    const calls = mockFetch(t, {
+        'POST /auth/login': [200, { access_token: 'tok-login' }],
+        'GET /auth/me': [200, { id: 'u-me' }],
+    })
+    assert.equal((await passwordLogin('a@example.com', 'pw')).id, 'u-me')
+    assert.equal(find(calls, 'GET /auth/me').headers.Authorization, 'Bearer tok-login')
 })

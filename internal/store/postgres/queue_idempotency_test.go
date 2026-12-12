@@ -421,8 +421,8 @@ func TestQueueRestartAndSongbookDetach(t *testing.T) {
 		t.Fatalf("ArchiveRestartBatch: %v", err)
 	}
 	archived, _ := s.GetRequest(ctx, r1.ID)
-	if archived.Status != models.StatusCompleted || archived.CompletedAt == nil {
-		t.Fatalf("expected archived request completed with timestamp, got %+v", archived)
+	if archived.Status != models.StatusArchived || archived.CompletedAt != nil {
+		t.Fatalf("expected archived request without completion time, got %+v", archived)
 	}
 	if err := s.FinishQueueRestart(ctx, ev.ID, ev.QueueVersion+3); err != nil {
 		t.Fatalf("FinishQueueRestart: %v", err)

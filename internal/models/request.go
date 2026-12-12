@@ -14,6 +14,9 @@ const (
 	StatusCompleted RequestStatus = "completed" // Song was performed
 	StatusRejected  RequestStatus = "rejected"  // Host declined request
 	StatusCancelled RequestStatus = "cancelled" // Singer withdrew request
+	// StatusArchived marks a request still waiting when a clearing restart
+	// started a new show session; it was never performed.
+	StatusArchived RequestStatus = "archived"
 )
 
 // RoundRankMultiplier is the rank spacing per rotation round (10 Trillion).
@@ -65,6 +68,9 @@ type SongRequest struct {
 	UpdatedAt     time.Time     `json:"updated_at"`
 	CompletedAt   *time.Time    `json:"completed_at,omitempty"`
 	TTL           int64         `json:"-" dynamodbav:"ttl,omitempty"`
+	// SessionID is the show session (events.current_session_id) the request
+	// was admitted in; "" is the legacy pre-session history.
+	SessionID string `json:"-"`
 }
 
 // PublicQueueItem represents sanitized queue visibility for singers / public screens.

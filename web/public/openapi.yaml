@@ -2747,6 +2747,8 @@ components:
           - completed
           - rejected
           - cancelled
+          - archived
+          description: archived marks a request still waiting when a clearing restart began a new show session (never performed); earlier sessions are not listed.
           example: up_next
         rank:
           type: integer

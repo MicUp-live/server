@@ -19,7 +19,8 @@ const eventSelectColumns = `id, owner_id, songbook_id, detached_songbook_name, v
 	status, recurring, tip_url, announcement, kiosk_pin, rotation_mode, current_round,
 	auto_accept, submission_delay, max_active_per_singer, allow_key_change, allow_write_ins,
 	COALESCE(allow_song_replacement, FALSE), singer_weights, queue_version, metadata_version, restarting, detaching,
-	pending_detach_expires_at, deleting, openkj_key, created_at, updated_at, ended_at, expires_at`
+	pending_detach_expires_at, deleting, openkj_key, created_at, updated_at, ended_at, expires_at,
+	COALESCE(current_session_id, '')`
 
 func scanEvent(row pgx.Row) (*models.Event, error) {
 	var (
@@ -37,6 +38,7 @@ func scanEvent(row pgx.Row) (*models.Event, error) {
 		&ev.AutoAccept, &ev.SubmissionDelay, &ev.MaxActivePerSinger, &ev.AllowKeyChange, &ev.AllowWriteIns,
 		&ev.AllowSongReplacement, &weightsJSON, &ev.QueueVersion, &ev.MetadataVersion, &ev.Restarting, &ev.Detaching,
 		&pendingDetachExp, &ev.Deleting, &ev.OpenKJKey, &ev.CreatedAt, &ev.UpdatedAt, &endedAt, &expiresAt,
+		&ev.SessionID,
 	)
 	if err != nil {
 		if isNotFound(err) {

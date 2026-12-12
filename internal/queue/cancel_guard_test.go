@@ -50,7 +50,7 @@ func TestSingerCancelGuardsCalledAndTerminalRequests(t *testing.T) {
 		{name: "accepted", status: models.StatusAccepted, calls: 1},
 		{name: "up_next", status: models.StatusUpNext, want: ErrRequestAlreadyCalled},
 		{name: "completed", status: models.StatusCompleted, want: ErrRequestNotFound},
-		{name: "archived", status: models.RequestStatus("archived"), want: ErrRequestNotFound},
+		{name: "archived", status: models.StatusArchived, want: ErrRequestNotFound},
 		{name: "race to stage", status: models.StatusAccepted, cancelErr: store.ErrRequestAlreadyCalled, want: ErrRequestAlreadyCalled, calls: 1},
 		{name: "race to delete", status: models.StatusPending, cancelErr: os.ErrNotExist, want: ErrRequestNotFound, calls: 1},
 	} {

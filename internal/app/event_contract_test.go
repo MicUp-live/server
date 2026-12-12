@@ -388,12 +388,24 @@ func TestRouterEventLifecycleKioskAndSlugFallback_Postgres(t *testing.T) {
 	}); rec.Code != http.StatusOK {
 		t.Fatalf("restart clear_queue=true = %d: %s", rec.Code, rec.Body.String())
 	}
+	// H2: a clearing restart opens a new show session at round 1. Waiting
+	// requests are archived (never performed) and leave the session's queue.
+	priorSession := reqs
 	reqs, err = pgStore.ListRequestsByEvent(ctx, eventID)
 	if err != nil {
 		t.Fatalf("list requests after restart clear: %v", err)
 	}
-	if len(reqs) != 2 || reqs[0].Status != models.StatusCompleted || reqs[1].Status != models.StatusCompleted {
-		t.Fatalf("expected archived completed requests on clear_queue=true, got %+v", reqs)
+	if len(reqs) != 0 {
+		t.Fatalf("expected an empty new session on clear_queue=true, got %+v", reqs)
+	}
+	for _, prior := range priorSession {
+		stored, err := pgStore.GetRequest(ctx, prior.ID)
+		if err != nil || stored.Status != models.StatusArchived || stored.CompletedAt != nil {
+			t.Fatalf("expected archived prior-session request without completed_at, got %+v err=%v", stored, err)
+		}
+	}
+	if fresh, err := pgStore.GetEvent(ctx, eventID); err != nil || fresh.CurrentRound != 1 || fresh.SessionID == "" {
+		t.Fatalf("expected round 1 in a new session after clear restart, got %+v err=%v", fresh, err)
 	}
 
 	if rec := executeContractRequest(t, router, contractRequestSpec{

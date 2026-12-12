@@ -234,14 +234,18 @@ func isRestartArchivable(req *models.SongRequest) bool {
 		req.TTL != 0
 }
 
+// restartArchiveBatchSize keeps each archive transaction within Aurora DSQL's
+// per-transaction row limit (see the store's dsqlBatchRows).
+const restartArchiveBatchSize = 500
+
 func selectRestartArchiveBatch(existing []*models.SongRequest) []*models.SongRequest {
-	batch := make([]*models.SongRequest, 0, 49)
+	batch := make([]*models.SongRequest, 0, min(len(existing), restartArchiveBatchSize))
 	for _, req := range existing {
 		if !isRestartArchivable(req) {
 			continue
 		}
 		batch = append(batch, req)
-		if len(batch) == 99 {
+		if len(batch) == restartArchiveBatchSize {
 			break
 		}
 	}

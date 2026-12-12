@@ -18,7 +18,11 @@ import (
 
 const requestSelectColumns = `id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 	singer_name, key_change, notes, decline_reason, status, rank, round,
-	singer_turn, created_at, updated_at, completed_at, expires_at`
+	singer_turn, created_at, updated_at, completed_at, expires_at, COALESCE(session_id, '')`
+
+// currentSessionFilter limits a query on event_requests (event ID in $1) to the
+// event's current show session; NULL on either side is the legacy session.
+const currentSessionFilter = `COALESCE(session_id, '') = COALESCE((SELECT current_session_id FROM events WHERE id = $1), '')`
 
 func scanRequest(row pgx.Row) (*models.SongRequest, error) {
 	var (
@@ -30,7 +34,7 @@ func scanRequest(row pgx.Row) (*models.SongRequest, error) {
 	err := row.Scan(
 		&req.ID, &req.EventID, &req.SongbookID, &req.SongID, &req.IsWriteIn, &req.SongTitle, &req.SongArtist,
 		&req.SingerName, &req.KeyChange, &req.Notes, &req.DeclineReason, &status, &req.Rank, &req.Round,
-		&req.SingerTurn, &req.CreatedAt, &req.UpdatedAt, &completedAt, &expiresAt,
+		&req.SingerTurn, &req.CreatedAt, &req.UpdatedAt, &completedAt, &expiresAt, &req.SessionID,
 	)
 	if err != nil {
 		if isNotFound(err) {
@@ -90,8 +94,9 @@ func insertRequestTx(ctx context.Context, tx pgx.Tx, req *models.SongRequest, id
 		INSERT INTO event_requests (
 			id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 			singer_name, key_change, notes, decline_reason, status, rank, round,
-			singer_turn, created_at, updated_at, completed_at, expires_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+			singer_turn, created_at, updated_at, completed_at, expires_at, session_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
+			(SELECT current_session_id FROM events WHERE id = $2))`,
 		id, req.EventID, req.SongbookID, req.SongID, req.IsWriteIn, req.SongTitle, req.SongArtist,
 		req.SingerName, req.KeyChange, req.Notes, req.DeclineReason, string(status), rank, req.Round,
 		req.SingerTurn, created, updated, nullTimePtr(req.CompletedAt), unixToNullTime(req.TTL),
@@ -156,7 +161,7 @@ func (s *Store) CreateRequest(ctx context.Context, req *models.SongRequest) erro
 }
 
 func countActiveSingerRequestsTx(ctx context.Context, tx pgx.Tx, eventID, normSinger string) (int, error) {
-	rows, err := tx.Query(ctx, `SELECT singer_name FROM event_requests WHERE event_id = $1 AND status IN ($2, $3, $4)`,
+	rows, err := tx.Query(ctx, `SELECT singer_name FROM event_requests WHERE event_id = $1 AND status IN ($2, $3, $4) AND `+currentSessionFilter,
 		eventID, string(models.StatusPending), string(models.StatusAccepted), string(models.StatusUpNext))
 	if err != nil {
 		return 0, fmt.Errorf("count active singer requests: %w", err)
@@ -273,9 +278,12 @@ func (s *Store) GetRequest(ctx context.Context, id string) (*models.SongRequest,
 	return req, nil
 }
 
-// ListRequestsByEvent returns all requests for an event in canonical queue order.
+// ListRequestsByEvent returns the requests of the event's current show session
+// in canonical queue order. Earlier sessions stay stored until retention but
+// never feed placement, turn counts, limits, or the live queue and history.
 func (s *Store) ListRequestsByEvent(ctx context.Context, eventID string) ([]*models.SongRequest, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+requestSelectColumns+` FROM event_requests WHERE event_id = $1 ORDER BY rank ASC, created_at ASC`, eventID)
+	rows, err := s.pool.Query(ctx, `SELECT `+requestSelectColumns+` FROM event_requests
+		WHERE event_id = $1 AND `+currentSessionFilter+` ORDER BY rank ASC, created_at ASC`, eventID)
 	if err != nil {
 		return nil, fmt.Errorf("list consistent requests for event %s: %w", eventID, err)
 	}

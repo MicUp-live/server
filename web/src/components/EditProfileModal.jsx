@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks'
-import { user, updateProfile, exportUserData } from '../auth/store'
+import { user, saveAccountChanges, changesCredentials, exportUserData } from '../auth/store'
 import { showToast } from './Toast'
 import { Spinner } from './Spinner'
 import { ErrorBanner } from './Banner'
@@ -14,6 +14,7 @@ export function EditProfileModal({ isOpen, onClose }) {
     const [isHostRole, setIsHostRole] = useState(!!currentUser?.is_host)
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
+    const [currentPassword, setCurrentPassword] = useState('')
     const [savingPassword, setSavingPassword] = useState(false)
     const [saving, setSaving] = useState(false)
     const [exporting, setExporting] = useState(false)
@@ -31,6 +32,7 @@ export function EditProfileModal({ isOpen, onClose }) {
         setPasswordError('')
         setNewPassword('')
         setConfirmPassword('')
+        setCurrentPassword('')
         setExporting(false)
         setIsDeleteModalOpen(false)
         displayNameRef.current?.focus()
@@ -66,11 +68,11 @@ export function EditProfileModal({ isOpen, onClose }) {
         setError('')
         setSaving(true)
         try {
-            await updateProfile({
+            await saveAccountChanges({
                 displayName: trimmedName,
                 email: trimmedEmail || undefined,
                 isHost: isHostRole,
-            })
+            }, { currentPassword })
             if (typeof window !== 'undefined') {
                 localStorage.setItem('micup_singer_name', trimmedName)
                 window.dispatchEvent(new CustomEvent('micup_screen_name_changed', { detail: trimmedName }))
@@ -97,16 +99,19 @@ export function EditProfileModal({ isOpen, onClose }) {
         }
         setSavingPassword(true)
         try {
-            await updateProfile({ password: newPassword })
-            showToast('Password updated!')
+            await saveAccountChanges({ password: newPassword }, { currentPassword })
+            showToast('Password updated! Other devices were signed out.')
             setNewPassword('')
             setConfirmPassword('')
+            setCurrentPassword('')
         } catch (err) {
             setPasswordError(err.message || 'Failed to update password')
         } finally {
             setSavingPassword(false)
         }
     }
+
+    const needsConfirmation = changesCredentials({ email: email.trim() || undefined, password: newPassword })
 
     return (
         <>
@@ -171,6 +176,25 @@ export function EditProfileModal({ isOpen, onClose }) {
                         placeholder="you@example.com"
                     />
                 </Field>
+
+                {needsConfirmation && (
+                    <Field
+                        label="Current Password"
+                        htmlFor="edit-current-password"
+                        hint="Changing your email or password signs out your other devices. Leave blank to confirm with a passkey instead."
+                    >
+                        <input
+                            id="edit-current-password"
+                            type="password"
+                            class="ui-field__control"
+                            autocomplete="current-password"
+                            maxLength={128}
+                            value={currentPassword}
+                            onInput={(e) => setCurrentPassword(e.target.value)}
+                            placeholder="Current password"
+                        />
+                    </Field>
+                )}
 
                 {/* Account Role / Mode Selector */}
                 <fieldset class="acct-fieldset">

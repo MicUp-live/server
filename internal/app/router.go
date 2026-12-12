@@ -302,7 +302,7 @@ func registerHealthAndAuthRoutes(
 	mux.HandleFunc("POST /api/v1/auth/login", limits.auth(authHandler.Login))
 	mux.HandleFunc("POST /api/v1/auth/refresh", limits.refresh(authHandler.Refresh))
 	mux.HandleFunc("GET /api/v1/auth/me", authHandler.RequireAuth(authHandler.Me))
-	mux.HandleFunc("PATCH /api/v1/auth/me", authHandler.RequireAuth(authHandler.UpdateMe))
+	mux.HandleFunc("PATCH /api/v1/auth/me", authHandler.RequireAuth(limits.account(authHandler.UpdateMe)))
 	mux.HandleFunc("POST /api/v1/auth/logout", authHandler.RequireAuth(authHandler.Logout))
 	mux.HandleFunc("GET /api/v1/auth/me/export", authHandler.RequireAuth(privacyHandler.ExportData))
 	mux.HandleFunc("DELETE /api/v1/auth/me", authHandler.RequireAccountDeletionAuth(privacyHandler.DeleteAccount))
@@ -326,6 +326,8 @@ func registerHealthAndAuthRoutes(
 		mux.HandleFunc("POST /api/v1/auth/passkey/register-verify", limits.auth(passkeyHandler.RegisterVerify))
 		mux.HandleFunc("POST /api/v1/auth/passkey/login-options", limits.auth(passkeyHandler.LoginOptions))
 		mux.HandleFunc("POST /api/v1/auth/passkey/login-verify", limits.auth(passkeyHandler.LoginVerify))
+		mux.HandleFunc("POST /api/v1/auth/reauth/passkey/options", authHandler.RequireAuth(limits.account(passkeyHandler.ReauthOptions)))
+		mux.HandleFunc("POST /api/v1/auth/reauth/passkey/verify", authHandler.RequireAuth(limits.account(passkeyHandler.ReauthVerify)))
 		mux.HandleFunc("GET /api/v1/auth/passkeys", authHandler.RequireAuth(passkeyHandler.ListPasskeys))
 		mux.HandleFunc("DELETE /api/v1/auth/passkeys/{id}", authHandler.RequireAuth(passkeyHandler.DeletePasskey))
 	}

@@ -274,19 +274,74 @@ export async function deletePasskey(passkeyId) {
 }
 
 /**
- * Update profile settings (display name, email, avatar, is_host, password).
+ * Confirm the signed-in user with a passkey before an email or password change.
+ * Resolves to a short-lived reauth token for updateProfile.
  */
-export async function updateProfile({ displayName, email, avatarUrl, isHost, password } = {}) {
+export async function confirmWithPasskey() {
+    if (!isPasskeySupported()) {
+        throw new Error('Enter your current password to confirm this change.')
+    }
+    const { options, session_id } = await api.post('/auth/reauth/passkey/options')
+    const payload = await requestAssertion(options, 'Passkey confirmation cancelled or timed out.')
+    const res = await api.post('/auth/reauth/passkey/verify', payload, { [SESSION_ID_HEADER]: session_id })
+    return res.reauth_token
+}
+
+/** True when the server refused a change until the user re-authenticates. */
+export function isReauthRequired(err) {
+    return err?.status === 403 && err?.data?.code === 'reauth_required'
+}
+
+/** Whether these profile fields change the sign-in email or password. */
+export function changesCredentials({ email, password } = {}) {
+    if (password) return true
+    if (email === undefined) return false
+    const current = (user.value?.email || '').trim().toLowerCase()
+    return email.trim().toLowerCase() !== current
+}
+
+function applyProfileResponse(res) {
+    // Email and password changes rotate every session; the server re-issues ours.
+    if (res?.access_token) {
+        setTokens(res.access_token)
+        setSessionHint(true)
+        user.value = res.user
+        return res.user
+    }
+    user.value = res
+    return res
+}
+
+/**
+ * Update profile settings (display name, email, avatar, is_host, password).
+ * Email and password changes need currentPassword or reauthToken.
+ */
+export async function updateProfile({ displayName, email, avatarUrl, isHost, password, currentPassword, reauthToken } = {}) {
     const payload = {}
     if (displayName !== undefined) payload.display_name = displayName
     if (email !== undefined) payload.email = email
     if (avatarUrl !== undefined) payload.avatar_url = avatarUrl
     if (isHost !== undefined) payload.is_host = Boolean(isHost)
     if (password !== undefined && password !== '') payload.password = password
+    if (currentPassword) payload.current_password = currentPassword
+    if (reauthToken) payload.reauth_token = reauthToken
 
-    const updatedUser = await api.patch('/auth/me', payload)
-    user.value = updatedUser
-    return updatedUser
+    return applyProfileResponse(await api.patch('/auth/me', payload))
+}
+
+/**
+ * Save profile fields, re-authenticating first when they change the email or
+ * password: with currentPassword when given, otherwise with a passkey.
+ */
+export async function saveAccountChanges(fields = {}, { currentPassword = '' } = {}) {
+    if (!changesCredentials(fields)) {
+        return updateProfile(fields)
+    }
+    if (currentPassword) {
+        return updateProfile({ ...fields, currentPassword })
+    }
+    const reauthToken = await confirmWithPasskey()
+    return updateProfile({ ...fields, reauthToken })
 }
 
 /**

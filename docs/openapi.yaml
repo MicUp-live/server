@@ -177,6 +177,15 @@ paths:
       tags:
       - Authentication
       summary: Update user profile
+      description: |
+        Display name, avatar, and host mode change in place and return the
+        `User`. Changing the email or password requires re-authentication:
+        `current_password`, or a `reauth_token` from
+        `POST /auth/reauth/passkey/verify` (required for passkey-only accounts).
+        A credential change rotates the account's auth epoch, which revokes
+        every access token and refresh session, and returns a fresh session for
+        the caller (`TokenResponse` plus a new `micup_refresh` cookie).
+        Limited to 10 requests per minute per account.
       security:
       - BearerAuth: []
       requestBody:
@@ -187,13 +196,27 @@ paths:
               $ref: '#/components/schemas/UpdateProfileRequest'
       responses:
         '200':
-          description: Profile updated
+          description: Profile updated (`User`), or credentials changed and the caller's session re-issued (`TokenResponse`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                oneOf:
+                - $ref: '#/components/schemas/User'
+                - $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ReauthRequired'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: The new email belongs to another account, or the account changed concurrently (sign in again)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many profile changes for this account
     delete:
       tags:
       - Privacy
@@ -409,6 +432,52 @@ paths:
           description: The assertion was rejected or the credential is no longer valid for this login.
         '500':
           description: Login could not complete because credential storage failed.
+  /auth/reauth/passkey/options:
+    post:
+      tags:
+      - Passkeys
+      summary: Start a passkey re-authentication for the signed-in user
+      description: Begins an assertion (user verification required) limited to the caller's passkeys. Used before an email or password change.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: WebAuthn assertion challenge and ceremony ID
+        '400':
+          description: The account has no passkeys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/reauth/passkey/verify:
+    post:
+      tags:
+      - Passkeys
+      summary: Verify a passkey re-authentication
+      description: Returns a five-minute `reauth_token` bound to the caller and their current auth epoch, accepted by `PATCH /auth/me`.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/WebAuthnSessionID'
+      responses:
+        '200':
+          description: Re-authentication proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Ceremony belongs to another user or auth epoch, or the assertion was rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/passkeys:
     get:
       tags:
@@ -2180,6 +2249,12 @@ components:
         password:
           type: string
           minLength: 8
+        current_password:
+          type: string
+          description: Re-authenticates an email or password change on accounts with a password.
+        reauth_token:
+          type: string
+          description: Proof from `POST /auth/reauth/passkey/verify`; re-authenticates an email or password change.
     PasskeyAttachResponse:
       type: object
       required:
@@ -2191,6 +2266,17 @@ components:
           example: true
         passkey:
           $ref: '#/components/schemas/PasskeyInfo'
+    ReauthTokenResponse:
+      type: object
+      required:
+      - reauth_token
+      - expires_in
+      properties:
+        reauth_token:
+          type: string
+        expires_in:
+          type: integer
+          example: 300
     PasswordResetRequest:
       type: object
       required:
@@ -3206,6 +3292,18 @@ components:
           type: string
           description: Scoped JWT recovery token authorizing retry of DELETE /auth/me for this account.
   responses:
+    ReauthRequired:
+      description: Email or password change refused until the caller re-authenticates (`code` is `reauth_required`)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail:
+                type: string
+              code:
+                type: string
+                example: reauth_required
     BadRequest:
       description: Invalid request parameters or payload
       content:

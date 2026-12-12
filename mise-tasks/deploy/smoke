@@ -63,8 +63,8 @@ probe_redirect() {
 probe_header() {
   local path=$1 header=$2 needle=$3 got=""
   for ((i = 1; i <= ATTEMPTS; i++)); do
-    got=$(curl -sS -o /dev/null -D - --max-time 15 "${BASE_URL}${path}" | tr -d '' | grep -i "^${header}:" | head -n1 || true)
-    if [[ "${got,,}" == *"${needle,,}"* ]]; then
+    got=$(curl -sS -o /dev/null -D - --max-time 15 "${BASE_URL}${path}" | tr -d '\r' | grep -i "^${header}:" | head -n1 || true)
+    if grep -Fqi -- "${needle}" <<<"${got}"; then
       echo "ok   ${BASE_URL}${path} -> ${got}"
       return 0
     fi

@@ -128,7 +128,7 @@ only the newest pending run; it contains the earlier commits, so nothing is lost
    - `db:migrate:production`: embedded, additive schema migrations on DSQL, tracked in `schema_migrations` by SHA-256 checksum (a modified applied migration fails the deploy before apply).
    - `deploy:apply`: applies the saved plan exactly as guarded.
    - `deploy:web:sync`: two-pass S3 sync of `web/dist`. Hashed `assets/*` and `fonts/*` upload first with `public, max-age=31536000, immutable` and no `--delete`, so open tabs keep their old chunks. Everything else uploads with `public, max-age=0, must-revalidate` and `--delete`. Then one `/*` CloudFront invalidation (one path).
-   - `deploy:smoke`: `/` returns 200 and `/api/v1/healthz` returns 204, with retries.
+   - `deploy:smoke`: `/` returns 200 and `/api/v1/healthz` returns 204, plus the prerendered pages, SEO redirects, Help Center, `robots.txt`, `sitemap.xml`, and `Cache-Control` headers (`must-revalidate` on `/` and `sitemap.xml`, `immutable` on a hashed `/assets/*.js` chunk), with retries.
 3. **`Release`** runs only after a successful deploy, so a tag means "live in
    production". `release:publish` computes `convco version --bump`. If no
    `feat`/`fix`/`perf`/`security`/breaking commit landed since the last tag, or

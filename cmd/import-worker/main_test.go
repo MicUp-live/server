@@ -873,3 +873,26 @@ func TestProcessRecord_MalformedManifest_StatusWriteFailureRetries(t *testing.T)
 		t.Fatal("manifest must be kept until the job is durably failed")
 	}
 }
+
+func TestProcessRecord_MalformedManifest_RowDeletedMidFlightStillAcks(t *testing.T) {
+	ctx := context.Background()
+	s3c := &fakeS3Reader{objects: map[string][]byte{"imports/job-bad-gone.json": []byte("not json")}}
+	db := &fakeImportStore{
+		jobs: map[string]*models.ImportJob{
+			"job-bad-gone": {ID: "job-bad-gone", SongbookID: "book-1", Status: models.ImportJobQueued, Generation: 1},
+		},
+		failErr: os.ErrNotExist,
+	}
+	queue := &fakeJobQueue{}
+	recordBody, _ := json.Marshal(importjob.Job{ID: "job-bad-gone", ManifestKey: "imports/job-bad-gone.json", Generation: 1})
+
+	if err := processRecord(ctx, string(recordBody), db, s3c, queue, "test-bucket"); err != nil {
+		t.Fatalf("a job row deleted by account/songbook deletion must still be acknowledged, got: %v", err)
+	}
+	if !s3c.deleted["imports/job-bad-gone.json"] {
+		t.Fatal("expected malformed manifest deleted from S3")
+	}
+	if len(queue.enqueued) != 0 {
+		t.Fatalf("malformed manifest enqueued %d catalog builds; want 0", len(queue.enqueued))
+	}
+}

@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,7 +20,18 @@ import (
 	"micup.live/server/internal/store"
 )
 
-const webAuthnSessionTTL = 5 * time.Minute
+const (
+	webAuthnSessionTTL       = 5 * time.Minute
+	maxPasskeyFriendlyName   = 64
+	errPasskeyLoginNotFound  = "No passkey is available for this email. Try another sign-in method."
+	errPasskeyRegisterFail   = "Passkey registration could not be completed. Please try again."
+	errPasskeyReauthNeeded   = "Sign in again to add a passkey to this account."
+	headerSessionID          = "X-Session-ID"
+	errSessionHeaderRequired = "X-Session-ID header required"
+)
+
+// finishRegistrationFunc matches webauthn.WebAuthn.FinishRegistration; tests replace it.
+type finishRegistrationFunc func(user webauthn.User, session webauthn.SessionData, r *http.Request) (*webauthn.Credential, error)
 
 // PasskeyHandler handles FIDO2 / WebAuthn registration, authentication, and key management.
 type PasskeyHandler struct {
@@ -29,6 +39,7 @@ type PasskeyHandler struct {
 	passkeyStore store.PasskeyStore
 	authHandler  *AuthHandler
 	webauthn     *webauthn.WebAuthn
+	finishReg    finishRegistrationFunc
 }
 
 type webauthnUser struct {
@@ -43,12 +54,17 @@ func (u *webauthnUser) WebAuthnName() string                       { return u.na
 func (u *webauthnUser) WebAuthnDisplayName() string                { return u.displayName }
 func (u *webauthnUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
 
+// passkeyRegistrationMeta is stored in webauthn_sessions between options and verify.
+// IsExistingUser and AuthEpoch pin an attach ceremony to the signed-in caller
+// and the session generation that started it.
 type passkeyRegistrationMeta struct {
-	SessionData *webauthn.SessionData `json:"session_data"`
-	UserID      string                `json:"user_id,omitempty"`
-	DisplayName string                `json:"display_name,omitempty"`
-	Email       string                `json:"email,omitempty"`
-	IsHost      bool                  `json:"is_host,omitempty"`
+	SessionData    *webauthn.SessionData `json:"session_data"`
+	UserID         string                `json:"user_id,omitempty"`
+	DisplayName    string                `json:"display_name,omitempty"`
+	Email          string                `json:"email,omitempty"`
+	IsHost         bool                  `json:"is_host,omitempty"`
+	IsExistingUser bool                  `json:"is_existing_user,omitempty"`
+	AuthEpoch      string                `json:"auth_epoch,omitempty"`
 }
 
 type passkeyInfoResponse struct {
@@ -98,6 +114,7 @@ func NewPasskeyHandler(authStore store.AuthStore, passkeyStore store.PasskeyStor
 		passkeyStore: passkeyStore,
 		authHandler:  authHandler,
 		webauthn:     w,
+		finishReg:    w.FinishRegistration,
 	}, nil
 }
 
@@ -162,6 +179,8 @@ func (h *PasskeyHandler) RegisterOptions(w http.ResponseWriter, r *http.Request)
 		meta.Email = currentUser.Email
 		meta.DisplayName = currentUser.DisplayName
 		meta.IsHost = currentUser.IsHost
+		meta.IsExistingUser = true
+		meta.AuthEpoch = currentUser.AuthEpoch
 	} else {
 		// New registration
 		displayName := strings.TrimSpace(req.DisplayName)
@@ -197,7 +216,8 @@ func (h *PasskeyHandler) RegisterOptions(w http.ResponseWriter, r *http.Request)
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementPreferred),
 	)
 	if err != nil {
-		writeAuthError(w, http.StatusInternalServerError, fmt.Sprintf("begin registration: %v", err))
+		logging.FromContext(ctx).Error("failed to begin passkey registration", "category", "passkey", "error", err)
+		writeAuthError(w, http.StatusInternalServerError, errPasskeyRegisterFail)
 		return
 	}
 
@@ -232,7 +252,7 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	sessionID := extractSessionID(r)
 	if sessionID == "" {
-		writeAuthError(w, http.StatusBadRequest, "session_id required")
+		writeAuthError(w, http.StatusBadRequest, errSessionHeaderRequired)
 		return
 	}
 
@@ -248,14 +268,10 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	friendlyName := strings.TrimSpace(r.URL.Query().Get("friendly_name"))
-	if friendlyName == "" {
-		friendlyName = "Passkey Device"
-	}
-
-	targetUser, isNewUser, err := h.resolveRegistrationTarget(ctx, r, meta)
-	if err != nil {
-		writeAuthError(w, http.StatusUnauthorized, "invalid access token")
+	friendlyName := passkeyFriendlyName(r.URL.Query().Get("friendly_name"))
+	targetUser, isNewUser, status, msg := h.resolveRegistrationTarget(ctx, r, meta)
+	if status != 0 {
+		writeAuthError(w, status, msg)
 		return
 	}
 
@@ -273,11 +289,10 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 		wUser.name = targetUser.DisplayName
 	}
 
-	wn := h.getWebAuthn(r)
-	credential, err := wn.FinishRegistration(wUser, *meta.SessionData, r)
+	credential, err := h.finishReg(wUser, *meta.SessionData, r)
 	if err != nil {
-		fmt.Printf("[Passkey RegisterVerify ERROR FinishRegistration] %v\n", err)
-		writeAuthError(w, http.StatusBadRequest, fmt.Sprintf("registration failed: %v", err))
+		logging.FromContext(ctx).Warn("passkey attestation rejected", "category", "passkey", "user_id", targetUser.ID, "error", err)
+		writeAuthError(w, http.StatusBadRequest, errPasskeyRegisterFail)
 		return
 	}
 
@@ -286,34 +301,35 @@ func (h *PasskeyHandler) RegisterVerify(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	logging.FromContext(r.Context()).Info("passkey registered", "category", "passkey", "passkey_id", pk.ID, "user_id", targetUser.ID)
-	if isNewUser && targetUser.Email != "" {
-		h.authHandler.SendVerificationEmailSafe(r.Context(), h.authHandler.publicBaseURL(r), targetUser)
+	logging.FromContext(ctx).Info("passkey registered", "category", "passkey", "passkey_id", pk.ID, "user_id", targetUser.ID, "new_user", isNewUser)
+	if !isNewUser {
+		// Attaching to a signed-in account: the caller keeps its session; no new one is minted.
+		writeAuthJSON(w, http.StatusOK, map[string]interface{}{"registered": true, "passkey": toPasskeyInfo(pk)})
+		return
 	}
-	// Issue login session
+	if targetUser.Email != "" {
+		h.authHandler.SendVerificationEmailSafe(ctx, h.authHandler.publicBaseURL(r), targetUser)
+	}
 	h.authHandler.WriteSession(w, r, targetUser, http.StatusOK)
 }
 
-func extractSessionID(r *http.Request) string {
-	if sessionID := r.URL.Query().Get("session_id"); sessionID != "" {
-		return sessionID
+// resolveRegistrationTarget returns the account a verified passkey attaches to.
+// An attach ceremony (started by a signed-in user) completes only for that same
+// caller at the same auth epoch; otherwise a new account is created from the
+// options-time sign-up details. It returns a non-zero status on refusal.
+func (h *PasskeyHandler) resolveRegistrationTarget(ctx context.Context, r *http.Request, meta passkeyRegistrationMeta) (*models.User, bool, int, string) {
+	existing, err := h.authStore.GetUser(ctx, meta.UserID)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		logging.FromContext(ctx).Error("failed to load passkey registration user", "category", "passkey", "error", err)
+		return nil, false, http.StatusInternalServerError, errPasskeyRegisterFail
 	}
-	return r.Header.Get("X-Session-ID")
-}
-
-func (h *PasskeyHandler) resolveRegistrationTarget(ctx context.Context, r *http.Request, meta passkeyRegistrationMeta) (*models.User, bool, error) {
-	var targetUser *models.User
-	if meta.UserID != "" {
-		targetUser, _ = h.authStore.GetUser(ctx, meta.UserID)
-	}
-	if targetUser == nil {
-		targetUser = h.resolveUser(r)
-	}
-	if targetUser != nil && targetUser.Deleting {
-		return nil, false, errors.New("invalid access token")
-	}
-	if targetUser != nil {
-		return targetUser, false, nil
+	if existing != nil || meta.IsExistingUser {
+		caller := h.resolveUser(r)
+		if !attachCallerMatches(existing, caller, meta) {
+			logging.FromContext(ctx).Warn("passkey attach refused: caller or auth epoch mismatch", "category", "passkey", "user_id", meta.UserID)
+			return nil, false, http.StatusUnauthorized, errPasskeyReauthNeeded
+		}
+		return caller, false, 0, ""
 	}
 
 	now := time.Now().UTC()
@@ -328,7 +344,7 @@ func (h *PasskeyHandler) resolveRegistrationTarget(ctx context.Context, r *http.
 		IsHost:      meta.IsHost,
 		CreatedAt:   now,
 		UpdatedAt:   now,
-	}, true, nil
+	}, true, 0, ""
 }
 
 func buildPasskeyCredential(userID, friendlyName string, credential *webauthn.Credential) *models.PasskeyCredential {
@@ -358,15 +374,15 @@ func buildPasskeyCredential(userID, friendlyName string, credential *webauthn.Cr
 func (h *PasskeyHandler) persistRegisteredPasskey(ctx context.Context, w http.ResponseWriter, targetUser *models.User, pk *models.PasskeyCredential, isNewUser bool) bool {
 	if isNewUser {
 		if err := h.passkeyStore.CreateUserWithPasskey(ctx, targetUser, pk); err != nil {
-			fmt.Printf("[Passkey RegisterVerify ERROR CreateUserWithPasskey] %v\n", err)
+			logging.FromContext(ctx).Warn("failed to create passkey account", "category", "passkey", "error", err)
 			writeAuthError(w, http.StatusConflict, "An account with this email already exists or registration could not be completed.")
 			return false
 		}
 		return true
 	}
 	if err := h.passkeyStore.SavePasskeyCredential(ctx, pk); err != nil {
-		fmt.Printf("[Passkey RegisterVerify ERROR SavePasskeyCredential] %v\n", err)
-		writeAuthError(w, http.StatusInternalServerError, fmt.Sprintf("failed to store passkey: %v", err))
+		logging.FromContext(ctx).Error("failed to store passkey", "category", "passkey", "user_id", targetUser.ID, "error", err)
+		writeAuthError(w, http.StatusInternalServerError, errPasskeyRegisterFail)
 		return false
 	}
 	return true
@@ -387,14 +403,15 @@ func (h *PasskeyHandler) LoginOptions(w http.ResponseWriter, r *http.Request) {
 	email := normalizeEmail(req.Email)
 	wn := h.getWebAuthn(r)
 	if email != "" {
+		// Unknown emails and accounts without passkeys get the same 401 body (no enumeration).
 		user, err := h.authStore.GetUserByEmail(ctx, email)
 		if err != nil || user == nil || user.Deleting {
-			writeAuthError(w, http.StatusUnauthorized, "no user with this email")
+			writeAuthError(w, http.StatusUnauthorized, errPasskeyLoginNotFound)
 			return
 		}
 		creds, err := h.loadUserWebAuthnCredentials(ctx, user.ID)
 		if err != nil || len(creds) == 0 {
-			writeAuthError(w, http.StatusUnauthorized, "no passkeys registered for this account")
+			writeAuthError(w, http.StatusUnauthorized, errPasskeyLoginNotFound)
 			return
 		}
 		wUser := &webauthnUser{
@@ -449,7 +466,7 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sessionID := extractSessionID(r)
 	if sessionID == "" {
-		writeAuthError(w, http.StatusBadRequest, "session_id required")
+		writeAuthError(w, http.StatusBadRequest, errSessionHeaderRequired)
 		return
 	}
 
@@ -468,7 +485,7 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 	parsedResponse, err := protocol.ParseCredentialRequestResponse(r)
 	if err != nil {
 		logging.FromContext(r.Context()).Warn("failed to parse passkey assertion response", "category", "passkey", "error", err)
-		writeAuthError(w, http.StatusBadRequest, fmt.Sprintf("invalid assertion response: %v", err))
+		writeAuthError(w, http.StatusBadRequest, "invalid assertion response")
 		return
 	}
 
@@ -496,16 +513,12 @@ func (h *PasskeyHandler) LoginVerify(w http.ResponseWriter, r *http.Request) {
 	credential, err := validatePasskeyAssertion(h.getWebAuthn(r), wUser, sessionData, parsedResponse)
 	if err != nil {
 		logging.FromContext(r.Context()).Warn("passkey login verification failed", "category", "passkey", "error", err)
-		writeAuthError(w, http.StatusUnauthorized, fmt.Sprintf("passkey verification failed: %v", err))
+		writeAuthError(w, http.StatusUnauthorized, "passkey verification failed")
 		return
 	}
 
-	err = h.passkeyStore.RecordPasskeyUse(ctx, matched, store.PasskeyUsage{
-		SignCount:      credential.Authenticator.SignCount,
-		BackupEligible: credential.Flags.BackupEligible,
-		BackupState:    credential.Flags.BackupState,
-	})
-	if errors.Is(err, store.ErrPasskeyChanged) || errors.Is(err, store.ErrAccountDeleting) {
+	err = h.recordPasskeyUse(ctx, matched, credential)
+	if passkeyUnavailable(err) {
 		writeAuthError(w, http.StatusUnauthorized, "passkey is no longer available")
 		return
 	}
@@ -584,16 +597,7 @@ func (h *PasskeyHandler) ListPasskeys(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]passkeyInfoResponse, 0, len(creds))
 	for _, c := range creds {
-		lastUsed := ""
-		if !c.LastUsedAt.IsZero() {
-			lastUsed = c.LastUsedAt.UTC().Format(time.RFC3339)
-		}
-		resp = append(resp, passkeyInfoResponse{
-			ID:           c.ID,
-			FriendlyName: c.FriendlyName,
-			CreatedAt:    c.CreatedAt.UTC().Format(time.RFC3339),
-			LastUsedAt:   lastUsed,
-		})
+		resp = append(resp, toPasskeyInfo(c))
 	}
 
 	writeAuthJSON(w, http.StatusOK, map[string]interface{}{"passkeys": resp})
@@ -633,40 +637,4 @@ func (h *PasskeyHandler) loadUserWebAuthnCredentials(ctx context.Context, userID
 		out = append(out, toWebAuthnCredential(s))
 	}
 	return out, nil
-}
-
-func toWebAuthnCredential(c *models.PasskeyCredential) webauthn.Credential {
-	credID, err := base64.RawURLEncoding.DecodeString(c.ID)
-	if err != nil {
-		credID, err = base64.URLEncoding.DecodeString(c.ID)
-		if err != nil {
-			credID = []byte(c.ID)
-		}
-	}
-	transports := make([]protocol.AuthenticatorTransport, 0, len(c.Transports))
-	for _, t := range c.Transports {
-		transports = append(transports, protocol.AuthenticatorTransport(t))
-	}
-	return webauthn.Credential{
-		ID:              credID,
-		PublicKey:       c.PublicKey,
-		AttestationType: c.AttestationType,
-		Transport:       transports,
-		Flags: webauthn.CredentialFlags{
-			UserPresent:    c.UserPresent,
-			UserVerified:   c.UserVerified,
-			BackupEligible: c.BackupEligible,
-			BackupState:    c.BackupState,
-		},
-		Authenticator: webauthn.Authenticator{
-			AAGUID:    c.AAGUID,
-			SignCount: c.SignCount,
-		},
-	}
-}
-
-func newRandomToken() string {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }

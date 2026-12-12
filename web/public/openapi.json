@@ -524,13 +524,55 @@
           "Passkeys"
         ],
         "summary": "Verify WebAuthn attestation and register passkey",
+        "description": "Completes a ceremony from `register-options`. A ceremony started while\nsigned in attaches the passkey to that account: the same caller must\npresent a bearer token at the same auth epoch as when the ceremony\nbegan, and no new session is issued (`PasskeyAttachResponse`). A\nsign-up ceremony creates the account and issues a session\n(`TokenResponse` plus the `micup_refresh` cookie).\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WebAuthnSessionID"
+          },
+          {
+            "name": "friendly_name",
+            "in": "query",
+            "required": false,
+            "description": "Display name for the passkey (trimmed, at most 64 characters).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "201": {
-            "description": "Passkey registered and session issued",
+          "200": {
+            "description": "Passkey attached to the signed-in account, or new account created and signed in",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PasskeyAttachResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TokenResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing `X-Session-ID`, expired ceremony, or rejected attestation (generic message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Attach ceremony finished by a different caller, without a session, or after the auth epoch changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -547,6 +589,16 @@
         "responses": {
           "200": {
             "description": "WebAuthn assertion challenge"
+          },
+          "401": {
+            "description": "Email-directed login unavailable. Unknown emails and accounts without passkeys get the same body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -557,6 +609,11 @@
           "Passkeys"
         ],
         "summary": "Verify WebAuthn assertion and log in",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WebAuthnSessionID"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Passkey login successful",
@@ -3276,6 +3333,17 @@
         "description": "Event-scoped integration key in format okj_<event_id>_<secret>."
       }
     },
+    "parameters": {
+      "WebAuthnSessionID": {
+        "name": "X-Session-ID",
+        "in": "header",
+        "required": true,
+        "description": "Ceremony ID returned by the matching options call. The `session_id` query parameter is no longer read.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
     "schemas": {
       "User": {
         "type": "object",
@@ -3483,6 +3551,22 @@
           "password": {
             "type": "string",
             "minLength": 8
+          }
+        }
+      },
+      "PasskeyAttachResponse": {
+        "type": "object",
+        "required": [
+          "registered",
+          "passkey"
+        ],
+        "properties": {
+          "registered": {
+            "type": "boolean",
+            "example": true
+          },
+          "passkey": {
+            "$ref": "#/components/schemas/PasskeyInfo"
           }
         }
       },

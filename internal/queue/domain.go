@@ -290,7 +290,8 @@ func insertAtRankGap(songReq *models.SongRequest, activeQueue []*models.SongRequ
 		return PlacementResult{}
 	}
 
-	songReq.Rank = prevRank + 1
+	// The store renumbers every listed request, this one included, to 1…N.
+	songReq.Rank = int64(insertIdx + 1)
 	reorderedIDs := make([]string, 0, len(activeQueue)+1)
 	for i := 0; i < insertIdx; i++ {
 		reorderedIDs = append(reorderedIDs, activeQueue[i].ID)

@@ -28,6 +28,19 @@ func computeRequestRank(round, index int) int64 {
 	return rank
 }
 
+// reorderedRequestRank ranks reqID by its position in orderedIDs exactly as
+// applyReorderUpdatesTx ranks the others, so a request written in the same
+// transaction cannot keep a stale rank (for example a millisecond timestamp)
+// outside the renumbered 1…N sequence and drop to the tail.
+func reorderedRequestRank(reqID string, round int, orderedIDs []string) (int64, error) {
+	for i, id := range orderedIDs {
+		if id == reqID {
+			return computeRequestRank(round, i), nil
+		}
+	}
+	return 0, fmt.Errorf("request %s missing from reorder list: %w", reqID, os.ErrInvalid)
+}
+
 func validateUniqueIDs(ids []string, op string) error {
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {

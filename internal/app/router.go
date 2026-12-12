@@ -45,11 +45,12 @@ type Dependencies struct {
 		DeleteKey(context.Context, string) error
 		DeletePrefix(context.Context, string) error
 	}
-	ReferenceStore reference.Store
-	DeveloperKeys  store.DeveloperKeyStore
-	RateLimits     store.RateLimitStore
-	SongbookAccess store.SongbookAccessStore
-	EmailSender    email.Sender
+	ReferenceStore    reference.Store
+	DeveloperKeys     store.DeveloperKeyStore
+	RateLimits        store.RateLimitStore
+	SongbookAccess    store.SongbookAccessStore
+	EmailSender       email.Sender
+	ExpiredRowSweeper store.ExpiredRowSweeper
 }
 
 // NewRouter builds the complete API route and middleware stack.
@@ -134,6 +135,7 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 		Events:         dependencies.Events,
 		Songbooks:      dependencies.Songbooks,
 		CatalogChanges: dependencies.CatalogChanges,
+		CatalogJobs:    dependencies.CatalogJobs,
 		Requests:       dependencies.Requests,
 		Access:         songbookAccess,
 		Auth:           dependencies.Auth,

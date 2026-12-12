@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"micup.live/server/internal/catalog"
 	"micup.live/server/internal/event"
 	"micup.live/server/internal/logging"
 	"micup.live/server/internal/models"
@@ -27,6 +28,7 @@ type OpenKJHandler struct {
 	Events         store.EventStore
 	Songbooks      store.SongbookStore
 	CatalogChanges store.CatalogChangeStore
+	CatalogJobs    catalog.JobQueue
 	Requests       store.RequestStore
 	Access         store.SongbookAccessStore
 	Auth           store.AuthStore
@@ -54,6 +56,22 @@ func (h *OpenKJHandler) authorizeCatalogEdit(ctx context.Context, ev *models.Eve
 		return ctx, store.ErrPermissionDenied
 	}
 	return songbook.WithEditContext(ctx, ev.OwnerID, sb), nil
+}
+
+func (h *OpenKJHandler) triggerCompaction(ctx context.Context, songbookID string) {
+	if h.CatalogJobs == nil || strings.TrimSpace(songbookID) == "" {
+		return
+	}
+	if err := h.CatalogJobs.Enqueue(ctx, catalog.BuildJob{
+		SongbookID: songbookID,
+		Compaction: true,
+	}); err != nil {
+		logging.FromContext(ctx).Warn("openkj catalog compaction failed; changes remain in overlay",
+			"category", "openkj",
+			"songbook_id", songbookID,
+			"error", err,
+		)
+	}
 }
 
 func (h *OpenKJHandler) getQueueService() *queue.Service {
@@ -204,6 +222,8 @@ func (h *OpenKJHandler) ClearDatabase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.triggerCompaction(fencedCtx, ev.SongbookID)
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"command": "clearDatabase",
@@ -263,6 +283,10 @@ func (h *OpenKJHandler) AddSongs(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeCatalogWriteError(w, err, http.StatusInternalServerError, "failed to insert songs: "+err.Error())
 		return
+	}
+
+	if added > 0 {
+		h.triggerCompaction(fencedCtx, ev.SongbookID)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

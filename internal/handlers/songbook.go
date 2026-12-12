@@ -380,6 +380,10 @@ func (h *SongbookHandler) CreateImportUpload(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "total_songs and size are required", http.StatusBadRequest)
 		return
 	}
+	if req.Size > catalog.MaxImportManifestBytes {
+		http.Error(w, "manifest exceeds maximum allowed size", http.StatusBadRequest)
+		return
+	}
 	job, url, err := h.getCatalogService().CreateImportUpload(r.Context(), r.PathValue("id"), req.TotalSongs, req.Size, req.PruneMissing)
 	if err != nil {
 		if errors.Is(err, catalog.ErrServiceUnavailable) {
@@ -393,7 +397,7 @@ func (h *SongbookHandler) CreateImportUpload(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(map[string]any{"job": job, "upload_url": url})
 }
 
-// CompleteImportUpload verifies the job is still queued and submits it to SQS.
+// CompleteImportUpload verifies the job is ready and executes the import inline.
 func (h *SongbookHandler) CompleteImportUpload(w http.ResponseWriter, r *http.Request) {
 	job, err := h.getCatalogService().CompleteImportUpload(r.Context(), r.PathValue("id"), r.PathValue("jobID"))
 	if err != nil {

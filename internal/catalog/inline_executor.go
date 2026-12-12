@@ -19,7 +19,14 @@ import (
 	"micup.live/server/internal/store"
 )
 
-const malformedManifestReason = "invalid import manifest JSON"
+const (
+	// MaxImportManifestBytes bounds presigned import manifests read into memory
+	// inside the API Lambda.
+	MaxImportManifestBytes int64 = 50 << 20
+
+	malformedManifestReason = "invalid import manifest JSON"
+	oversizedManifestReason = "import manifest exceeds maximum allowed size"
+)
 
 type manifestObjectAPI interface {
 	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
@@ -41,9 +48,10 @@ type manifestRef struct {
 // InlineExecutor executes catalog compaction and manifest import jobs in-process
 // instead of enqueueing them to SQS workers.
 type InlineExecutor struct {
-	Runner *Runner
-	Bucket string
-	Client manifestObjectAPI
+	Runner           *Runner
+	Bucket           string
+	Client           manifestObjectAPI
+	MaxManifestBytes int64
 }
 
 // NewInlineExecutor constructs an in-process catalog build and import executor.
@@ -123,6 +131,14 @@ func (e *InlineExecutor) RunImport(ctx context.Context, job importjob.Job) error
 	}
 
 	ctx = logging.With(ctx, "songbook_id", status.SongbookID)
+	if runErr := e.executeClaimedImport(ctx, job, status); runErr != nil {
+		e.failImportJobBestEffort(ctx, job.ID, runErr.Error())
+		return runErr
+	}
+	return nil
+}
+
+func (e *InlineExecutor) executeClaimedImport(ctx context.Context, job importjob.Job, status *models.ImportJob) error {
 	ref := manifestRef{
 		bucket:     e.Bucket,
 		key:        job.ManifestKey,
@@ -153,6 +169,15 @@ func (e *InlineExecutor) RunImport(ctx context.Context, job importjob.Job) error
 	}
 
 	return e.publishManifest(ctx, ref, manifest.Songs, pruneMissing, gen)
+}
+
+func (e *InlineExecutor) failImportJobBestEffort(ctx context.Context, jobID, reason string) {
+	if e.Runner.Imports == nil {
+		return
+	}
+	if err := e.Runner.Imports.FailImportJob(ctx, jobID, reason); err != nil && !errors.Is(err, os.ErrNotExist) && !isImportJobFinishedErr(err) {
+		logging.FromContext(ctx).Warn("failed to mark import job failed after inline error", "job_id", jobID, "error", err)
+	}
 }
 
 func (e *InlineExecutor) buildFromManifest(ctx context.Context, songbookID, key string, jobPruneMissing bool, jobGeneration int64) error {
@@ -194,7 +219,10 @@ func (e *InlineExecutor) publishManifest(ctx context.Context, ref manifestRef, s
 	if _, err := e.Runner.BuildManifestCatalog(ctx, ref.songbookID, songs, pruneMissing, pubOpts); err != nil {
 		return e.handleManifestBuildError(ctx, ref, err)
 	}
-	return e.deleteSourceManifest(ctx, ref, "delete source manifest")
+	if err := e.deleteSourceManifest(ctx, ref, "delete source manifest"); err != nil {
+		logging.FromContext(ctx).Warn("failed to delete source manifest after publish", "job_id", ref.jobID, "error", err)
+	}
+	return nil
 }
 
 func (e *InlineExecutor) checkExistingImportJob(ctx context.Context, ref manifestRef) (*models.ImportJob, bool, error) {
@@ -230,30 +258,37 @@ func (e *InlineExecutor) fetchSourceManifest(ctx context.Context, ref manifestRe
 		}
 		return nil, false, fmt.Errorf("read source manifest: %w", err)
 	}
-	body, readErr := io.ReadAll(obj.Body)
+	maxBytes := e.MaxManifestBytes
+	if maxBytes <= 0 {
+		maxBytes = MaxImportManifestBytes
+	}
+	body, readErr := io.ReadAll(io.LimitReader(obj.Body, maxBytes+1))
 	obj.Body.Close()
 	if readErr != nil {
 		return nil, false, fmt.Errorf("read source manifest: %w", readErr)
 	}
+	if int64(len(body)) > maxBytes {
+		return nil, true, e.rejectSourceManifest(ctx, ref, oversizedManifestReason, fmt.Errorf("manifest exceeds %d bytes", maxBytes))
+	}
 	var manifest sourceManifest
 	if err := json.Unmarshal(body, &manifest); err != nil {
-		return nil, true, e.rejectMalformedManifest(ctx, ref, err)
+		return nil, true, e.rejectSourceManifest(ctx, ref, malformedManifestReason, err)
 	}
 	NormalizeManifestSongs(manifest.Songs, ref.songbookID)
 	return &manifest, false, nil
 }
 
-func (e *InlineExecutor) rejectMalformedManifest(ctx context.Context, ref manifestRef, decodeErr error) error {
+func (e *InlineExecutor) rejectSourceManifest(ctx context.Context, ref manifestRef, reason string, cause error) error {
 	if e.Runner.Imports != nil {
-		err := e.Runner.Imports.FailImportJob(ctx, ref.jobID, malformedManifestReason)
+		err := e.Runner.Imports.FailImportJob(ctx, ref.jobID, reason)
 		if err != nil && !errors.Is(err, os.ErrNotExist) && !isImportJobFinishedErr(err) {
-			return fmt.Errorf("record malformed source manifest: %w", err)
+			return fmt.Errorf("record rejected source manifest: %w", err)
 		}
 	}
 	log := logging.FromContext(ctx).With("job_id", ref.jobID, "songbook_id", ref.songbookID)
-	log.Warn("rejected malformed source manifest", "error", decodeErr)
-	if err := e.deleteSourceManifest(ctx, ref, "delete malformed source manifest"); err != nil {
-		log.Warn("failed to delete malformed source manifest", "error", err)
+	log.Warn("rejected source manifest", "reason", reason, "error", cause)
+	if err := e.deleteSourceManifest(ctx, ref, "delete rejected source manifest"); err != nil {
+		log.Warn("failed to delete rejected source manifest", "error", err)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -18,9 +19,10 @@ import (
 )
 
 type fakeManifestS3 struct {
-	objects map[string][]byte
-	gets    []string
-	deleted []string
+	objects   map[string][]byte
+	gets      []string
+	deleted   []string
+	deleteErr error
 }
 
 func (f *fakeManifestS3) GetObject(_ context.Context, input *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
@@ -44,6 +46,9 @@ func (f *fakeManifestS3) DeleteObject(_ context.Context, input *s3.DeleteObjectI
 		key = *input.Key
 	}
 	f.deleted = append(f.deleted, key)
+	if f.deleteErr != nil {
+		return nil, f.deleteErr
+	}
 	delete(f.objects, key)
 	return &s3.DeleteObjectOutput{}, nil
 }
@@ -272,5 +277,139 @@ func TestNormalizeManifestSongs_DeterministicIDs(t *testing.T) {
 	}
 	if songs[2].ID != "keep-me" {
 		t.Fatalf("expected existing ID to be preserved, got %q", songs[2].ID)
+	}
+}
+
+func TestInlineExecutor_RunImport_FailureAfterClaimMarksJobFailed(t *testing.T) {
+	ctx := context.Background()
+	imports := &fakeServiceImportJobStore{
+		jobs: map[string]*models.ImportJob{
+			"job-missing": {
+				ID:            "job-missing",
+				SongbookID:    "sb-1",
+				ManifestKey:   "imports/job-missing.json",
+				Status:        models.ImportJobQueued,
+				DispatchReady: true,
+				Generation:    1,
+			},
+		},
+	}
+	runner := &Runner{
+		Imports: imports,
+		Reader:  &fakeCatalogReader{},
+		Builder: Builder{Catalogs: newFakeCatalogStore(), Assets: &fakeAssetStore{}, Options: Options{SchemaVersion: 1}},
+	}
+	exec, err := NewInlineExecutor(runner, "test-bucket", &fakeManifestS3{objects: map[string][]byte{}})
+	if err != nil {
+		t.Fatalf("NewInlineExecutor: %v", err)
+	}
+
+	if err := exec.RunImport(ctx, importjob.Job{
+		ID:          "job-missing",
+		ManifestKey: "imports/job-missing.json",
+		Generation:  1,
+	}); err == nil {
+		t.Fatalf("expected error when source manifest is missing")
+	}
+
+	job := imports.jobs["job-missing"]
+	if job.Status != models.ImportJobFailed {
+		t.Fatalf("expected failed status instead of wedged processing, got %q", job.Status)
+	}
+	if !strings.Contains(job.Error, "read source manifest") {
+		t.Fatalf("expected error reason on failed job, got %q", job.Error)
+	}
+}
+
+func TestInlineExecutor_RunImport_PostPublishDeleteFailureStillSucceeds(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	books := &fakeSongbookStore{books: map[string]*models.Songbook{"sb-1": {ID: "sb-1"}}}
+	imports := &fakeServiceImportJobStore{
+		jobs: map[string]*models.ImportJob{
+			"job-del": {
+				ID:            "job-del",
+				SongbookID:    "sb-1",
+				ManifestKey:   "imports/job-del.json",
+				Status:        models.ImportJobQueued,
+				DispatchReady: true,
+				Generation:    1,
+			},
+		},
+	}
+	manifestBody, err := json.Marshal(sourceManifest{
+		Songs: []*models.Song{{Artist: "Queen", Title: "Radio Ga Ga", Fingerprint: "fp-1", IsAvailable: true}},
+	})
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
+	s3Fake := &fakeManifestS3{
+		objects:   map[string][]byte{"imports/job-del.json": manifestBody},
+		deleteErr: errors.New("s3 delete throttled"),
+	}
+	runner := &Runner{
+		Books:   books,
+		Imports: imports,
+		Reader:  &fakeCatalogReader{},
+		Builder: Builder{Catalogs: catalogs, Assets: &fakeAssetStore{}, Options: Options{SchemaVersion: 1}},
+	}
+	exec, err := NewInlineExecutor(runner, "test-bucket", s3Fake)
+	if err != nil {
+		t.Fatalf("NewInlineExecutor: %v", err)
+	}
+
+	if err := exec.RunImport(ctx, importjob.Job{
+		ID:          "job-del",
+		ManifestKey: "imports/job-del.json",
+		Generation:  1,
+	}); err != nil {
+		t.Fatalf("expected nil error when only post-publish manifest delete fails, got %v", err)
+	}
+	if catalogs.published["sb-1"] == "" {
+		t.Fatalf("expected catalog to remain published")
+	}
+}
+
+func TestInlineExecutor_RunImport_OversizedManifestFailsJobAndDeletesObject(t *testing.T) {
+	ctx := context.Background()
+	imports := &fakeServiceImportJobStore{
+		jobs: map[string]*models.ImportJob{
+			"job-big": {
+				ID:            "job-big",
+				SongbookID:    "sb-1",
+				ManifestKey:   "imports/job-big.json",
+				Status:        models.ImportJobQueued,
+				DispatchReady: true,
+				Generation:    1,
+			},
+		},
+	}
+	s3Fake := &fakeManifestS3{
+		objects: map[string][]byte{"imports/job-big.json": []byte(strings.Repeat("a", 128))},
+	}
+	runner := &Runner{
+		Imports: imports,
+		Reader:  &fakeCatalogReader{},
+		Builder: Builder{Catalogs: newFakeCatalogStore(), Assets: &fakeAssetStore{}, Options: Options{SchemaVersion: 1}},
+	}
+	exec, err := NewInlineExecutor(runner, "test-bucket", s3Fake)
+	if err != nil {
+		t.Fatalf("NewInlineExecutor: %v", err)
+	}
+	exec.MaxManifestBytes = 64
+
+	if err := exec.RunImport(ctx, importjob.Job{
+		ID:          "job-big",
+		ManifestKey: "imports/job-big.json",
+		Generation:  1,
+	}); err != nil {
+		t.Fatalf("expected nil after rejecting oversized manifest, got %v", err)
+	}
+	job := imports.jobs["job-big"]
+	if job.Status != models.ImportJobFailed || job.Error != oversizedManifestReason {
+		t.Fatalf("expected failed oversized job, got status=%q error=%q", job.Status, job.Error)
+	}
+	if len(s3Fake.deleted) != 1 || s3Fake.deleted[0] != "imports/job-big.json" {
+		t.Fatalf("expected oversized manifest deletion, got %v", s3Fake.deleted)
 	}
 }

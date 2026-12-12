@@ -332,7 +332,9 @@ func registerHealthAndAuthRoutes(
 }
 
 func registerOpenKJRoutes(mux *http.ServeMux, openkjHandler *handlers.OpenKJHandler) {
-	// OpenKJ Request-Server Compatibility Adapter
+	// OpenKJ Request-Server Compatibility Adapter. Only /api/* reaches the API
+	// through CloudFront; /api/v1/openkj is the URL the app and Help Center
+	// give hosts, and /api/openkj keeps older copied URLs working.
 	mux.HandleFunc("GET /api/v1/openkj/api.php", openkjHandler.HandleAction)
 	mux.HandleFunc("POST /api/v1/openkj/api.php", openkjHandler.HandleAction)
 	mux.HandleFunc("GET /api/v1/openkj", openkjHandler.HandleAction)
@@ -341,8 +343,6 @@ func registerOpenKJRoutes(mux *http.ServeMux, openkjHandler *handlers.OpenKJHand
 	mux.HandleFunc("POST /api/openkj/api.php", openkjHandler.HandleAction)
 	mux.HandleFunc("GET /api/openkj", openkjHandler.HandleAction)
 	mux.HandleFunc("POST /api/openkj", openkjHandler.HandleAction)
-	mux.HandleFunc("GET /openkj/api.php", openkjHandler.HandleAction)
-	mux.HandleFunc("POST /openkj/api.php", openkjHandler.HandleAction)
 }
 
 func registerReferenceRoutes(mux *http.ServeMux, referenceStore reference.Store) {

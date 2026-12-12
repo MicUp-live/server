@@ -88,3 +88,18 @@ func TestRouterRejectsDisallowedCORSOrigin(t *testing.T) {
 		t.Fatalf("disallowed origin received allow origin: %q", response.Header().Get("Access-Control-Allow-Origin"))
 	}
 }
+
+func TestRouterDropsRootOpenKJAlias(t *testing.T) {
+	// CloudFront sends /openkj/* to S3, so the root alias was only reachable on
+	// the execute-api hostname.
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		request := httptest.NewRequest(method, "/openkj/api.php?action=getserial", nil)
+		response := httptest.NewRecorder()
+
+		newRouterForTest(t).ServeHTTP(response, request)
+
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("%s /openkj/api.php status = %d; want %d", method, response.Code, http.StatusNotFound)
+		}
+	}
+}

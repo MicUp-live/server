@@ -66,6 +66,13 @@ class GuardTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("STATEFUL replace aws_sqs_queue.import_jobs", result.stdout)
 
+    def test_replace_origin_verify_store_is_blocked(self) -> None:
+        # A new KeyValueStore starts without the origin-verify key, which in
+        # enforce mode rejects every API request.
+        result = run_guard([change("aws_cloudfront_key_value_store.origin_verify", ["delete", "create"])])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("STATEFUL replace aws_cloudfront_key_value_store.origin_verify", result.stdout)
+
     def test_prefix_families_are_stateful(self) -> None:
         result = run_guard([change("aws_kms_key.main", ["delete"])])
         self.assertEqual(result.returncode, 1)

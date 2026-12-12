@@ -148,33 +148,50 @@ func (s *Store) CreateUser(ctx context.Context, user *models.User) error {
 	})
 }
 
-func (s *Store) updateUserRecord(ctx context.Context, userID, oldEmail string, checkOldEmail bool, user *models.User, op, staleMsg string) error {
-	return s.updateUserRecordAtEpoch(ctx, userID, oldEmail, checkOldEmail, user.AuthEpoch, user, op, staleMsg)
+// userRecordUpdate describes a conditional write of a user row. The row is
+// written only while its stored auth_epoch equals expectedEpoch; an
+// expectedEpoch different from user.AuthEpoch rotates the epoch. When
+// checkOldEmail is set, the row must also still hold oldEmail.
+type userRecordUpdate struct {
+	userID        string
+	oldEmail      string
+	checkOldEmail bool
+	expectedEpoch string
+	user          *models.User
+	op            string
+	staleMsg      string
 }
 
-// updateUserRecordAtEpoch writes user while the stored epoch equals expectedEpoch.
-// Passing an expectedEpoch different from user.AuthEpoch rotates the epoch.
-func (s *Store) updateUserRecordAtEpoch(ctx context.Context, userID, oldEmail string, checkOldEmail bool, expectedEpoch string, user *models.User, op, staleMsg string) error {
+func (s *Store) updateUserRecord(ctx context.Context, upd userRecordUpdate) error {
+	upd.expectedEpoch = upd.user.AuthEpoch
+	return s.updateUserRecordAtEpoch(ctx, upd)
+}
+
+// updateUserRecordAtEpoch writes upd.user while the stored epoch equals
+// upd.expectedEpoch. Passing an expectedEpoch different from user.AuthEpoch
+// rotates the epoch.
+func (s *Store) updateUserRecordAtEpoch(ctx context.Context, upd userRecordUpdate) error {
+	user := upd.user
 	return s.withTx(ctx, func(tx pgx.Tx) error {
 		query := `UPDATE users SET email = $1, display_name = $2, avatar_url = $3, password_hash = $4,
 			auth_epoch = $5, is_host = $6, email_verified = $7, updated_at = $8
 			WHERE id = $9 AND deleting = FALSE AND auth_epoch = $10`
 		args := []any{
 			normalizedEmail(user.Email), user.DisplayName, user.AvatarURL, user.PasswordHash,
-			user.AuthEpoch, user.IsHost, user.EmailVerified, user.UpdatedAt, userID, expectedEpoch,
+			user.AuthEpoch, user.IsHost, user.EmailVerified, user.UpdatedAt, upd.userID, upd.expectedEpoch,
 		}
-		if checkOldEmail {
+		if upd.checkOldEmail {
 			query += ` AND email = $11`
-			args = append(args, oldEmail)
+			args = append(args, upd.oldEmail)
 		}
 		tag, err := tx.Exec(ctx, query, args...)
 		if err != nil {
-			return fmt.Errorf("%s: %w", op, err)
+			return fmt.Errorf("%s: %w", upd.op, err)
 		}
 		if tag.RowsAffected() > 0 {
 			return nil
 		}
-		return classifyUserMutationFailure(ctx, tx, userID, op, staleMsg)
+		return classifyUserMutationFailure(ctx, tx, upd.userID, upd.op, upd.staleMsg)
 	})
 }
 
@@ -184,7 +201,7 @@ func (s *Store) UpdateUser(ctx context.Context, user *models.User) error {
 		return store.ErrAccountDeleting
 	}
 	user.UpdatedAt = s.currentTime()
-	return s.updateUserRecord(ctx, user.ID, "", false, user, "update user", "auth epoch conflict")
+	return s.updateUserRecord(ctx, userRecordUpdate{userID: user.ID, user: user, op: "update user", staleMsg: "auth epoch conflict"})
 }
 
 // ChangeUserEmail transactionally updates the user's email while ensuring no other
@@ -198,9 +215,9 @@ func (s *Store) ChangeUserEmail(ctx context.Context, userID, oldEmail, newEmail 
 	user.UpdatedAt = s.currentTime()
 	user.Email = normNew
 	if normOld == normNew {
-		return s.updateUserRecord(ctx, userID, "", false, user, "update user", "auth epoch conflict")
+		return s.updateUserRecord(ctx, userRecordUpdate{userID: userID, user: user, op: "update user", staleMsg: "auth epoch conflict"})
 	}
-	return s.updateUserRecord(ctx, userID, normOld, true, user, "change user email", "stale email or auth epoch")
+	return s.updateUserRecord(ctx, userRecordUpdate{userID: userID, oldEmail: normOld, checkOldEmail: true, user: user, op: "change user email", staleMsg: "stale email or auth epoch"})
 }
 
 // ChangeUserCredentials replaces email and/or password and rotates auth_epoch
@@ -219,8 +236,11 @@ func (s *Store) ChangeUserCredentials(ctx context.Context, change store.Credenti
 	}
 	user.UpdatedAt = s.currentTime()
 	user.Email = normalizedEmail(user.Email)
-	err := s.updateUserRecordAtEpoch(ctx, change.UserID, normalizedEmail(change.ExpectedEmail), true,
-		change.ExpectedAuthEpoch, user, "change user credentials", "stale email or auth epoch")
+	err := s.updateUserRecordAtEpoch(ctx, userRecordUpdate{
+		userID: change.UserID, oldEmail: normalizedEmail(change.ExpectedEmail), checkOldEmail: true,
+		expectedEpoch: change.ExpectedAuthEpoch, user: user,
+		op: "change user credentials", staleMsg: "stale email or auth epoch",
+	})
 	if errors.Is(err, errStaleUserRecord) {
 		return fmt.Errorf("%w: %w", store.ErrCredentialChangeConflict, err)
 	}

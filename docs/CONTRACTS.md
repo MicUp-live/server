@@ -160,7 +160,10 @@ restart stays unavailable and can resume. Waiting requests become `archived`,
 not `completed` (an intentional H2 status addition), and finalization opens a
 new show session at round 1. Earlier sessions stay stored until retention but
 never feed placement, turn counts, singer limits, or listed queue/history.
-Non-clearing restart keeps the session. Reopening requires authoritative empty-state checks
+Non-clearing restart keeps the session. Retention is enforced by the hourly
+expired-row sweep (`SweepExpiredRows`): only ended shows that are not
+restarting or detaching are claimed with the deletion barrier and deleted in
+500-row batches. A budget stop reports `complete=false` and the next run resumes. Reopening requires authoritative empty-state checks
 and a conditional finalization. Retrying retention after partial failure must
 not extend the original ended-at/deadline, recreate deleted requests, or apply
 stale expiry to an active/resuming show. Errors propagate to callers.

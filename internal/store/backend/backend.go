@@ -28,6 +28,7 @@ type Store interface {
 	store.RequestStore
 	store.SongbookAccessStore
 	store.RateLimitStore
+	store.ExpiredRowSweeper
 	ListCatalogVersions(ctx context.Context) ([]*models.CatalogVersion, error)
 	Close() error
 }

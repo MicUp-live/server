@@ -18,7 +18,21 @@ import (
 )
 
 type fakeS3Reader struct {
-	objects map[string][]byte
+	objects   map[string][]byte
+	deleted   map[string]bool
+	deleteErr error
+}
+
+func (f *fakeS3Reader) DeleteObject(_ context.Context, params *s3.DeleteObjectInput, _ ...func(*s3.Options)) (*s3.DeleteObjectOutput, error) {
+	if f.deleteErr != nil {
+		return nil, f.deleteErr
+	}
+	if f.deleted == nil {
+		f.deleted = map[string]bool{}
+	}
+	f.deleted[*params.Key] = true
+	delete(f.objects, *params.Key)
+	return &s3.DeleteObjectOutput{}, nil
 }
 
 func (f *fakeS3Reader) GetObject(_ context.Context, params *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
@@ -42,7 +56,8 @@ func (f *fakeJobQueue) Enqueue(_ context.Context, job catalog.BuildJob) error {
 }
 
 type fakeImportStore struct {
-	jobs map[string]*models.ImportJob
+	jobs    map[string]*models.ImportJob
+	failErr error
 }
 
 func (f *fakeImportStore) CreateImportJob(_ context.Context, job *models.ImportJob) error {
@@ -188,6 +203,9 @@ func (f *fakeImportStore) ClaimImportJobProcessing(_ context.Context, jobID stri
 }
 
 func (f *fakeImportStore) FailImportJob(_ context.Context, jobID string, reason string) error {
+	if f.failErr != nil {
+		return f.failErr
+	}
 	j, ok := f.jobs[jobID]
 	if !ok {
 		return os.ErrNotExist
@@ -787,5 +805,71 @@ func TestProcessRecord_TerminalFailedJob_ReturnsNilWithoutEnqueuing(t *testing.T
 	}
 	if len(queue.enqueued) != 0 {
 		t.Fatalf("expected 0 enqueued jobs for terminal failed job, got %d", len(queue.enqueued))
+	}
+}
+
+func TestProcessRecord_MalformedManifest_FailsJobDeletesManifestAndAcks(t *testing.T) {
+	ctx := context.Background()
+	s3c := &fakeS3Reader{objects: map[string][]byte{"imports/job-bad.json": []byte("{\"songs\": [")}}
+	db := &fakeImportStore{jobs: map[string]*models.ImportJob{
+		"job-bad": {ID: "job-bad", SongbookID: "book-1", Status: models.ImportJobQueued, Generation: 1},
+	}}
+	queue := &fakeJobQueue{}
+	recordBody, _ := json.Marshal(importjob.Job{ID: "job-bad", ManifestKey: "imports/job-bad.json", Generation: 1})
+
+	if err := processRecord(ctx, string(recordBody), db, s3c, queue, "test-bucket"); err != nil {
+		t.Fatalf("malformed manifest must be acknowledged (nil), got: %v", err)
+	}
+	job := db.jobs["job-bad"]
+	if job.Status != models.ImportJobFailed || job.Error != "invalid import manifest JSON" {
+		t.Fatalf("job = status %q error %q; want failed with sanitized reason", job.Status, job.Error)
+	}
+	if !s3c.deleted["imports/job-bad.json"] {
+		t.Fatal("expected malformed manifest deleted from S3")
+	}
+	if len(queue.enqueued) != 0 {
+		t.Fatalf("malformed manifest enqueued %d catalog builds; want 0", len(queue.enqueued))
+	}
+}
+
+func TestProcessRecord_MalformedManifest_DeleteFailureStillAcks(t *testing.T) {
+	ctx := context.Background()
+	s3c := &fakeS3Reader{
+		objects:   map[string][]byte{"imports/job-bad-del.json": []byte("not json")},
+		deleteErr: errors.New("s3 delete outage"),
+	}
+	db := &fakeImportStore{jobs: map[string]*models.ImportJob{
+		"job-bad-del": {ID: "job-bad-del", SongbookID: "book-1", Status: models.ImportJobQueued, Generation: 1},
+	}}
+	queue := &fakeJobQueue{}
+	recordBody, _ := json.Marshal(importjob.Job{ID: "job-bad-del", ManifestKey: "imports/job-bad-del.json", Generation: 1})
+
+	if err := processRecord(ctx, string(recordBody), db, s3c, queue, "test-bucket"); err != nil {
+		t.Fatalf("manifest cleanup is best-effort once the job is failed; got: %v", err)
+	}
+	if db.jobs["job-bad-del"].Status != models.ImportJobFailed {
+		t.Fatalf("job status = %q; want failed", db.jobs["job-bad-del"].Status)
+	}
+}
+
+func TestProcessRecord_MalformedManifest_StatusWriteFailureRetries(t *testing.T) {
+	ctx := context.Background()
+	s3c := &fakeS3Reader{objects: map[string][]byte{"imports/job-bad-db.json": []byte("[]")}}
+	failErr := errors.New("db outage")
+	db := &fakeImportStore{
+		jobs: map[string]*models.ImportJob{
+			"job-bad-db": {ID: "job-bad-db", SongbookID: "book-1", Status: models.ImportJobQueued, Generation: 1},
+		},
+		failErr: failErr,
+	}
+	queue := &fakeJobQueue{}
+	recordBody, _ := json.Marshal(importjob.Job{ID: "job-bad-db", ManifestKey: "imports/job-bad-db.json", Generation: 1})
+
+	err := processRecord(ctx, string(recordBody), db, s3c, queue, "test-bucket")
+	if !errors.Is(err, failErr) {
+		t.Fatalf("expected status write error for SQS retry, got: %v", err)
+	}
+	if s3c.deleted["imports/job-bad-db.json"] {
+		t.Fatal("manifest must be kept until the job is durably failed")
 	}
 }

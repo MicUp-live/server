@@ -25,8 +25,7 @@ afterwards only when the merged commits bump the version. Details:
 
 The deploy runs `mise run db:migrate:production` before `tofu apply`, so
 migrations must stay compatible with the code that is still running. That task
-runs `cmd/pg-migrate` using IAM token auth (`STORE_BACKEND=postgres`,
-`POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<endpoint>`, `AWS_REGION=us-east-2`),
+runs `cmd/pg-migrate` using IAM token auth (`POSTGRES_DSQL_MODE=true`, `DSQL_ENDPOINT=<endpoint>`, `AWS_REGION=us-east-2`),
 executing one DDL statement at a time and rewriting index creation to `ASYNC`.
 Applied migrations are tracked in `schema_migrations` (`version`, SHA-256 `checksum`, `applied_at`):
 recorded files are skipped, and a recorded file whose checksum changed fails the deploy before anything

@@ -11,7 +11,6 @@ watchexec = "2.5.1"
 
 [env]
 APP_ENV="development"
-STORE_BACKEND="postgres"
 # Local PostgreSQL host port. Dedicated to MicUp so it never clashes with
 # other projects on 5432. Override by exporting MICUP_PG_PORT in the shell.
 MICUP_PG_PORT = "{{ get_env(name='MICUP_PG_PORT', default='5434') }}"

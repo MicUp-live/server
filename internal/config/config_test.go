@@ -12,7 +12,6 @@ const (
 
 func setTestPostgresEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("STORE_BACKEND", "")
 	t.Setenv("DATABASE_URL", testDatabaseURL)
 	t.Setenv("POSTGRES_DSQL_MODE", "")
 	t.Setenv("DSQL_ENDPOINT", "")
@@ -40,7 +39,7 @@ func TestLoadEnvironmentUsesDevelopmentDefaults(t *testing.T) {
 	if cfg.Environment != Development || cfg.Port != "8080" {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
-	if cfg.StoreBackend != StoreBackendPostgres || cfg.AWSRegion != "us-east-2" {
+	if cfg.AWSRegion != "us-east-2" {
 		t.Fatalf("unexpected persistence/region defaults: %+v", cfg)
 	}
 	if len(cfg.AllowedOrigins) != 2 {
@@ -181,7 +180,7 @@ func TestLoadWorkerEnvironmentDoesNotRequireHTTPSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadWorkerEnvironment failed: %v", err)
 	}
-	if cfg.Environment != Production || cfg.StoreBackend != StoreBackendPostgres || cfg.CatalogBucket != "micup-app-prod" {
+	if cfg.Environment != Production || cfg.CatalogBucket != "micup-app-prod" {
 		t.Fatalf("unexpected worker config: %+v", cfg)
 	}
 
@@ -200,7 +199,6 @@ func TestLoadWorkerEnvironmentDoesNotRequireHTTPSettings(t *testing.T) {
 func TestValidateWorkerRequiresDatabaseOrDSQL(t *testing.T) {
 	t.Setenv("APP_ENV", Development)
 	t.Setenv("AUTH_SECRET", testAuthSecret)
-	t.Setenv("STORE_BACKEND", "")
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("POSTGRES_DSQL_MODE", "")
 	t.Setenv("DSQL_ENDPOINT", "")
@@ -226,8 +224,4 @@ func TestValidateWorkerRequiresDatabaseOrDSQL(t *testing.T) {
 		t.Fatalf("unexpected DSQL config: %+v", cfg)
 	}
 
-	t.Setenv("STORE_BACKEND", "dynamo")
-	if _, err := LoadWorkerEnvironment(); err == nil {
-		t.Fatal("LoadWorkerEnvironment accepted retired STORE_BACKEND=dynamo")
-	}
 }

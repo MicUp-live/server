@@ -19,7 +19,7 @@ import (
 	"micup.live/server/internal/logging"
 	"micup.live/server/internal/reference"
 	"micup.live/server/internal/secrets"
-	"micup.live/server/internal/store/backend"
+	pgstore "micup.live/server/internal/store/postgres"
 )
 
 func main() {
@@ -75,7 +75,7 @@ func loadConfig(ctx context.Context) (config.Config, error) {
 }
 
 func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
-	s, err := backend.Open(context.Background(), cfg, cfg.Environment == config.Development)
+	s, err := openStore(context.Background(), cfg, cfg.Environment == config.Development)
 	if err != nil {
 		return app.Dependencies{}, func() {
 			// No-op cleanup returned when opening the store fails.
@@ -115,6 +115,26 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 	return deps, func() { _ = s.Close() }, nil
 }
 
+func openStore(ctx context.Context, cfg config.Config, ensureDevSchema bool) (*pgstore.Store, error) {
+	s, err := pgstore.New(ctx, pgstore.Config{
+		DSN:          cfg.DatabaseURL,
+		DSQLMode:     cfg.PostgresDSQLMode,
+		DSQLEndpoint: cfg.DSQLEndpoint,
+		DSQLRegion:   cfg.AWSRegion,
+		DSQLUser:     cfg.DSQLUser,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if ensureDevSchema {
+		if err := s.EnsureSchema(ctx); err != nil {
+			_ = s.Close()
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
 func needsAWS(cfg config.Config) bool {
 	return cfg.CatalogBucket != "" || cfg.EmailTransport == "ses"
 }
@@ -152,7 +172,7 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 	return s3Client, emailSender
 }
 
-func buildInlineCatalogExecutor(cfg config.Config, s backend.Store, s3Client *s3.Client) (*catalog.InlineExecutor, error) {
+func buildInlineCatalogExecutor(cfg config.Config, s *pgstore.Store, s3Client *s3.Client) (*catalog.InlineExecutor, error) {
 	if cfg.CatalogBucket == "" || s3Client == nil {
 		return nil, nil
 	}
@@ -187,7 +207,7 @@ func configureCatalog(deps *app.Dependencies, cfg config.Config, s3Client *s3.Cl
 	}
 }
 
-func configureImport(deps *app.Dependencies, cfg config.Config, s backend.Store, s3Client *s3.Client, inlineExec *catalog.InlineExecutor) {
+func configureImport(deps *app.Dependencies, cfg config.Config, s *pgstore.Store, s3Client *s3.Client, inlineExec *catalog.InlineExecutor) {
 	if cfg.CatalogBucket == "" || s3Client == nil {
 		return
 	}

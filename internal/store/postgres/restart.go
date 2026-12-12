@@ -244,7 +244,8 @@ func (s *Store) FinishQueueRestart(ctx context.Context, eventID string, expected
 }
 
 // DetachEventFromSongbook ends and detaches a collaborator's event from a songbook being deleted,
-// preserving event and queue history under the event host's retention policy.
+// preserving event and queue history under the event host's retention policy. The event update
+// commits first; request retention is then applied across every show session in 500-row batches.
 func (s *Store) DetachEventFromSongbook(ctx context.Context, eventID, songbookID, songbookName string, retention time.Duration) (*models.Event, error) {
 	if retention <= 0 {
 		retention = 14 * 24 * time.Hour
@@ -256,9 +257,16 @@ func (s *Store) DetachEventFromSongbook(ctx context.Context, eventID, songbookID
 		if err != nil {
 			return nil, err
 		}
-		if !conflict {
-			return result, nil
+		if conflict {
+			continue
 		}
+		// The event is already ended with its retention stamped, so the request
+		// retention update can run afterwards in DSQL-sized batches. Repeating the
+		// detach after a failure lands here again and resumes that update.
+		if err := s.expireDetachedRequests(ctx, result, songbookID); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 	return nil, fmt.Errorf("detach event %s from songbook %s: exceeded conflict retries", eventID, songbookID)
 }
@@ -336,10 +344,6 @@ func (s *Store) detachEventOnce(ctx context.Context, eventID, songbookID, trimme
 			return nil
 		}
 
-		if _, err := tx.Exec(ctx, `UPDATE event_requests SET expires_at = $1 WHERE event_id = $2`, expiresAt, ev.ID); err != nil {
-			return fmt.Errorf("set retention on detached event %s: %w", ev.ID, err)
-		}
-
 		ev.Status = models.EventStatusEnded
 		ev.SongbookID = ""
 		ev.DetachedSongbookName = trimmedName
@@ -355,4 +359,17 @@ func (s *Store) detachEventOnce(ctx context.Context, eventID, songbookID, trimme
 		return nil
 	})
 	return result, conflict, err
+}
+
+// expireDetachedRequests stamps the detached event's retention deadline on its
+// requests across every show session. It skips an event that is still attached
+// to a songbook, so an event owned through another songbook is left alone.
+func (s *Store) expireDetachedRequests(ctx context.Context, ev *models.Event, songbookID string) error {
+	if ev == nil || ev.SongbookID != "" || ev.Status != models.EventStatusEnded || ev.TTL == 0 {
+		return nil
+	}
+	if err := s.SetRequestsTTLByEvent(ctx, ev.ID, time.Unix(ev.TTL, 0).UTC()); err != nil {
+		return fmt.Errorf("set retention on detached event %s from songbook %s: %w", ev.ID, songbookID, err)
+	}
+	return nil
 }

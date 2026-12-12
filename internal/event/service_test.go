@@ -301,13 +301,20 @@ func (s *restartConflictStore) FinishQueueRestart(_ context.Context, id string, 
 	return nil
 }
 
+// restartRetentionRequestStore lists no requests and accepts retention clears.
+type restartRetentionRequestStore struct{ rotationRequestStore }
+
+func (s *restartRetentionRequestStore) SetRequestsTTLByEvent(context.Context, string, time.Time) error {
+	return nil
+}
+
 func TestRestartEventReloadsAfterBeginConflict(t *testing.T) {
 	ctx := context.Background()
 	events := &restartConflictStore{fakeEventStore: newFakeEventStore()}
 	if err := events.CreateEvent(ctx, &models.Event{ID: "show", Status: models.EventStatusEnded, QueueVersion: 3}); err != nil {
 		t.Fatal(err)
 	}
-	svc := NewService(events, nil, &rotationRequestStore{}, 0)
+	svc := NewService(events, nil, &restartRetentionRequestStore{}, 0)
 	got, err := svc.RestartEvent(ctx, "show", true)
 	if err != nil || got == nil || got.Status != models.EventStatusActive || got.Restarting || events.beginCalls != 2 {
 		t.Fatalf("restart after begin conflict = (event=%+v, error=%v, begins=%d)", got, err, events.beginCalls)

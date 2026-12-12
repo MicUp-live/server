@@ -356,19 +356,10 @@ func (s *Service) VerifyKioskPIN(ctx context.Context, id, rawPIN string) (PINVer
 	return PINResultSuccess, nil
 }
 
-// DeleteEvent deletes an event and all associated singer requests.
+// DeleteEvent deletes an event and all associated singer requests. The event
+// store removes the requests itself in DSQL-sized batches, across every show
+// session, so no per-request deletes run here.
 func (s *Service) DeleteEvent(ctx context.Context, id string) error {
-	if s.Requests != nil {
-		requests, err := s.Requests.ListRequestsByEvent(ctx, id)
-		if err != nil {
-			return err
-		}
-		for _, req := range requests {
-			if err := s.Requests.DeleteRequest(ctx, req.ID); err != nil {
-				return err
-			}
-		}
-	}
 	if s.Events != nil {
 		return s.Events.DeleteEvent(ctx, id)
 	}

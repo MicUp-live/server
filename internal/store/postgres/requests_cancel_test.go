@@ -6,6 +6,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
 )
@@ -68,8 +70,12 @@ func TestCancelRequestBySingerGuardsStatusAtCommit(t *testing.T) {
 			continue
 		}
 		before := version()
-		if err := s.CancelRequestBySinger(ctx, ev.ID, req.ID); !errors.Is(err, store.ErrRequestAlreadyCalled) {
-			t.Fatalf("cancel %s: got %v, want ErrRequestAlreadyCalled", req.Status, err)
+		want := os.ErrNotExist
+		if req.Status == models.StatusUpNext {
+			want = store.ErrRequestAlreadyCalled
+		}
+		if err := s.CancelRequestBySinger(ctx, ev.ID, req.ID); !errors.Is(err, want) {
+			t.Fatalf("cancel %s: got %v, want %v", req.Status, err, want)
 		}
 		got, _ := s.GetRequest(ctx, req.ID)
 		if got.Status != req.Status || version() != before {
@@ -82,5 +88,44 @@ func TestCancelRequestBySingerGuardsStatusAtCommit(t *testing.T) {
 	}
 	if err := s.CancelRequestBySinger(ctx, ev.ID, "missing"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing cancel: got %v, want os.ErrNotExist", err)
+	}
+}
+
+func TestClassifySingerCancelMissMatchesQueueService(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+	owner := createTestUser(t, s, "cancel-miss@example.com", true, true)
+	sb := createTestSongbook(t, s, owner.ID, "", false)
+	ev := createTestEvent(t, s, owner.ID, sb.ID, "CNMS")
+
+	for _, tc := range []struct {
+		status models.RequestStatus
+		want   error
+	}{
+		{models.StatusUpNext, store.ErrRequestAlreadyCalled},
+		{models.StatusCompleted, os.ErrNotExist},
+		{models.StatusRejected, os.ErrNotExist},
+		{models.StatusCancelled, os.ErrNotExist},
+		{models.StatusArchived, os.ErrNotExist},
+	} {
+		r := makeTestRequest(ev.ID, sb.ID, string(tc.status), "Song "+string(tc.status), 1, computeRequestRank(1, 0))
+		r.Status = tc.status
+		if err := s.CreateRequest(ctx, r); err != nil {
+			t.Fatalf("CreateRequest %s: %v", tc.status, err)
+		}
+		// Simulate a concurrent change after the singer's read: classify the miss directly.
+		var got error
+		if err := s.withTx(ctx, func(tx pgx.Tx) error {
+			got = classifySingerCancelMissTx(ctx, tx, ev.ID, r.ID)
+			return nil
+		}); err != nil {
+			t.Fatalf("classify %s: %v", tc.status, err)
+		}
+		if !errors.Is(got, tc.want) {
+			t.Fatalf("classify miss on %s: got %v, want %v", tc.status, got, tc.want)
+		}
+		if err := s.CancelRequestBySinger(ctx, ev.ID, r.ID); !errors.Is(err, tc.want) {
+			t.Fatalf("cancel miss on %s: got %v, want %v", tc.status, err, tc.want)
+		}
 	}
 }

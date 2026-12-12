@@ -51,6 +51,33 @@ verified must prevent a later login metadata write from restoring it.
 sign count) and a non-deleting owner. See `TestPasskeysAndWebAuthnSessions` in
 [PostgreSQL store tests](../internal/store/postgres/postgres_test.go) and
 [auth and passkey router contract tests](../internal/app/auth_contract_test.go).
+Passkey ceremonies carry their ID only in the `X-Session-ID` header. A
+registration ceremony started while signed in records the user and its
+`auth_epoch`; `register-verify` attaches the passkey only when the same caller
+presents a bearer token at that epoch, and it returns `{registered, passkey}`
+without minting a session (sign-up ceremonies still create the account and
+issue one). Email-directed `login-options` answers unknown emails and accounts
+without passkeys with the same 401 body, and registration failures return a
+generic message. See `passkey_security_test.go` in
+[handler tests](../internal/handlers/passkey_security_test.go).
+Changing the email or password through `PATCH /api/v1/auth/me` requires
+re-authentication (`current_password`, or a five-minute `reauth_token` from
+`POST /api/v1/auth/reauth/passkey/verify` bound to the caller and epoch;
+otherwise 403 `reauth_required`). `ChangeUserCredentials` commits the change and
+a new `auth_epoch` in one conditional update (`WHERE id, email, auth_epoch match
+AND deleting = FALSE`), revoking every access token and refresh session; the
+caller receives a fresh session. A concurrent epoch change returns 409. See
+`TestChangeUserCredentialsRotatesEpochAndRevokesSessions` in
+[credential store tests](../internal/store/postgres/credentials_test.go),
+[profile handler tests](../internal/handlers/auth_profile_test.go), and
+`TestRouterAuthSessionsProfileAndPasswords_Postgres`.
+Every signed token family uses its own HKDF-SHA256 subkey of `AUTH_SECRET`
+(`internal/tokenkey`): access, deletion recovery, email verification, password
+reset, re-authentication, singer cancel, and singer edit. A token never verifies
+outside its family, and a missing or short secret signs and verifies nothing.
+See [tokenkey tests](../internal/tokenkey/tokenkey_test.go),
+[queue token tests](../internal/queue/tokens_test.go), and
+[auth token tests](../internal/handlers/auth_tokens_test.go).
 Password-reset authorization is consumed with password replacement in one
 conditional user update. Success invalidates earlier reset links and bearer
 access/refresh sessions, including tokens without an epoch on legacy accounts.

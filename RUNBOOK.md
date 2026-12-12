@@ -50,7 +50,7 @@ with `ssm:GetParameter` on cold start and keeps them in memory only.
 
 | Secret | Parameter | Read by |
 | --- | --- | --- |
-| `AUTH_SECRET` (signs sessions, cancel/edit, verification, and reset tokens) | `/micup/production/auth-secret` (`AUTH_SECRET_PARAM`) | API Lambda (`main.go`) |
+| `AUTH_SECRET` (root key: HKDF-SHA256 subkeys sign sessions, deletion recovery, re-auth, cancel/edit, verification, and reset tokens; see [Token signing keys](#token-signing-keys-tasks-l1)) | `/micup/production/auth-secret` (`AUTH_SECRET_PARAM`) | API Lambda (`main.go`) |
 | Origin verify (`X-Origin-Verify`, proves an API request came through CloudFront) | `/micup/production/origin-verify` (`ORIGIN_VERIFY_PARAM`) | API Lambda; CloudFront function `micup-production-api-origin-verify` reads its copy from KeyValueStore `micup-production-origin-verify` |
 
 Manage them with your administrator AWS credentials. No task prints a value;
@@ -394,8 +394,9 @@ bucketed per `/64`.
 | `join` | `GET /api/v1/join/{code}` | 60/min | client |
 | `request` | `POST /api/v1/events/{id}/requests`, `PATCH /api/v1/events/{id}/requests/{requestID}/song` | 12/min (`PUBLIC_REQUEST_LIMIT_PER_MINUTE`) | event + client |
 | `kiosk-pin` | `POST /api/v1/events/{id}/kiosk/verify-pin` | 10/min | event (all clients) |
+| `account` | `PATCH /api/v1/auth/me`, `POST /api/v1/auth/reauth/passkey/options` and `verify` | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | signed-in user |
 
-`me`, `logout`, favorites, and queue polling are not rate limited.
+`GET /api/v1/auth/me`, `logout`, favorites, and queue polling are not rate limited.
 
 ### Investigating HTTP 429 (Too Many Requests)
 
@@ -427,6 +428,40 @@ report mode logs missing scopes without including tokens or key prefixes and
 preserves access. Pre-A6 records without a scope-version marker (including
 empty-scope records) are grandfathered with full access so they can be migrated
 deliberately.
+
+## Token signing keys (TASKS L1)
+
+`AUTH_SECRET` never signs anything directly. `internal/tokenkey` derives one
+HKDF-SHA256 subkey per token family (info labels `micup.live/token/<family>/v1`:
+access, deletion-recovery, email-verification, password-reset, reauth,
+queue-cancel, queue-edit), so a token for one purpose cannot verify as another.
+A missing or short secret fails closed: `NewAuthHandler` refuses to start, and
+queue tokens are neither issued nor accepted. The hardcoded queue fallback
+secret is gone.
+
+Rollout of the subkeys (TASKS R5) needs no secret change:
+
+- Access tokens (15 minutes) signed with the raw secret stop verifying at
+  deploy. The SPA's next API call gets a 401, refreshes with its `micup_refresh`
+  cookie (refresh tokens are opaque random values, unaffected), and retries.
+  Player connections that pasted an access token reconnect.
+- Singer cancel/edit tokens, email-verification links, password-reset links,
+  and deletion-recovery tokens signed with the raw secret keep verifying until
+  `tokenkey.LegacyAcceptedUntil` (2027-01-15 UTC). New tokens always use the
+  subkeys. Remove the legacy path after that date (TASKS R5 follow-up).
+- Rotating `AUTH_SECRET` still invalidates every token family at once.
+
+## Credential changes (TASKS M3)
+
+`PATCH /api/v1/auth/me` with a new email or password needs re-authentication:
+`current_password`, or a `reauth_token` from `POST /api/v1/auth/reauth/passkey/options`
+then `verify` (the only option for passkey-only accounts). Without it the API
+returns 403 with `code: "reauth_required"` and logs `credential change refused`.
+A successful change rotates `auth_epoch`, which signs out every other device
+and refresh token, and re-issues the caller's session (logged as `credentials
+changed; other sessions revoked`). Display name, avatar, and host-mode edits
+need no proof and keep sessions. An account with neither a password nor a
+passkey sets a password through "Forgot password".
 
 ## Password-reset authentication epochs
 

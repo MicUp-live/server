@@ -31,15 +31,15 @@
     },
     "internal/handlers/auth.go": {
       "category": "backend_adapter",
-      "measured_lines": 788,
-      "max_lines": 788,
+      "measured_lines": 527,
+      "max_lines": 540,
       "owner": "internal/handlers + internal/auth maintainers",
-      "rationale": "Authentication HTTP adapter covering registration, login, refresh, verification, profile updates, and password reset endpoints."
+      "rationale": "Authentication HTTP adapter covering registration, login, refresh, verification, deletion auth, and password reset endpoints (profile and credential changes live in auth_profile.go and token signing in auth_tokens.go since R5)."
     },
     "internal/handlers/passkey.go": {
       "category": "backend_adapter",
-      "measured_lines": 716,
-      "max_lines": 716,
+      "measured_lines": 639,
+      "max_lines": 650,
       "owner": "internal/handlers + internal/auth maintainers",
       "rationale": "WebAuthn/FIDO2 passkey registration and login transport ceremony adapter."
     },

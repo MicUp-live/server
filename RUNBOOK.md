@@ -363,8 +363,8 @@ repeat the smoke tests and confirm the following responses.
 | `GET /api/v1/events/example/requests` without credentials | Application 401 |
 | `GET /api/v1/.env` | API Gateway 404 with JSON `{"message":"Not Found"}` |
 
-Check `/healthz` and the legacy `/openkj/api.php` alias directly against the
-API Gateway endpoint. The stage itself keeps the name `$default` throughout.
+Check `/healthz` directly against the API Gateway endpoint (it stays open in
+origin-verify enforce mode). The stage itself keeps the name `$default` throughout.
 
 If the cutover needs to be rolled back, use the previous infrastructure
 revision to plan and apply only `aws_apigatewayv2_route.default`, then verify

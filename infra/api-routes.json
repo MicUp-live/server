@@ -43,7 +43,6 @@
   "GET /api/v1/songbooks/{id}/songs",
   "GET /api/v1/songbooks/{id}/songs/{songID}",
   "GET /healthz",
-  "GET /openkj/api.php",
   "PATCH /api/v1/auth/me",
   "PATCH /api/v1/events/{id}",
   "PATCH /api/v1/events/{id}/requests/{requestID}",
@@ -88,6 +87,5 @@
   "POST /api/v1/songbooks/{id}/songs",
   "POST /api/v1/songbooks/{id}/songs/batch-delete",
   "POST /api/v1/songbooks/{id}/songs/clear",
-  "POST /openkj/api.php",
   "PUT /api/v1/auth/favorites"
 ]

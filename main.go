@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -19,7 +20,6 @@ import (
 	"micup.live/server/internal/logging"
 	"micup.live/server/internal/reference"
 	"micup.live/server/internal/secrets"
-	"micup.live/server/internal/store"
 	"micup.live/server/internal/store/backend"
 )
 
@@ -109,12 +109,18 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 		SongbookAccess: s,
 		EmailSender:    emailSender,
 	}
-	if err := configureCatalog(&deps, cfg, s3Client, sqsClient); err != nil {
+	inlineExec, err := buildInlineCatalogExecutor(cfg, s, s3Client)
+	if err != nil {
+		return app.Dependencies{}, func() {
+			// No-op cleanup returned when inline catalog setup fails.
+		}, err
+	}
+	if err := configureCatalog(&deps, cfg, s3Client, sqsClient, inlineExec); err != nil {
 		return app.Dependencies{}, func() {
 			// No-op cleanup returned when catalog configuration fails.
 		}, err
 	}
-	configureImport(&deps, cfg, s, s3Client, sqsClient)
+	configureImport(&deps, cfg, s, s3Client, sqsClient, inlineExec)
 
 	return deps, func() { _ = s.Close() }, nil
 }
@@ -169,30 +175,66 @@ func configureAWS(cfg config.Config, referenceStore *reference.HybridStore) (*s3
 	return s3Client, sqsClient, emailSender, nil
 }
 
-func configureCatalog(deps *app.Dependencies, cfg config.Config, s3Client *s3.Client, sqsClient *sqs.Client) error {
-	if cfg.CatalogBuildQueueURL == "" {
-		return nil
+func buildInlineCatalogExecutor(cfg config.Config, s backend.Store, s3Client *s3.Client) (*catalog.InlineExecutor, error) {
+	if cfg.CatalogBucket == "" || s3Client == nil {
+		return nil, nil
 	}
-	catalogJobs, err := catalog.NewSQSJobQueue(cfg.CatalogBuildQueueURL, sqsClient)
+	if cfg.CatalogBuildQueueURL != "" && cfg.ImportJobQueueURL != "" {
+		return nil, nil
+	}
+	assets, err := catalog.NewS3AssetStore(cfg.CatalogBucket, s3Client)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	deps.CatalogJobs = catalogJobs
+	runner := &catalog.Runner{
+		Books:   s,
+		Changes: s,
+		Imports: s,
+		Reader:  &catalog.S3CatalogReader{Bucket: cfg.CatalogBucket, Client: s3Client},
+		// Bound inline wait below API Gateway's 29s integration timeout.
+		Builder: catalog.Builder{
+			Catalogs:        s,
+			Assets:          assets,
+			Options:         catalog.Options{SchemaVersion: 1},
+			LeaseDuration:   2 * time.Minute,
+			MaxWaitDuration: 15 * time.Second,
+			PollInterval:    250 * time.Millisecond,
+		},
+	}
+	return catalog.NewInlineExecutor(runner, cfg.CatalogBucket, s3Client)
+}
+
+func configureCatalog(deps *app.Dependencies, cfg config.Config, s3Client *s3.Client, sqsClient *sqs.Client, inlineExec *catalog.InlineExecutor) error {
 	if cfg.CatalogBucket != "" && s3Client != nil {
 		deps.CatalogReader = &catalog.S3CatalogReader{Bucket: cfg.CatalogBucket, Client: s3Client}
+	}
+	if cfg.CatalogBuildQueueURL != "" {
+		catalogJobs, err := catalog.NewSQSJobQueue(cfg.CatalogBuildQueueURL, sqsClient)
+		if err != nil {
+			return err
+		}
+		deps.CatalogJobs = catalogJobs
+		return nil
+	}
+	if inlineExec != nil {
+		deps.CatalogJobs = inlineExec.BuildQueue()
 	}
 	return nil
 }
 
-func configureImport(deps *app.Dependencies, cfg config.Config, importJobs store.ImportJobStore, s3Client *s3.Client, sqsClient *sqs.Client) {
-	if cfg.ImportJobQueueURL == "" || cfg.CatalogBucket == "" {
+func configureImport(deps *app.Dependencies, cfg config.Config, s backend.Store, s3Client *s3.Client, sqsClient *sqs.Client, inlineExec *catalog.InlineExecutor) {
+	if cfg.CatalogBucket == "" || s3Client == nil {
 		return
 	}
-	deps.ImportQueue = &importjob.Queue{URL: cfg.ImportJobQueueURL, Client: sqsClient}
+	if cfg.ImportJobQueueURL != "" {
+		deps.ImportQueue = &importjob.Queue{URL: cfg.ImportJobQueueURL, Client: sqsClient}
+	} else if inlineExec != nil {
+		deps.ImportQueue = inlineExec.ImportQueue()
+	}
 	deps.ManifestWriter = &importjob.ManifestWriter{
 		Bucket:    cfg.CatalogBucket,
 		Client:    s3Client,
 		Presigner: s3.NewPresignClient(s3Client),
 	}
-	deps.ImportJobs = importJobs
+	deps.ImportJobs = s
 }

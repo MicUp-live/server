@@ -221,6 +221,7 @@ func (s *Service) UpdateSong(ctx context.Context, songbookID, songID string, req
 	if err = s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: song.SongbookID, SongID: song.ID, Song: song}); err != nil {
 		return nil, err
 	}
+	s.triggerCompaction(ctx, songbookID)
 	return song, nil
 }
 
@@ -233,7 +234,11 @@ func (s *Service) DeleteSong(ctx context.Context, songbookID, songID string) err
 	if err != nil {
 		return err
 	}
-	return s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: song.SongbookID, SongID: song.ID, Deleted: true})
+	if err := s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: song.SongbookID, SongID: song.ID, Deleted: true}); err != nil {
+		return err
+	}
+	s.triggerCompaction(ctx, songbookID)
+	return nil
 }
 
 // BatchDeleteSongs deletes multiple songs from a songbook, loading pending
@@ -255,6 +260,9 @@ func (s *Service) BatchDeleteSongs(ctx context.Context, songbookID string, songI
 		}
 		deletedCount++
 	}
+	if deletedCount > 0 {
+		s.triggerCompaction(ctx, songbookID)
+	}
 	return deletedCount, nil
 }
 
@@ -263,7 +271,11 @@ func (s *Service) ClearSongs(ctx context.Context, songbookID string) error {
 	if s.CatalogChanges == nil {
 		return ErrServiceUnavailable
 	}
-	return s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: songbookID, SongID: models.CatalogClearSongID, Clear: true})
+	if err := s.CatalogChanges.PutCatalogChange(ctx, &models.CatalogChange{SongbookID: songbookID, SongID: models.CatalogClearSongID, Clear: true}); err != nil {
+		return err
+	}
+	s.triggerCompaction(ctx, songbookID)
+	return nil
 }
 
 func (s *Service) resolvePublicSongbook(ctx context.Context, identifier, eventRef string) (*models.Songbook, error) {
@@ -424,6 +436,10 @@ func (s *Service) CreateImportJob(ctx context.Context, songbookID string, songs 
 		job.Status = models.ImportJobQueued
 		job.DispatchClaimToken = ""
 		job.DispatchClaimExpiresAt = nil
+		return job, nil
+	}
+	if latest, getErr := s.ImportJobs.GetImportJob(ctx, jobID); getErr == nil && latest != nil {
+		return latest, nil
 	}
 	return job, nil
 }

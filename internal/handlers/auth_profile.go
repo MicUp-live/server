@@ -52,6 +52,11 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Email != nil && !validProfileEmail(normalizeEmail(*req.Email)) {
+		writeAuthError(w, http.StatusBadRequest, "Please enter a valid email address.")
+		return
+	}
+
 	updatedUser := *user
 	emailChanged := applyProfileUpdates(&updatedUser, user.Email, req)
 	passwordChanged := req.Password != nil && strings.TrimSpace(*req.Password) != ""
@@ -71,6 +76,12 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 	logging.FromContext(r.Context()).Info("profile updated", "category", "auth", "user_id", updatedUser.ID, "is_host", updatedUser.IsHost)
 	writeAuthJSON(w, http.StatusOK, &updatedUser)
+}
+
+// validProfileEmail accepts a normalized address with a non-empty local part and domain.
+func validProfileEmail(email string) bool {
+	at := strings.Index(email, "@")
+	return at > 0 && at < len(email)-1 && !strings.ContainsAny(email, " \t\r\n")
 }
 
 func applyProfileUpdates(updated *models.User, currentEmail string, req updateProfileRequest) bool {
@@ -137,7 +148,7 @@ func (h *AuthHandler) changeCredentials(w http.ResponseWriter, r *http.Request, 
 		User:              updated,
 	}); err != nil {
 		logging.FromContext(ctx).Error("failed changing credentials", "category", "auth", "user_id", current.ID, "error", err)
-		writeCredentialChangeError(w, err, emailChanged)
+		writeCredentialChangeError(w, err)
 		return
 	}
 	logging.FromContext(ctx).Info("credentials changed; other sessions revoked", "category", "auth", "user_id", current.ID,
@@ -168,13 +179,13 @@ func (h *AuthHandler) reauthFailure(user *models.User, req updateProfileRequest)
 	return errReauthRequired
 }
 
-func writeCredentialChangeError(w http.ResponseWriter, err error, emailChanged bool) {
+func writeCredentialChangeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrAccountDeleting):
 		writeAuthError(w, http.StatusUnauthorized, errInvalidAccessToken)
 	case errors.Is(err, store.ErrCredentialChangeConflict):
 		writeAuthError(w, http.StatusConflict, "Your account changed while saving. Sign in again and retry.")
-	case emailChanged:
+	case errors.Is(err, store.ErrEmailExists):
 		writeAuthError(w, http.StatusConflict, "an account with this email already exists")
 	default:
 		writeAuthError(w, http.StatusInternalServerError, errUpdateProfile)

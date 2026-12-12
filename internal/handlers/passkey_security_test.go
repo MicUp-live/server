@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -189,5 +190,41 @@ func TestLoginOptionsUnknownEmailAndNoPasskeysAreIndistinguishable(t *testing.T)
 	h.passDB.creds[noPasskeys.ID] = []*models.PasskeyCredential{{ID: base64.RawURLEncoding.EncodeToString([]byte("cred-1")), UserID: noPasskeys.ID, PublicKey: []byte{1}}}
 	if rec := serve(t, h.passkeys.LoginOptions, http.MethodPost, "/api/v1/auth/passkey/login-options", map[string]any{"email": "bob@example.com"}); rec.Code != http.StatusOK {
 		t.Fatalf("login-options with a passkey = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRegisterVerifyRejectsCeremonyWithoutRegisterPurpose(t *testing.T) {
+	alice := testUser(t, "alice", "alice@example.com", "", "epoch-1")
+	h := newPasskeyHarness(t, alice)
+
+	for _, purpose := range []string{"", passkeyReauthPurpose, "login"} {
+		sessionID := h.startAttach(alice)
+		session := h.passDB.sessions[sessionID]
+		var meta map[string]any
+		if err := json.Unmarshal(session.SessionData, &meta); err != nil {
+			t.Fatal(err)
+		}
+		if meta["purpose"] != passkeyRegisterPurpose {
+			t.Fatalf("register-options stored purpose %v; want %q", meta["purpose"], passkeyRegisterPurpose)
+		}
+		if purpose == "" {
+			delete(meta, "purpose")
+		} else {
+			meta["purpose"] = purpose
+		}
+		raw, err := json.Marshal(meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		session.SessionData = raw
+		if code, body, cookie := h.verifyRegistration(sessionID, h.bearer(alice)); code != http.StatusBadRequest || cookie {
+			t.Errorf("register-verify with purpose %q = %d (cookie=%v): %s; want 400", purpose, code, cookie, body)
+		}
+	}
+	if h.passDB.saved != 0 {
+		t.Fatal("a ceremony with the wrong purpose stored a passkey")
+	}
+	if code, body, _ := h.verifyRegistration(h.startAttach(alice), h.bearer(alice)); code != http.StatusOK {
+		t.Fatalf("register-verify with the register purpose = %d: %s", code, body)
 	}
 }

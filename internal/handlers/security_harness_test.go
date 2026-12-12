@@ -27,7 +27,8 @@ type memAuthStore struct {
 	users             map[string]*models.User
 	authSessions      int
 	credentialChanges int
-	raceNextChange    bool // simulate another device rotating the epoch between auth and commit
+	raceNextChange    bool  // simulate another device rotating the epoch between auth and commit
+	nextChangeErr     error // returned by the next ChangeUserCredentials call
 }
 
 func (s *memAuthStore) GetUser(_ context.Context, id string) (*models.User, error) {
@@ -72,6 +73,11 @@ func (s *memAuthStore) ChangeUserCredentials(_ context.Context, change store.Cre
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur := s.users[change.UserID]
+	if s.nextChangeErr != nil {
+		err := s.nextChangeErr
+		s.nextChangeErr = nil
+		return err
+	}
 	if s.raceNextChange {
 		s.raceNextChange = false
 		return store.ErrCredentialChangeConflict

@@ -203,7 +203,10 @@ export async function registerPasskey({ displayName, email, isHost = false, frie
     }
     if (isLoggedIn.value) {
         // Start with a fresh access token so verify runs under the same session as options.
-        await restoreAccessToken()
+        // Without one, register-options would treat the caller as signed out and start a new-account sign-up.
+        if (!(await restoreAccessToken())) {
+            throw new Error('Your session expired. Sign in again to add a passkey.')
+        }
     }
 
     const { options, session_id } = await api.post('/auth/passkey/register-options', {
@@ -339,6 +342,10 @@ export async function saveAccountChanges(fields = {}, { currentPassword = '' } =
     }
     if (currentPassword) {
         return updateProfile({ ...fields, currentPassword })
+    }
+    // A password account with no passkeys can only confirm with its password.
+    if ((await listPasskeys()).length === 0) {
+        throw new Error('Enter your current password to confirm this change.')
     }
     const reauthToken = await confirmWithPasskey()
     return updateProfile({ ...fields, reauthToken })

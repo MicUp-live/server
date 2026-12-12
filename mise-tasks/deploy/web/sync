@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Upload the already-built web/dist to the production bucket and invalidate CloudFront (no build)"
+#MISE description="Upload the already-built web/dist to the production bucket with cache headers and invalidate CloudFront (no build)"
 #MISE depends=["tofu:init"]
 set -euo pipefail
 
@@ -10,5 +10,22 @@ fi
 
 BUCKET=$(tofu -chdir=infra output -raw s3_bucket_name)
 DIST_ID=$(tofu -chdir=infra output -raw cloudfront_distribution_id)
-aws s3 sync web/dist/ "s3://${BUCKET}" --delete --exclude "catalogs/*" --exclude "imports/*" --exclude "private/*" --exclude "reference/*"
+
+IMMUTABLE_CACHE="public, max-age=31536000, immutable"
+REVALIDATE_CACHE="public, max-age=0, must-revalidate"
+# Prefixes owned by the API, workers, and reference publisher; never synced from web/dist.
+SERVER_OWNED=(--exclude "catalogs/*" --exclude "imports/*" --exclude "private/*" --exclude "reference/*")
+
+# Pass 1: content-hashed Vite chunks plus fonts (renamed by hand on change). No --delete,
+# so tabs still running the previous build can lazy-load their old chunks.
+aws s3 sync web/dist/ "s3://${BUCKET}" --exclude "*" --include "assets/*" --include "fonts/*" \
+  --cache-control "${IMMUTABLE_CACHE}"
+
+# Pass 2: everything addressed by a stable URL (HTML shells, sw.js, robots.txt, sitemap.xml,
+# Help Center, icons) must revalidate so a deploy is visible on the next request.
+aws s3 sync web/dist/ "s3://${BUCKET}" --delete --exclude "assets/*" --exclude "fonts/*" "${SERVER_OWNED[@]}" \
+  --cache-control "${REVALIDATE_CACHE}"
+
+# "/*" is one invalidation path (the free tier counts paths, not objects) and also flushes
+# copies cached before these Cache-Control headers existed.
 aws cloudfront create-invalidation --distribution-id "${DIST_ID}" --paths "/*" --query 'Invalidation.Id' --output text

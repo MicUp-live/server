@@ -68,10 +68,14 @@ export function initCatalogSearchWorker({
     workerRef,
     isCancelled,
     onReady,
+    onError,
     setIndexing,
 }) {
     const worker = createCatalogWorker()
-    if (!worker) return
+    if (!worker) {
+        if (!isCancelled()) onError?.()
+        return false
+    }
     workerRef.current = worker
     setIndexing(true)
     worker.init(baseDir + (manifest.search_path || 'search.json.gz'), overrides)
@@ -81,11 +85,15 @@ export function initCatalogSearchWorker({
         })
         .catch((err) => {
             console.error('Failed to init catalog worker:', err)
-            if (!isCancelled()) showToast('Full search is temporarily unavailable', 'error')
+            if (!isCancelled()) {
+                showToast('Full search is temporarily unavailable', 'error')
+                onError?.(err)
+            }
         })
         .finally(() => {
             if (!isCancelled()) setIndexing(false)
         })
+    return true
 }
 
 function sortArtistGroups(groups) {

@@ -16,6 +16,8 @@ import (
 	"micup.live/server/internal/models"
 )
 
+const contentTypeJSON = "application/json"
+
 // Options controls a deterministic catalog compilation.
 type Options struct {
 	SchemaVersion int
@@ -124,12 +126,12 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compile catalog search: %w", err)
 	}
-	assets = append(assets, Asset{Path: manifest.SearchPath, Body: searchBody, ContentType: "application/json", ContentEncoding: "gzip"})
+	assets = append(assets, Asset{Path: manifest.SearchPath, Body: searchBody, ContentType: contentTypeJSON, ContentEncoding: "gzip"})
 	manifestBody, err := json.Marshal(manifest)
 	if err != nil {
 		return nil, fmt.Errorf("compile catalog manifest: %w", err)
 	}
-	assets = append(assets, Asset{Path: "manifest.json", Body: manifestBody, ContentType: "application/json"})
+	assets = append(assets, Asset{Path: "manifest.json", Body: manifestBody, ContentType: contentTypeJSON})
 
 	var (
 		locationsAsset *Asset
@@ -142,7 +144,7 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 		}
 		sum := sha256.Sum256(locBody)
 		locationsHash = hex.EncodeToString(sum[:])
-		locationsAsset = &Asset{Path: "locations.json.gz", Body: locBody, ContentType: "application/json", ContentEncoding: "gzip"}
+		locationsAsset = &Asset{Path: "locations.json.gz", Body: locBody, ContentType: contentTypeJSON, ContentEncoding: "gzip"}
 	}
 	return &Compilation{
 		CatalogID:      catalogID,

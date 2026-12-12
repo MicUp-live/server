@@ -84,7 +84,7 @@ func initRuntime(ctx context.Context) (*workerRuntime, error) {
 		Builder: catalog.Builder{
 			Catalogs:        db,
 			Assets:          assets,
-			Options:         catalog.Options{SchemaVersion: 1},
+			Options:         catalog.Options{SchemaVersion: 2},
 			LeaseDuration:   10 * time.Minute,
 			MaxWaitDuration: 30 * time.Second,
 			PollInterval:    250 * time.Millisecond,

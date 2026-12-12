@@ -3,9 +3,7 @@ package auth
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,6 +16,7 @@ import (
 	"micup.live/server/internal/email"
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/store"
+	"micup.live/server/internal/tokenkey"
 )
 
 const maxPasswordBytes = 72
@@ -44,13 +43,21 @@ type ResetStore interface {
 }
 
 type Service struct {
-	store  ResetStore
-	secret []byte
-	now    func() time.Time
+	store ResetStore
+	key   tokenkey.Key
+	now   func() time.Time
 }
 
+// NewService signs reset links with the password-reset HKDF subkey of secret.
+// A missing or short secret leaves the zero key, so no link can be issued or
+// accepted (fail closed). Links signed with the raw secret before the HKDF
+// rollout verify until tokenkey.LegacyAcceptedUntil (they expire in an hour).
 func NewService(repository ResetStore, secret string) *Service {
-	return &Service{store: repository, secret: []byte(secret), now: time.Now}
+	key, err := tokenkey.NewWithLegacy([]byte(secret), tokenkey.PurposePasswordReset)
+	if err != nil {
+		key = tokenkey.Key{}
+	}
+	return &Service{store: repository, key: key, now: time.Now}
 }
 
 type resetClaims struct {
@@ -72,10 +79,11 @@ func (s *Service) IssueResetToken(user *models.User) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, s.secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
+	token := s.key.Sign(payload)
+	if token == "" {
+		return "", tokenkey.ErrMissingSecret
+	}
+	return token, nil
 }
 
 // RequestPasswordReset reports delivery/storage failures to its caller. The HTTP
@@ -131,20 +139,7 @@ func (s *Service) ConfirmPasswordReset(ctx context.Context, token, password stri
 }
 
 func (s *Service) parseResetToken(token string) (*resetClaims, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 2 {
-		return nil, store.ErrInvalidPasswordReset
-	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, store.ErrInvalidPasswordReset
-	}
-	mac := hmac.New(sha256.New, s.secret)
-	mac.Write([]byte(parts[0]))
-	if !hmac.Equal(signature, mac.Sum(nil)) {
-		return nil, store.ErrInvalidPasswordReset
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
+	payload, err := s.key.Open(token)
 	if err != nil {
 		return nil, store.ErrInvalidPasswordReset
 	}

@@ -1,11 +1,9 @@
 package queue
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
-	"strings"
+
+	"micup.live/server/internal/tokenkey"
 )
 
 const (
@@ -19,49 +17,44 @@ type requestTokenClaims struct {
 	Purpose   string `json:"p,omitempty"`
 }
 
-func defaultTokenSecret(secret []byte) []byte {
-	if len(secret) == 0 {
-		return []byte("micup-production-queue-cancellation-secret-key-32b")
+// requestTokenKey derives the per-purpose signing key from the root secret.
+// A missing or short secret yields the zero key, which signs and verifies
+// nothing (fail closed). Tokens signed with the raw secret before the HKDF
+// rollout verify until tokenkey.LegacyAcceptedUntil.
+func requestTokenKey(secret []byte, purpose string) tokenkey.Key {
+	label := tokenkey.PurposeQueueCancel
+	if purpose == tokenPurposeEdit {
+		label = tokenkey.PurposeQueueEdit
 	}
-	return secret
+	key, err := tokenkey.NewWithLegacy(secret, label)
+	if err != nil {
+		return tokenkey.Key{}
+	}
+	return key
 }
 
 func signRequestToken(secret []byte, claims requestTokenClaims) string {
-	secret = defaultTokenSecret(secret)
-	payload, _ := json.Marshal(claims)
-	encoded := base64.RawURLEncoding.EncodeToString(payload)
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		return ""
+	}
+	return requestTokenKey(secret, claims.Purpose).Sign(payload)
 }
 
-func parseRequestToken(secret []byte, token string) (*requestTokenClaims, bool) {
-	secret = defaultTokenSecret(secret)
-	parts := strings.Split(strings.TrimSpace(token), ".")
-	if len(parts) != 2 {
-		return nil, false
-	}
-	sig, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, false
-	}
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(parts[0]))
-	if !hmac.Equal(sig, mac.Sum(nil)) {
-		return nil, false
-	}
-	data, err := base64.RawURLEncoding.DecodeString(parts[0])
+func parseRequestToken(secret []byte, purpose, token string) (*requestTokenClaims, bool) {
+	payload, err := requestTokenKey(secret, purpose).Open(token)
 	if err != nil {
 		return nil, false
 	}
 	var claims requestTokenClaims
-	if err := json.Unmarshal(data, &claims); err != nil {
+	if err := json.Unmarshal(payload, &claims); err != nil {
 		return nil, false
 	}
 	return &claims, true
 }
 
-// GenerateCancelToken issues a cryptographic HMAC-SHA256 cancellation token for a request.
+// GenerateCancelToken issues an HMAC-SHA256 cancellation token for a request,
+// signed with the queue-cancel subkey. It returns "" when no secret is configured.
 func GenerateCancelToken(secret []byte, requestID, eventID string) string {
 	return signRequestToken(secret, requestTokenClaims{
 		RequestID: requestID,
@@ -70,9 +63,9 @@ func GenerateCancelToken(secret []byte, requestID, eventID string) string {
 }
 
 // ValidateCancelToken validates an HMAC-SHA256 cancellation token against a request and event.
-// Edit tokens (purpose == "edit") are explicitly rejected.
+// Edit tokens are signed with a different subkey (and carry purpose "edit"), so they never validate here.
 func ValidateCancelToken(secret []byte, token, requestID, eventID string) bool {
-	claims, ok := parseRequestToken(secret, token)
+	claims, ok := parseRequestToken(secret, tokenPurposeCancel, token)
 	if !ok {
 		return false
 	}
@@ -104,7 +97,7 @@ func ValidateEditToken(secret []byte, token, requestID, eventID string) bool {
 	if requestID == "" || eventID == "" {
 		return false
 	}
-	claims, ok := parseRequestToken(secret, token)
+	claims, ok := parseRequestToken(secret, tokenPurposeEdit, token)
 	if !ok {
 		return false
 	}

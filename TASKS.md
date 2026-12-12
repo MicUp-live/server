@@ -26,13 +26,21 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
 - [x] **R2 — 2026-12-11 review quick wins (branch `fix/security-privacy-reliability-hardening`)**
   - Done: deny `imports/*` to CloudFront; purge `private/songbooks/<id>/` in account and songbook deletion (cascade step `delete_private_locations`); `PUT` in CORS; no auto-refresh on auth-endpoint 401s and `credentials: 'include'` for a cross-origin `VITE_API_URL`; malformed manifests fail the job and ack SQS; `ListImportJobsBySongbook` in deletion cascades; two-pass `Cache-Control` web sync with smoke assertions; local Postgres at `REPEATABLE READ`.
   - Evidence: `mise run check`, `mise run test:postgres` (`-race -count=1`), `mise run check:fitness`, and `go test -race -count=3` on store/app/queue/event passed locally. Production header checks run in `deploy:smoke` after merge.
-  - Still open from that review: M6 (manifest size cap) and M1 (expired-row sweeper).
+  - Still open from that review: M6 (manifest size cap). The M1 expired-row sweeper landed in R4.
 
 - [ ] **R3 — Review batch 1: edge and rate-limit hardening (branch `fix/edge-rate-limit-hardening`)**
   - Done (code): H1 below; `GET /api/v1/auth/verify-email/confirm` removed (POST only; GET is 405 in the router, 404 at API Gateway); unreachable root `/openkj/api.php` alias removed (`/api/v1/openkj` is what hosts are given, `/api/openkj` kept); CloudFront response headers policies with a CSP (`site`, plus `swagger` for `/swagger.html` and unpkg), `swagger-init.js` replaces the inline script; `deploy:guard` treats the KeyValueStore as stateful.
   - Evidence: `mise run check`, `mise run test:postgres`, `go test -race -count=1 ./...`, `mise run check:fitness`, `mise run test:edge` (CSP, origin function), `tofu validate`. Built `web/dist` served with both CSPs in headless Chromium: `/`, `/why`, `/docs/help/`, a Help Center page, `/swagger.html` (Swagger UI rendered), `/login`, `/kj/songbooks` had no CSP violations; serving Swagger with the site CSP reproduced the expected violations.
   - Gaps: no production evidence yet; signed-in flows (import upload to the presigned bucket URL, catalog/reference workers) were not exercised under the CSP; `deploy:smoke` checks the live headers after merge.
   - Follow-up: the `aws-accounts` PR plan role needs `cloudfront:DescribeFunction`/`GetFunction` on `function/micup-production-api-origin-verify` and `cloudfront:DescribeKeyValueStore` on `key-value-store/*` before the next PR plan after this deploys.
+
+- [ ] **R4 — Review batch 2: queue correctness and DSQL safety (branch `fix/queue-correctness-dsql-safety`)**
+  - Done (code): INV1 Fair Priority rank gap (the new request takes its renumbered slot in `CreateRequestAtVersion`, and a reorder list without it is `os.ErrInvalid`); H2 show sessions (below); 500-row batches for `DeleteEvent` and `SetRequestsTTLByEvent` (`internal/store/postgres/event_batches.go`); M1 expired-row sweeper (below); singer self-cancel only from `pending`/`accepted`, enforced in the UPDATE (`CancelRequestBySinger`), `up_next` returns 409 `request_already_called`; `UpdateEventRequest` rejects a nil or empty-event request; catalog-worker fallback IDs hash (fingerprint, occurrence) instead of the manifest index; `secrets:push-origin-verify` passes the PutKey request through a 0600 temp file (`/dev/shm` when writable) because AWS CLI v2 rejects `file:///dev/stdin` on pipes.
+  - Schema: `0003_show_sessions` (`events.current_session_id`, `event_requests.session_id`, index `(event_id, session_id)`), `0004_expiry_indexes` (`expires_at` on `events` and `event_requests`). Nullable columns only (DSQL); NULL is the legacy session. Indexes run `ASYNC` on DSQL.
+  - Infra: EventBridge rule `micup-production-expired-row-sweep` (`rate(1 hour)`, input `{"task":"sweep-expired"}`) targets the existing `catalog-gc` Lambda, plus its `aws_lambda_permission`. No new IAM: the PR plan role already reads `rule/micup-production-*` and `lambda:Get*` on `micup-production-*` functions, and `catalog_gc` already has `dsql:DbConnectAdmin`.
+  - Evidence: `go test -count=1 ./...` against local PostgreSQL (store tests not skipped), `mise run check` via lefthook on every commit, `tofu validate`, `tofu fmt -check`, `scripts/check-hotspots.py`. New contract tests: `queue_rank_gap_test.go`, `requests_cancel_test.go`, `event_batches_test.go`, `show_sessions_test.go`, `sweeper_test.go`, the singer-cancel 409 case in `queue_contract_test.go`, and the clear-restart session case in `event_contract_test.go`.
+  - Gaps: not exercised on Aurora DSQL (set-based `= ANY($n::text[])` archive, scalar subqueries, and the new indexes are verified on PostgreSQL 16 only). Fallback song IDs change once on the next import for songs that were not the first of their fingerprint at their old index. `DetachEventFromSongbook` still updates all of an event's requests in one transaction.
+  - Follow-up: after deploy, check `expired-row sweep finished` logs in `/aws/lambda/micup-production-catalog-gc`; the first runs may report `complete=false` while the `rate_limits` backlog drains.
 
 - [ ] **H1 — Rate limiting keys on the CloudFront edge IP, and join, requests, and the kiosk PIN share one bucket (High)**
   - Problem: `clientIP` uses `RemoteAddr`, which `httpadapter.NewV2` sets to API Gateway `sourceIp`. Behind CloudFront, that's the edge server's IP, not the viewer's. One `"request"` limiter (12/min) covers `GET /join/{code}`, `kiosk/verify-pin`, `POST …/requests`, and `PATCH …/song`. One `"auth"` limiter (10/min) covers all auth routes.
@@ -50,7 +58,8 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Fix: for non-write-ins, resolve `song_id` against the published catalog plus overrides and take title/artist from the server copy. Optionally add a host "hold for review" mode or a profanity filter.
   - Verify: test that a fake or missing `song_id` with write-ins off returns 4xx, and that a valid `song_id` stores the catalog title, not the client's.
 
-- [ ] **H2 — Restarted or recurring shows carry previous nights' history into placement (High)**
+- [x] **H2 — Restarted or recurring shows carry previous nights' history into placement (High)**
+  - Done (R4): a clearing restart archives waiting requests as `archived` (no `completed_at`) in 500-request batches and finalizes with a new `current_session_id` at `current_round = 1`. Requests record their admission session; `ListRequestsByEvent` (placement, turn counts, limits, live queue, history, OpenKJ) and the singer limit read only the current session. Non-clearing restart keeps the session. Evidence: `TestClearingRestartStartsFreshShowSession` (Round Robin, Fair Priority, FCFS with four prior-session songs: returning singer is turn 1, round 1, and stays ahead of a later newcomer), `TestSecondClearingRestartRotatesSessionAgain`, `TestNonClearingRestartKeepsSession`, `TestClearingRestartArchivesLongShowInBatches`, `TestArchiveRestartBatchFencesEachStatusGroup`.
   - Problem: restart with `clear_queue` (the default) archives `pending/accepted/up_next` as `completed` with `completed_at = now`. Rows stay in the same event and `current_round` isn't reset. Placement and turn counts read every request in the event.
   - Evidence: `internal/store/postgres/restart.go:166-169`, `internal/queue/domain.go:176-197`, `internal/queue/service_helpers.go:130-142`, `internal/handlers/event.go:219` (default `shouldClear := true`).
   - Reproduced with a temporary test (not committed): a singer with 4 completed songs last week is placed in **Round Robin round 5** with `SingerTurn=5` on her first song tonight. In **Fair Priority**, a newcomer who arrives after her is placed ahead of her.
@@ -73,6 +82,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: integration test: revoke a co-host with an active show, then the show is ended/blocked and resume, PATCH, and OpenKJ calls fail. The owner can list the show.
 
 - [ ] **M1 — Expiry and retention are never enforced (a leftover from DynamoDB TTL) (Medium)**
+  - Progress (R4): `SweepExpiredRows` deletes ended shows past `expires_at` (claimed with the deletion barrier, skipping active/restarting/detaching shows) with their requests, then expired requests, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, and `rate_limits`, 500 rows per transaction, hourly via `catalog-gc` (`-sweep-expired` on demand). `developer_keys` and `songbook_invitations` keep expired rows on purpose (owners see expired keys and invitation history). Evidence: `sweeper_test.go` (all six tables, multi-batch, budget stop and resume, interrupted deletion), `cmd/catalog-gc/sweep_test.go`. Remaining: join codes are still globally unique across ended events, 4 letters, no collision retry.
   - Problem: `expires_at` is written but nothing deletes expired `events`, `event_requests`, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, or `rate_limits`. `rate_limits` gets a new row per IP per scope per minute. Join codes are globally unique across ended events. Generated codes are 4 letters (331,776 possibilities) with no retry on collision.
   - Evidence: `internal/store/postgres/requests.go:535`, `restart.go:309,335`, `rate_limits.go:28`, `migrations/0001_initial.sql:229`, `internal/event/helpers.go:13-23`, `internal/event/service.go:98-101`, `internal/store/postgres/events.go:184`.
   - Impact: unbounded table growth, the queue retention promise isn't kept, and show creation starts failing at random as events accumulate.
@@ -94,6 +104,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: tests that a password change invalidates other refresh tokens, that a change without re-auth returns 401/403, and that an unverified account's foreign passkey is removed on reset.
 
 - [ ] **M4 — Singer identity is just a free-text name (Medium)**
+  - Progress (R4): singer cancel is refused once a request is `up_next` (409) or terminal (404), enforced in the UPDATE. Per-device singer IDs remain open.
   - Problem: the max-active limit, cooldown, Fair Priority, and turn counts key on `lower(trim(name))`. "Bob." bypasses every limit and earns newcomer credit, and typing someone else's name hijacks their history. Singers can `DELETE` their own completed request with the cancel token, which resets their history.
   - Evidence: `internal/queue/service_helpers.go:112-142`, `internal/store/postgres/requests.go:158-178`, `internal/handlers/queue.go:405-422` (no status check).
   - Impact: fairness and spam limits are easy to game.
@@ -144,10 +155,10 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: each fix has a focused unit test. Re-run `govulncheck ./...`.
 
 - [ ] **INV1 — Needs investigation (suspected, not confirmed)**
-  - Fair Priority rank-gap fallback (`internal/queue/domain.go:282-306`): when adjacent ranks are millisecond values 1 apart, the new request keeps `prevRank+1` while the others are re-ranked to 1…N, so it may land at the tail. Re-rank the new request in the same pass.
-  - Position-based import IDs (`cmd/catalog-worker/main.go:286-288`): songs without an ID get `hash(fingerprint, index)`. Reordering the library could shift IDs and break the Player's song→file mapping (`trackKey` uses `micupSongId`). Check against real manifests.
-  - DSQL per-transaction row/size limits: check bulk delete, restart, and import paths (for example `internal/store/postgres/events.go:540`) at large catalogs and long shows.
-  - `internal/queue/service.go:150`: `req.EventID != "" &&` would let an empty-event request through. It looks unreachable because `event_id` is `NOT NULL`, but confirm and tighten.
+  - ~~Fair Priority rank-gap fallback~~ Confirmed and fixed in R4 (`TestCreateRequestAtVersionClosedRankGapRanksNewRequest`).
+  - ~~Position-based import IDs~~ Fixed in R4: fallback IDs hash (fingerprint, occurrence of that fingerprint).
+  - DSQL per-transaction row/size limits: event deletion, request retention, restart archival, and the sweeper are batched at 500 rows (R4). Still unbatched: `DetachEventFromSongbook` request retention and import paths at large catalogs.
+  - ~~`internal/queue/service.go:150` empty-event guard~~ Tightened in R4 to `err != nil || req == nil || req.EventID != cmd.EventID`.
   - Passkey `RegisterVerify` doesn't re-check `auth_epoch` at verify time (5-minute window after logout-all).
 
 ### 1. Hosting, Queue & Songbook Capabilities

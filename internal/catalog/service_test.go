@@ -408,6 +408,9 @@ func (f *fakeServiceImportJobStore) GetImportJob(_ context.Context, id string) (
 func (f *fakeServiceImportJobStore) ListImportJobs(_ context.Context) ([]*models.ImportJob, error) {
 	return nil, nil
 }
+func (f *fakeServiceImportJobStore) ListImportJobsBySongbook(_ context.Context, _ string) ([]*models.ImportJob, error) {
+	return nil, nil
+}
 func (f *fakeServiceImportJobStore) DeleteImportJob(_ context.Context, id string) error {
 	delete(f.jobs, id)
 	return nil

@@ -184,6 +184,16 @@ func (s *Store) ListImportJobs(ctx context.Context) ([]*models.ImportJob, error)
 	return scanImportJobs(rows)
 }
 
+// ListImportJobsBySongbook returns one songbook's import jobs (newest first)
+// via idx_import_jobs_songbook_created so deletion cascades avoid a global scan.
+func (s *Store) ListImportJobsBySongbook(ctx context.Context, songbookID string) ([]*models.ImportJob, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+importJobColumns+` FROM import_jobs WHERE songbook_id = $1 ORDER BY created_at DESC, id ASC`, songbookID)
+	if err != nil {
+		return nil, fmt.Errorf("list import jobs by songbook: %w", err)
+	}
+	return scanImportJobs(rows)
+}
+
 // DeleteImportJob removes terminal import metadata after its retention window.
 func (s *Store) DeleteImportJob(ctx context.Context, id string) error {
 	return s.withTx(ctx, func(tx pgx.Tx) error {

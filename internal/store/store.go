@@ -241,6 +241,7 @@ type ImportJobStore interface {
 	CreateImportJob(ctx context.Context, job *models.ImportJob) error
 	GetImportJob(ctx context.Context, id string) (*models.ImportJob, error)
 	ListImportJobs(ctx context.Context) ([]*models.ImportJob, error)
+	ListImportJobsBySongbook(ctx context.Context, songbookID string) ([]*models.ImportJob, error)
 	DeleteImportJob(ctx context.Context, id string) error
 	UpdateImportJob(ctx context.Context, job *models.ImportJob) error
 	LatestImportJob(ctx context.Context, songbookID string) (*models.ImportJob, error)

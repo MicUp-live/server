@@ -58,6 +58,9 @@ func (f *fakeImportStore) GetImportJob(_ context.Context, id string) (*models.Im
 func (f *fakeImportStore) ListImportJobs(_ context.Context) ([]*models.ImportJob, error) {
 	return nil, nil
 }
+func (f *fakeImportStore) ListImportJobsBySongbook(_ context.Context, _ string) ([]*models.ImportJob, error) {
+	return nil, nil
+}
 func (f *fakeImportStore) DeleteImportJob(_ context.Context, id string) error { return nil }
 func (f *fakeImportStore) UpdateImportJob(_ context.Context, job *models.ImportJob) error {
 	if existing, ok := f.jobs[job.ID]; ok {
@@ -379,6 +382,9 @@ func (f *fakeLegacyImportStore) GetImportJob(_ context.Context, id string) (*mod
 	return nil, os.ErrNotExist
 }
 func (f *fakeLegacyImportStore) ListImportJobs(_ context.Context) ([]*models.ImportJob, error) {
+	return nil, nil
+}
+func (f *fakeLegacyImportStore) ListImportJobsBySongbook(_ context.Context, _ string) ([]*models.ImportJob, error) {
 	return nil, nil
 }
 func (f *fakeLegacyImportStore) DeleteImportJob(_ context.Context, id string) error { return nil }

@@ -305,14 +305,11 @@ func (s *Service) deleteCleanupImportJobs(ctx context.Context, songbookID string
 	if s.ImportJobs == nil {
 		return nil
 	}
-	jobs, err := s.ImportJobs.ListImportJobs(ctx)
+	jobs, err := s.ImportJobs.ListImportJobsBySongbook(ctx, songbookID)
 	if err != nil {
 		return fmt.Errorf("list import jobs during cleanup: %w", err)
 	}
 	for _, job := range jobs {
-		if job.SongbookID != songbookID {
-			continue
-		}
 		if err := s.deleteCleanupImportJob(ctx, job); err != nil {
 			return err
 		}

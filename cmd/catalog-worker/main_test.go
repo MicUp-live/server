@@ -66,6 +66,9 @@ func (f *fakeImportJobStore) GetImportJob(_ context.Context, id string) (*models
 func (f *fakeImportJobStore) ListImportJobs(_ context.Context) ([]*models.ImportJob, error) {
 	return nil, nil
 }
+func (f *fakeImportJobStore) ListImportJobsBySongbook(_ context.Context, _ string) ([]*models.ImportJob, error) {
+	return nil, nil
+}
 func (f *fakeImportJobStore) DeleteImportJob(_ context.Context, id string) error {
 	delete(f.jobs, id)
 	return nil

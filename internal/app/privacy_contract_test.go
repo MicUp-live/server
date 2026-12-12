@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ import (
 type recordingManifestPurger struct {
 	deletedKeys     []string
 	deletedPrefixes []string
+	prefixErr       error
 }
 
 func (r *recordingManifestPurger) Put(_ context.Context, _ string, _ []byte) error { return nil }
@@ -31,6 +33,9 @@ func (r *recordingManifestPurger) DeleteKey(_ context.Context, key string) error
 	return nil
 }
 func (r *recordingManifestPurger) DeletePrefix(_ context.Context, prefix string) error {
+	if r.prefixErr != nil && strings.HasPrefix(prefix, "private/") {
+		return r.prefixErr
+	}
 	r.deletedPrefixes = append(r.deletedPrefixes, prefix)
 	return nil
 }
@@ -308,8 +313,8 @@ func TestRouterPrivacyDeleteAccountAndRecovery_Postgres(t *testing.T) {
 	if len(purger.deletedKeys) != 1 || purger.deletedKeys[0] != "manifests/job-1.json" {
 		t.Fatalf("expected import manifest key purged, got %v", purger.deletedKeys)
 	}
-	if len(purger.deletedPrefixes) != 1 || purger.deletedPrefixes[0] != "catalogs/cv-user/" {
-		t.Fatalf("expected unshared catalog prefix purged, got %v", purger.deletedPrefixes)
+	if want := []string{"private/songbooks/" + sb1.ID + "/", "catalogs/cv-user/"}; !slices.Equal(purger.deletedPrefixes, want) {
+		t.Fatalf("expected private locations then unshared catalog prefix purged %v, got %v", want, purger.deletedPrefixes)
 	}
 
 	// 2. Shared catalog preservation across tenants.
@@ -356,8 +361,8 @@ func TestRouterPrivacyDeleteAccountAndRecovery_Postgres(t *testing.T) {
 	if _, err := pgStore.GetSongbook(ctx, sbA.ID); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected sbA deleted, err=%v", err)
 	}
-	if len(purger.deletedPrefixes) != 0 {
-		t.Fatalf("shared catalog prefix should not be purged: %v", purger.deletedPrefixes)
+	if want := []string{"private/songbooks/" + sbA.ID + "/"}; !slices.Equal(purger.deletedPrefixes, want) {
+		t.Fatalf("expected only User A's private locations purged %v (shared catalog kept), got %v", want, purger.deletedPrefixes)
 	}
 	if _, err := pgStore.GetCatalogVersion(ctx, sharedCV.ID); err != nil {
 		t.Fatalf("expected shared catalog version preserved: %v", err)
@@ -429,5 +434,129 @@ func TestRouterPrivacyDeleteAccountAndRecovery_Postgres(t *testing.T) {
 		Body:    json.RawMessage(`{"confirm":"DELETE"}`),
 	}); rec.Code != http.StatusNoContent {
 		t.Fatalf("repeat recovery delete after user deleted = %d; want 204", rec.Code)
+	}
+}
+
+func TestRouterSongbookDeletePurgesPrivateLocations_Postgres(t *testing.T) {
+	ctx, pgStore := openIsolatedContractPostgresStore(t)
+	fault := &privacyFaultStore{Store: pgStore}
+	purger := &recordingManifestPurger{}
+	router := newPrivacyTestRouter(t, fault, purger)
+
+	reg := executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodPost, Path: "/api/v1/auth/register",
+		Body: json.RawMessage(`{"email":"book-purge@example.com","password":"password123","display_name":"Book Purge","is_host":true}`),
+	})
+	if reg.Code != http.StatusCreated {
+		t.Fatalf("register = %d: %s", reg.Code, reg.Body.String())
+	}
+	tokens := extractAuthTokens(t, reg)
+	auth := map[string]string{"Authorization": "Bearer " + tokens.AccessToken}
+
+	doomed := &models.Songbook{ID: "sb-private-doomed", PublicID: "pub-private-doomed", OwnerID: tokens.User.ID, Name: "Doomed Book"}
+	kept := &models.Songbook{ID: "sb-private-kept", PublicID: "pub-private-kept", OwnerID: tokens.User.ID, Name: "Kept Book"}
+	for _, sb := range []*models.Songbook{doomed, kept} {
+		if err := pgStore.CreateSongbook(ctx, sb); err != nil {
+			t.Fatalf("create %s: %v", sb.ID, err)
+		}
+	}
+	for _, job := range []*models.ImportJob{
+		{ID: "job-private-doomed", SongbookID: doomed.ID, ManifestKey: "imports/job-private-doomed.json", Status: models.ImportJobQueued, Generation: 1},
+		{ID: "job-private-kept", SongbookID: kept.ID, ManifestKey: "imports/job-private-kept.json", Status: models.ImportJobQueued, Generation: 1},
+	} {
+		if err := pgStore.CreateImportJob(ctx, job); err != nil {
+			t.Fatalf("create import job %s: %v", job.ID, err)
+		}
+	}
+	deleteDoomed := contractRequestSpec{Method: http.MethodDelete, Path: "/api/v1/songbooks/" + doomed.ID, Headers: auth}
+	privatePrefix := "private/songbooks/" + doomed.ID + "/"
+
+	// A failed private purge keeps the songbook row so the same DELETE can resume cleanup.
+	purger.prefixErr = errors.New("injected private purge failure")
+	if rec := executeContractRequest(t, router, deleteDoomed); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("delete with failing private purge = %d; want 500: %s", rec.Code, rec.Body.String())
+	}
+	purger.prefixErr = nil
+	if stored, err := pgStore.GetSongbook(ctx, doomed.ID); err != nil || !stored.Deleting {
+		t.Fatalf("expected songbook retained in deleting state after failed purge, got %+v err=%v", stored, err)
+	}
+
+	purger.deletedPrefixes = nil
+	if rec := executeContractRequest(t, router, deleteDoomed); rec.Code != http.StatusNoContent {
+		t.Fatalf("retry delete = %d; want 204: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := pgStore.GetSongbook(ctx, doomed.ID); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected songbook deleted, err=%v", err)
+	}
+	if !slices.Contains(purger.deletedPrefixes, privatePrefix) {
+		t.Fatalf("expected %s purged, got %v", privatePrefix, purger.deletedPrefixes)
+	}
+	for _, prefix := range purger.deletedPrefixes {
+		if strings.HasPrefix(prefix, "private/") && prefix != privatePrefix {
+			t.Fatalf("purged another songbook's private prefix %q", prefix)
+		}
+	}
+	if _, err := pgStore.GetImportJob(ctx, "job-private-doomed"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected doomed import job deleted, err=%v", err)
+	}
+	if _, err := pgStore.GetImportJob(ctx, "job-private-kept"); err != nil {
+		t.Fatalf("expected other songbook's import job kept: %v", err)
+	}
+	if !slices.Equal(purger.deletedKeys, []string{"imports/job-private-doomed.json"}) {
+		t.Fatalf("expected only the doomed manifest deleted across both attempts, got %v", purger.deletedKeys)
+	}
+}
+
+func TestRouterPrivacyDeleteAccountResumesAfterPrivatePurgeFailure_Postgres(t *testing.T) {
+	ctx, pgStore := openIsolatedContractPostgresStore(t)
+	fault := &privacyFaultStore{Store: pgStore}
+	purger := &recordingManifestPurger{}
+	router := newPrivacyTestRouter(t, fault, purger)
+
+	tokens := extractAuthTokens(t, executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodPost, Path: "/api/v1/auth/register",
+		Body: json.RawMessage(`{"email":"private-retry@example.com","password":"password123","display_name":"Private Retry"}`),
+	}))
+	sb := &models.Songbook{ID: "sb-private-retry", PublicID: "pub-private-retry", OwnerID: tokens.User.ID, Name: "Retry Book"}
+	if err := pgStore.CreateSongbook(ctx, sb); err != nil {
+		t.Fatalf("create songbook: %v", err)
+	}
+
+	purger.prefixErr = errors.New("injected private purge failure")
+	failRec := executeContractRequest(t, router, contractRequestSpec{
+		Method:  http.MethodDelete,
+		Path:    "/api/v1/auth/me",
+		Headers: map[string]string{"Authorization": "Bearer " + tokens.AccessToken},
+		Body:    json.RawMessage(`{"confirm":"DELETE"}`),
+	})
+	purger.prefixErr = nil
+	if failRec.Code != http.StatusInternalServerError {
+		t.Fatalf("delete with failing private purge = %d; want 500: %s", failRec.Code, failRec.Body.String())
+	}
+	var failBody map[string]any
+	if err := json.Unmarshal(failRec.Body.Bytes(), &failBody); err != nil || failBody["step"] != "delete_private_locations" {
+		t.Fatalf("expected step=delete_private_locations, got %+v err=%v", failBody, err)
+	}
+	delToken := failRec.Header().Get("X-Deletion-Token")
+	if delToken == "" {
+		t.Fatal("expected X-Deletion-Token header on partial failure")
+	}
+	if _, err := pgStore.GetSongbook(ctx, sb.ID); err != nil {
+		t.Fatalf("expected songbook row kept until private locations are purged: %v", err)
+	}
+
+	if rec := executeContractRequest(t, router, contractRequestSpec{
+		Method:  http.MethodDelete,
+		Path:    "/api/v1/auth/me",
+		Headers: map[string]string{"X-Deletion-Token": delToken},
+		Body:    json.RawMessage(`{"confirm":"DELETE"}`),
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("recovery retry = %d; want 204: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := pgStore.GetSongbook(ctx, sb.ID); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected songbook deleted after retry, err=%v", err)
+	}
+	if !slices.Equal(purger.deletedPrefixes, []string{"private/songbooks/" + sb.ID + "/"}) {
+		t.Fatalf("expected private locations purged on retry, got %v", purger.deletedPrefixes)
 	}
 }

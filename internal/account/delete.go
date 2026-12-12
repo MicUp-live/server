@@ -175,6 +175,9 @@ func (s *Service) deleteSingleSongbook(ctx context.Context, user *models.User, b
 	if err := s.deleteSongbookImportJobs(ctx, user.ID, bookID, catalogVersionsToPurge); err != nil {
 		return nil, err
 	}
+	if err := s.deleteSongbookPrivateLocations(ctx, user.ID, bookID, catalogVersionsToPurge); err != nil {
+		return nil, err
+	}
 	if err := s.Songbooks.DeleteSongbook(ctx, bookID); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logging.FromContext(ctx).Error("failed deleting songbook", "category", "privacy", "songbook_id", bookID, "user_id", user.ID, "error", err)
 		return nil, s.failCascade(ctx, user.ID, "delete_songbooks", "failed to delete songbooks", err, catalogVersionsToPurge)
@@ -243,6 +246,18 @@ func (s *Service) deleteSongbookImportJobs(ctx context.Context, userID, bookID s
 		if err := s.deleteSingleImportJob(ctx, userID, job, catalogVersionsToPurge); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// Host file paths must not outlive the songbook row; catalog-gc only sweeps them weekly.
+func (s *Service) deleteSongbookPrivateLocations(ctx context.Context, userID, bookID string, catalogVersionsToPurge []string) error {
+	if s.Assets == nil {
+		return nil
+	}
+	if err := s.Assets.DeletePrefix(ctx, store.PrivateSongbookPrefix(bookID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		logging.FromContext(ctx).Error("failed deleting private songbook locations", "category", "privacy", "songbook_id", bookID, "user_id", userID, "error", err)
+		return s.failCascade(ctx, userID, "delete_private_locations", "failed to delete private songbook locations", err, catalogVersionsToPurge)
 	}
 	return nil
 }

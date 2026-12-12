@@ -191,7 +191,7 @@ func hasNewForeignEvents(preForeign, postForeign []*models.Event) bool {
 
 // CleanupDeletingSongbook performs resumable cleanup of a songbook that already has
 // its deletion barrier established: ends/detaches foreign shows, removes grants and
-// invitations, deletes pending overrides and import jobs, deletes the songbook, and
+// invitations, deletes pending overrides, import jobs, and private locations, deletes the songbook, and
 // purges unreferenced catalog assets.
 func (s *Service) CleanupDeletingSongbook(ctx context.Context, sb *models.Songbook) error {
 	if sb == nil {
@@ -215,6 +215,9 @@ func (s *Service) CleanupDeletingSongbook(ctx context.Context, sb *models.Songbo
 		return err
 	}
 	if err := s.deleteCleanupImportJobs(ctx, sb.ID); err != nil {
+		return err
+	}
+	if err := s.deleteCleanupPrivateLocations(ctx, sb.ID); err != nil {
 		return err
 	}
 	// 6. Durably delete the songbook (and its songs).
@@ -325,6 +328,17 @@ func (s *Service) deleteCleanupImportJob(ctx context.Context, job *models.Import
 	}
 	if err := s.ImportJobs.DeleteImportJob(ctx, job.ID); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("delete import job %s: %w", job.ID, err)
+	}
+	return nil
+}
+
+// 5b. Delete host-only private locations before the row so a retry can still find the songbook.
+func (s *Service) deleteCleanupPrivateLocations(ctx context.Context, songbookID string) error {
+	if s.Assets == nil {
+		return nil
+	}
+	if err := s.Assets.DeletePrefix(ctx, store.PrivateSongbookPrefix(songbookID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("delete private songbook locations: %w", err)
 	}
 	return nil
 }

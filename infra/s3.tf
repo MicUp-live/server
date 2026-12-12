@@ -76,8 +76,11 @@ resource "aws_s3_bucket_policy" "allow_cloudfront" {
         Principal = {
           Service = "cloudfront.amazonaws.com"
         }
-        Action   = "s3:GetObject"
-        Resource = "${aws_s3_bucket.app.arn}/private/*"
+        Action = "s3:GetObject"
+        Resource = [
+          "${aws_s3_bucket.app.arn}/private/*",
+          "${aws_s3_bucket.app.arn}/imports/*",
+        ]
       },
       {
         Sid    = "AllowCloudFrontServicePrincipalListBucket"

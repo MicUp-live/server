@@ -40,10 +40,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "app" {
   }
 }
 
-# Import manifests (imports/<job-id>.json) are only read while their job is
-# queued or processing; catalog-gc already prunes orphans, and this rule is the
-# backstop. Incomplete multipart uploads anywhere in the bucket are aborted
-# after a day so their parts never accrue storage.
+# Import manifests (imports/<job-id>.json) are deleted immediately after inline
+# import completes; this rule expires any orphaned uploads after 7 days.
+# Incomplete multipart uploads anywhere in the bucket are aborted after a day
+# so their parts never accrue storage.
 resource "aws_s3_bucket_lifecycle_configuration" "app" {
   bucket = aws_s3_bucket.app.id
 

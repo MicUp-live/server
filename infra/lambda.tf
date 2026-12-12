@@ -37,7 +37,7 @@ resource "aws_iam_role" "lambda_exec" {
   }
 }
 
-# IAM Policy for API Lambda (SES, S3 uploads/manifests, SQS enqueue, API logs)
+# IAM Policy for API Lambda (SES, S3 catalogs/imports/reference, SSM secrets, API logs)
 resource "aws_iam_role_policy" "lambda_policy" {
   name = "micup-${var.environment}-lambda-policy"
   role = aws_iam_role.lambda_exec.id
@@ -83,193 +83,11 @@ resource "aws_iam_role_policy" "lambda_policy" {
         ]
         Resource = ["${aws_s3_bucket.app.arn}/catalogs/*", "${aws_s3_bucket.app.arn}/imports/*", "${aws_s3_bucket.app.arn}/reference/*", "${aws_s3_bucket.app.arn}/private/*"]
       },
-      # API only enqueues background jobs
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = [aws_sqs_queue.catalog_build.arn, aws_sqs_queue.import_jobs.arn]
-      },
       # Read the AUTH_SECRET and origin-verify SecureStrings at cold start (see secrets.tf)
       {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = [local.auth_secret_parameter_arn, local.origin_verify_parameter_arn]
-      }
-    ]
-  })
-}
-
-locals {
-  lambda_assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = "sts:AssumeRole"
-        Effect = "Allow"
-        Principal = {
-          Service = "lambda.amazonaws.com"
-        }
-      }
-    ]
-  })
-}
-
-# Least-privilege IAM roles for each background/scheduled worker Lambda.
-resource "aws_iam_role" "catalog_worker_exec" {
-  name               = "micup-${var.environment}-catalog-worker-exec"
-  assume_role_policy = local.lambda_assume_role_policy
-  tags               = { Name = "micup-${var.environment}-catalog-worker-exec" }
-}
-
-resource "aws_iam_role_policy" "catalog_worker_policy" {
-  name = "micup-${var.environment}-catalog-worker-policy"
-  role = aws_iam_role.catalog_worker_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["${aws_cloudwatch_log_group.catalog_worker.arn}:*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:ListBucket"]
-        Resource = [aws_s3_bucket.app.arn]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
-        Resource = ["${aws_s3_bucket.app.arn}/catalogs/*", "${aws_s3_bucket.app.arn}/imports/*", "${aws_s3_bucket.app.arn}/private/*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
-        Resource = [aws_sqs_queue.catalog_build.arn]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role" "import_worker_exec" {
-  name               = "micup-${var.environment}-import-worker-exec"
-  assume_role_policy = local.lambda_assume_role_policy
-  tags               = { Name = "micup-${var.environment}-import-worker-exec" }
-}
-
-resource "aws_iam_role_policy" "import_worker_policy" {
-  name = "micup-${var.environment}-import-worker-policy"
-  role = aws_iam_role.import_worker_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["${aws_cloudwatch_log_group.import_worker.arn}:*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:DeleteObject"]
-        Resource = ["${aws_s3_bucket.app.arn}/imports/*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
-        Resource = [aws_sqs_queue.import_jobs.arn]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = [aws_sqs_queue.catalog_build.arn]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role" "compaction_dispatcher_exec" {
-  name               = "micup-${var.environment}-compaction-dispatcher-exec"
-  assume_role_policy = local.lambda_assume_role_policy
-  tags               = { Name = "micup-${var.environment}-compaction-dispatcher-exec" }
-}
-
-resource "aws_iam_role_policy" "compaction_dispatcher_policy" {
-  name = "micup-${var.environment}-compaction-dispatcher-policy"
-  role = aws_iam_role.compaction_dispatcher_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["${aws_cloudwatch_log_group.compaction_dispatcher.arn}:*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = [aws_sqs_queue.catalog_build.arn]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role" "import_reconciler_exec" {
-  name               = "micup-${var.environment}-import-reconciler-exec"
-  assume_role_policy = local.lambda_assume_role_policy
-  tags               = { Name = "micup-${var.environment}-import-reconciler-exec" }
-}
-
-resource "aws_iam_role_policy" "import_reconciler_policy" {
-  name = "micup-${var.environment}-import-reconciler-policy"
-  role = aws_iam_role.import_reconciler_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["${aws_cloudwatch_log_group.import_reconciler.arn}:*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["sqs:SendMessage"]
-        Resource = [aws_sqs_queue.import_jobs.arn]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role" "catalog_gc_exec" {
-  name               = "micup-${var.environment}-catalog-gc-exec"
-  assume_role_policy = local.lambda_assume_role_policy
-  tags               = { Name = "micup-${var.environment}-catalog-gc-exec" }
-}
-
-resource "aws_iam_role_policy" "catalog_gc_policy" {
-  name = "micup-${var.environment}-catalog-gc-policy"
-  role = aws_iam_role.catalog_gc_exec.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = ["${aws_cloudwatch_log_group.catalog_gc.arn}:*"]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:ListBucket"]
-        Resource = [aws_s3_bucket.app.arn]
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:DeleteObject"]
-        Resource = ["${aws_s3_bucket.app.arn}/catalogs/*", "${aws_s3_bucket.app.arn}/imports/*", "${aws_s3_bucket.app.arn}/private/*"]
       }
     ]
   })
@@ -308,8 +126,6 @@ resource "aws_lambda_function" "api" {
       AUTH_SECRET_PARAM        = local.auth_secret_parameter_name
       CORS_ALLOW_ORIGIN        = "https://${var.domain_name},https://www.${var.domain_name},https://player.${var.domain_name}"
       CATALOG_ASSET_BUCKET     = aws_s3_bucket.app.id
-      CATALOG_BUILD_QUEUE_URL  = aws_sqs_queue.catalog_build.url
-      IMPORT_JOB_QUEUE_URL     = aws_sqs_queue.import_jobs.url
       DEVELOPER_KEY_SCOPE_MODE = var.developer_key_scope_mode
       ORIGIN_VERIFY_PARAM      = local.origin_verify_parameter_name
       ORIGIN_VERIFY_MODE       = var.origin_verify_mode

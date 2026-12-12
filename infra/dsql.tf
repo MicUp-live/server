@@ -25,12 +25,7 @@ locals {
   }
 
   dsql_lambda_roles = {
-    api                   = aws_iam_role.lambda_exec.id
-    catalog_worker        = aws_iam_role.catalog_worker_exec.id
-    import_worker         = aws_iam_role.import_worker_exec.id
-    compaction_dispatcher = aws_iam_role.compaction_dispatcher_exec.id
-    import_reconciler     = aws_iam_role.import_reconciler_exec.id
-    catalog_gc            = aws_iam_role.catalog_gc_exec.id
+    api = aws_iam_role.lambda_exec.id
   }
 }
 

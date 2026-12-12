@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { api, setTokens, clearTokens, clearDeletionRecoveryToken } from './client.js'
+import { api, setTokens, clearTokens, clearDeletionRecoveryToken, setOnTokenInvalidated, resolveCredentialsMode } from './client.js'
 
 test('api.delete(/auth/me) captures X-Deletion-Token on partial 500 failure and forwards it on retry', async () => {
     clearTokens()
@@ -136,4 +136,53 @@ test('api.put dispatches PUT request with serialized body', async () => {
     } finally {
         globalThis.fetch = origFetch
     }
+})
+
+const unauthorized = () => Response.json({ detail: 'unauthorized' }, { status: 401 })
+
+for (const path of ['/auth/login', '/auth/register', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password', '/auth/passkey/login-verify']) {
+    test(`a 401 from ${path} is surfaced without a refresh or session invalidation`, async (t) => {
+        clearTokens()
+        let invalidated = 0
+        setOnTokenInvalidated(() => { invalidated++ })
+        t.after(() => setOnTokenInvalidated(null))
+        const calls = []
+        t.mock.method(globalThis, 'fetch', async (url) => {
+            calls.push(url)
+            return unauthorized()
+        })
+        t.mock.method(console, 'error', () => {})
+
+        await assert.rejects(() => api.post(path, { email: 'kj@example.com', password: 'wrong' }), { status: 401 })
+        assert.deepEqual(calls, [`/api/v1${path}`])
+        assert.equal(invalidated, 0)
+    })
+}
+
+test('a 401 on an authenticated route refreshes once and retries with the new token', async (t) => {
+    setTokens('expired-access-token')
+    t.after(() => clearTokens())
+    const responses = [unauthorized(), Response.json({ access_token: 'fresh-access-token' }), Response.json([{ id: 'pk-1' }])]
+    const calls = []
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+        calls.push([url, opts.method, opts.headers?.Authorization, opts.credentials])
+        return responses.shift()
+    })
+
+    assert.deepEqual(await api.get('/auth/passkeys'), [{ id: 'pk-1' }])
+    assert.deepEqual(calls, [
+        ['/api/v1/auth/passkeys', 'GET', 'Bearer expired-access-token', 'same-origin'],
+        ['/api/v1/auth/refresh', 'POST', undefined, 'same-origin'],
+        ['/api/v1/auth/passkeys', 'GET', 'Bearer fresh-access-token', 'same-origin'],
+    ])
+})
+
+test('resolveCredentialsMode sends cookies cross-origin only when the API is on another origin', () => {
+    const page = 'https://micup.live'
+    assert.equal(resolveCredentialsMode('/api/v1', page), 'same-origin')
+    assert.equal(resolveCredentialsMode('https://micup.live/api/v1', page), 'same-origin')
+    assert.equal(resolveCredentialsMode('https://api.micup.live/api/v1', page), 'include')
+    assert.equal(resolveCredentialsMode('//api.micup.live/api/v1', page), 'include')
+    assert.equal(resolveCredentialsMode('/api/v1', undefined), 'same-origin')
+    assert.equal(resolveCredentialsMode('https://api.micup.live/api/v1', undefined), 'include')
 })

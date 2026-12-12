@@ -375,9 +375,12 @@ func (s *Store) DeleteCatalogChange(ctx context.Context, songbookID, songID stri
 }
 
 // ListSongbooksWithCatalogChanges returns distinct songbook IDs that currently
-// have uncompacted overlay rows in catalog_changes.
+// have uncompacted overlay rows or retired rows awaiting physical cleanup.
 func (s *Store) ListSongbooksWithCatalogChanges(ctx context.Context) ([]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT songbook_id FROM catalog_changes ORDER BY songbook_id`)
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT songbook_id FROM catalog_changes WHERE song_id NOT IN ($1, $2, $3) ORDER BY songbook_id`,
+		catalogCompactionCutoff, catalogWriteClock, catalogPrivateLocations,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("list songbooks with catalog changes: %w", err)
 	}

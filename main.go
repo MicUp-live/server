@@ -157,6 +157,7 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 	}
 	inlineExec, err := buildInlineCatalogExecutor(cfg, s, s3Client)
 	if err != nil {
+		_ = s.Close()
 		return app.Dependencies{}, func() {
 			// No-op cleanup returned when inline catalog setup fails.
 		}, err

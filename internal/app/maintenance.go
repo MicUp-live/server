@@ -85,7 +85,7 @@ func RunMaintenance(ctx context.Context, cfg config.Config, deps Dependencies) (
 		report.PrunedImportJobs = pruned
 	}
 
-	if deps.CatalogVersionLister != nil && deps.Catalogs != nil && deps.ManifestWriter != nil && hasBudget(ctx, maintenanceMinPhaseHeadroom) {
+	if deps.CatalogVersionLister != nil && deps.Catalogs != nil && deps.Songbooks != nil && deps.ManifestWriter != nil && hasBudget(ctx, maintenanceMinPhaseHeadroom) {
 		report.PurgedCatalogs = purgeUnreferencedCatalogs(ctx, deps, now)
 	}
 
@@ -134,14 +134,21 @@ func cleanImportJobs(ctx context.Context, jobs store.ImportJobStore, now time.Ti
 		if !hasBudget(ctx, maintenanceMinPhaseHeadroom) {
 			break
 		}
-		if job.Status == models.ImportJobProcessing && job.UpdatedAt.Before(staleCutoff) {
+		jobTime := job.UpdatedAt
+		if jobTime.IsZero() {
+			jobTime = job.CreatedAt
+		}
+		if job.Status == models.ImportJobProcessing && jobTime.Before(staleCutoff) {
 			if err := jobs.FailImportJob(ctx, job.ID, "import timed out before completion"); err == nil {
 				failed++
 			}
 			continue
 		}
-		isTerminal := job.Status == models.ImportJobCompleted || job.Status == models.ImportJobFailed
-		if isTerminal && job.UpdatedAt.Before(pruneCutoff) {
+		isPrunable := job.Status == models.ImportJobCompleted ||
+			job.Status == models.ImportJobFailed ||
+			job.Status == models.ImportJobPending ||
+			job.Status == models.ImportJobQueued
+		if isPrunable && jobTime.Before(pruneCutoff) {
 			if err := jobs.DeleteImportJob(ctx, job.ID); err == nil {
 				pruned++
 			}
@@ -152,6 +159,17 @@ func cleanImportJobs(ctx context.Context, jobs store.ImportJobStore, now time.Ti
 
 func purgeUnreferencedCatalogs(ctx context.Context, deps Dependencies, now time.Time) int {
 	log := logging.FromContext(ctx).With("category", "maintenance")
+	songbooks, err := deps.Songbooks.ListSongbooks(ctx)
+	if err != nil {
+		log.Warn("list songbooks for catalog GC failed", "error", err)
+		return 0
+	}
+	referenced := make(map[string]struct{}, len(songbooks))
+	for _, sb := range songbooks {
+		if sb != nil && sb.CatalogVersionID != "" {
+			referenced[sb.CatalogVersionID] = struct{}{}
+		}
+	}
 	versions, err := deps.CatalogVersionLister.ListCatalogVersions(ctx)
 	if err != nil {
 		log.Warn("list catalog versions for GC failed", "error", err)
@@ -164,6 +182,9 @@ func purgeUnreferencedCatalogs(ctx context.Context, deps Dependencies, now time.
 			break
 		}
 		if version == nil || version.CreatedAt.After(graceCutoff) {
+			continue
+		}
+		if _, active := referenced[version.ID]; active {
 			continue
 		}
 		purgeErr := deps.Catalogs.PurgeCatalogVersion(ctx, version.ID, func(prefix string) error {

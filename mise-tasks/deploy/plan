@@ -3,14 +3,12 @@
 #MISE depends=["tofu:init"]
 set -euo pipefail
 
-# Lambda resources hash dist/*.zip. Planning without them would plan to drop
+# The API Lambda hashes dist/lambda.zip. Planning without it would plan to drop
 # the code hash, so refuse instead of producing a misleading plan.
-for zip in lambda catalog-worker import-worker compaction-dispatcher catalog-gc import-reconciler; do
-  if [[ ! -f "dist/${zip}.zip" ]]; then
-    echo "dist/${zip}.zip is missing. Run 'mise run build:all' (or download the build artifact) first." >&2
-    exit 1
-  fi
-done
+if [[ ! -f "dist/lambda.zip" ]]; then
+  echo "dist/lambda.zip is missing. Run 'mise run build:all' (or download the build artifact) first." >&2
+  exit 1
+fi
 
 # Read-only mode for credentials that cannot write the S3 lock file (the
 # pull-request plan role): TOFU_LOCK=false or --no-lock adds -lock=false.

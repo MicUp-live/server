@@ -58,11 +58,6 @@ run = [
     "web:build",
     "build:server",
     "build:lambda",
-    "build:catalog-worker",
-    "build:import-worker",
-    "build:compaction-dispatcher",
-    "build:catalog-gc",
-    "build:import-reconciler",
   ] },
 ]
 

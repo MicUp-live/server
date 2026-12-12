@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"flag"
 	"log/slog"
 	"os"
 	"time"
 
+	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
@@ -22,7 +25,14 @@ import (
 	pgstore "micup.live/server/internal/store/postgres"
 )
 
+type scheduledEvent struct {
+	Action string `json:"action"`
+}
+
 func main() {
+	maintenanceFlag := flag.Bool("maintenance", false, "run expired-row sweep and deleting-account recovery, then exit")
+	flag.Parse()
+
 	logging.Init("api")
 	cfg, err := loadConfig(context.Background())
 	if err != nil {
@@ -34,6 +44,15 @@ func main() {
 	}
 	defer closeStore()
 
+	if *maintenanceFlag {
+		report, err := app.RunMaintenance(context.Background(), cfg, dependencies)
+		if err != nil {
+			logging.Fatal("maintenance failed", "error", err)
+		}
+		slog.Info("maintenance complete", "complete", report.Sweep.Complete, "deleted", report.Sweep.Deleted, "recovered_accounts", report.RecoveredAccounts)
+		return
+	}
+
 	handler, err := app.NewRouter(cfg, dependencies)
 	if err != nil {
 		logging.Fatal("configure router", "error", err)
@@ -41,7 +60,17 @@ func main() {
 
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
 		adapter := httpadapter.NewV2(handler)
-		lambda.Start(adapter.ProxyWithContext)
+		lambda.Start(func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var ev scheduledEvent
+			if err := json.Unmarshal(raw, &ev); err == nil && ev.Action == "maintenance" {
+				return app.RunMaintenance(ctx, cfg, dependencies)
+			}
+			var req events.APIGatewayV2HTTPRequest
+			if err := json.Unmarshal(raw, &req); err != nil {
+				return nil, err
+			}
+			return adapter.ProxyWithContext(ctx, req)
+		})
 		return
 	}
 
@@ -89,19 +118,20 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 	s3Client, emailSender := configureAWS(cfg, referenceStore)
 
 	deps := app.Dependencies{
-		Auth:           s,
-		Favorites:      s,
-		Passkeys:       s,
-		Songbooks:      s,
-		Requests:       s,
-		Events:         s,
-		CatalogChanges: s,
-		Catalogs:       s,
-		ReferenceStore: referenceStore,
-		DeveloperKeys:  s,
-		RateLimits:     s,
-		SongbookAccess: s,
-		EmailSender:    emailSender,
+		Auth:              s,
+		Favorites:         s,
+		Passkeys:          s,
+		Songbooks:         s,
+		Requests:          s,
+		Events:            s,
+		CatalogChanges:    s,
+		Catalogs:          s,
+		ReferenceStore:    referenceStore,
+		DeveloperKeys:     s,
+		RateLimits:        s,
+		SongbookAccess:    s,
+		EmailSender:       emailSender,
+		ExpiredRowSweeper: s,
 	}
 	inlineExec, err := buildInlineCatalogExecutor(cfg, s, s3Client)
 	if err != nil {
@@ -190,7 +220,7 @@ func buildInlineCatalogExecutor(cfg config.Config, s *pgstore.Store, s3Client *s
 			Catalogs:        s,
 			Assets:          assets,
 			Options:         catalog.Options{SchemaVersion: 1},
-			LeaseDuration:   2 * time.Minute,
+			LeaseDuration:   45 * time.Second,
 			MaxWaitDuration: 15 * time.Second,
 			PollInterval:    250 * time.Millisecond,
 		},

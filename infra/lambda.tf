@@ -114,7 +114,7 @@ resource "aws_lambda_function" "api" {
   filename         = "${path.module}/../dist/lambda.zip"
   source_code_hash = fileexists("${path.module}/../dist/lambda.zip") ? filebase64sha256("${path.module}/../dist/lambda.zip") : null
 
-  memory_size = 512
+  memory_size = 1024
   timeout     = 29
 
   environment {
@@ -141,4 +141,31 @@ resource "aws_lambda_function" "api" {
   tags = {
     Name = "micup-${var.environment}-api"
   }
+}
+
+# Daily maintenance trigger (expired-row sweep + interrupted account-deletion
+# recovery) routed to the single API Lambda.
+resource "aws_cloudwatch_event_rule" "maintenance" {
+  name                = "micup-${var.environment}-maintenance"
+  description         = "Run daily expired-row sweep and deleting-account recovery on the API Lambda"
+  schedule_expression = "rate(1 day)"
+
+  tags = {
+    Name = "micup-${var.environment}-maintenance"
+  }
+}
+
+resource "aws_cloudwatch_event_target" "maintenance" {
+  rule      = aws_cloudwatch_event_rule.maintenance.name
+  target_id = "micup-${var.environment}-api-maintenance"
+  arn       = aws_lambda_function.api.arn
+  input     = jsonencode({ action = "maintenance" })
+}
+
+resource "aws_lambda_permission" "eventbridge_maintenance" {
+  statement_id  = "AllowExecutionFromEventBridgeMaintenance"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.api.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.maintenance.arn
 }

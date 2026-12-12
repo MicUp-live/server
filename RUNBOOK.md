@@ -212,7 +212,7 @@ fully published. Content-addressed catalog builds use exclusive, time-bounded le
 (`LeaseExpiresAt`, default 10 minutes) with random lease tokens:
 - **Failed build retry**: If a build fails (e.g., transient S3 upload failure), the version is marked `failed`. Re-importing or retrying with identical content exclusively reclaims the failed version, uploads the immutable assets, marks it ready, and points the songbook to it.
 - **Abandoned build reclamation**: If a worker crashes or fails while recording failure status, the build remains in `building` until its lease expires, after which any retry or subsequent build exclusively reclaims the abandoned version.
-- **Concurrent reuse**: When multiple songbooks share identical content, workers wait boundedly for active builds and publish each songbook to the resulting catalog; unfinished builds propagate `ErrBuildInProgress` to SQS for redelivery without dropping jobs.
+- **Concurrent reuse**: When multiple songbooks share identical content, inline builds wait boundedly (up to 15s, with a 45s build lease) for active builds and publish each songbook to the resulting catalog.
 - **Publication fencing & supersession**: Competing imports and compactions are fenced inside PostgreSQL / Aurora DSQL transactions (checking `catalog_generation`, `last_import_generation`, and `catalog_version_id` with `FOR UPDATE` fencing and `SQLSTATE 40001` OCC retries). If an older delayed import finishes after a newer one has published, publication rolls back and the worker marks the import failed (`import superseded by newer catalog publication`) to prevent catalog regression. Additive imports and compactions reload the newer active catalog, re-merge, and retry safely (up to 3 attempts).
 
 Inspect `/aws/lambda/micup-production-api` for specific inline catalog build errors.
@@ -232,26 +232,12 @@ Catalog garbage collection (`catalog-gc`) and user account deletion cascades (`i
   2. *Builder reclamation*: If a host re-imports or builds a songbook matching the identical content hash, `catalog.Builder` detects the abandoned `deleting` version with expired lease, reclaims it via `ReclaimCatalogVersion` (resetting status to `building`), rebuilds and re-uploads all assets fresh to a new disjoint epoch prefix (`catalogs/epochs/<id>/<token>`), and publishes the songbook.
   3. *Stale worker fencing*: A delayed or zombie worker holding an old lease token cannot delete the `catalog_versions` record once another worker has reclaimed the reservation.
 - **Operational diagnosis**:
-  - Filter `/aws/lambda/micup-production-catalog-gc` logs for `level = "ERROR"` or `msg` containing `candidate` (unreferenced catalogs, orphan prefixes, imports).
-  - To inspect candidates without deletion, run `go run ./cmd/catalog-gc --dry-run=true`.
-  - To trigger cleanup after verifying storage health, run `go run ./cmd/catalog-gc --dry-run=false`.
+  - Filter `/aws/lambda/micup-production-api` logs for `category = "maintenance"` or `level = "ERROR"`.
+  - Source manifests under `imports/` expire automatically after 7 days via the S3 lifecycle rule `expire-import-manifests`.
 
-### Recover stuck or exhausted import jobs
+### Recover failed import jobs
 
-Songbook imports follow a durable dispatch and worker processing protocol. If an import appears stuck in pending or queued status, or encounters transient infrastructure outages:
-
-1. **Unattended Background Reconciliation (`cmd/import-reconciler`)**:
-   - The scheduled reconciler Lambda (`micup-production-import-reconciler`) runs every 15 minutes. It is a safety net: the API dispatches jobs directly, so the reconciler only bounds the delay after a failed SQS send.
-   - It queries PostgreSQL / Aurora DSQL for unconfirmed dispatch-ready jobs (`ListDispatchableImportJobs`) with no claim or an expired lease (>5m), acquires an exclusive claim, and dispatches them to SQS without requiring user API reads.
-2. **Ambiguous Delivery & Attempt Exhaustion**:
-   - Reaching the attempt limit (`maxAttempts = 5`) does NOT delete the job or manifest. Reaching an attempt limit cannot prove no message was delivered (e.g. SQS accepted the message before network timeout).
-   - The job remains safely in `pending` or `queued` status with its source manifest preserved in S3 and its record intact, omitted from normal dispatch to prevent runaway SQS loops.
-   - The reconciler logs high-priority alert warnings in `/aws/lambda/micup-production-import-reconciler`:
-     an `ERROR` record with `alert = true` and `msg = "import jobs reached attempt limit and require operator attention"` (fields `count`, `max_attempts`), followed by one `ERROR` record per job (`job_id`, `songbook_id`, `attempts`, `job_error`).
-3. **Operator Inspection & Recovery**:
-   - **List exhausted jobs**: Run `go run ./cmd/import-reconciler --list-exhausted` to inspect all jobs that reached the attempt limit, showing job IDs, songbook IDs, attempt counts, and recorded error strings.
-   - **Reset exhausted job for retry**: Run `go run ./cmd/import-reconciler --reset-job <job-id>` to clear the error, reset dispatch attempts to 0, and clear claim tokens. The next reconciler run (or direct invocation) will re-attempt dispatch cleanly. The S3 lifecycle rule `expire-import-manifests` deletes `imports/` manifests 7 days after upload, so reset within 7 days; after that the host must upload the songbook again.
-   - **Terminal failed jobs**: If manifest parsing failed or an import was superseded by a newer publication, the job is in terminal `failed` status (`ImportJobFailed`). Terminal failed jobs cannot be resumed or reset; hosts must upload a fresh manifest.
+Songbook imports execute synchronously inside `micup-production-api` (`internal/catalog/inline_executor.go`). If manifest reading, parsing, or catalog compilation fails after the job is claimed, the executor marks the job `failed` with the error message so it never wedges in `processing`. Hosts can fix the issue and upload a fresh manifest.
 
 ### Recover interrupted account deletion
 
@@ -270,31 +256,22 @@ Account deletion (`DELETE /api/v1/auth/me`) is a multi-step cascade that immedia
 3. **Operator Inspection & Entry-Point Recovery**:
    - Filter `/aws/lambda/micup-production-api` logs for `category = "privacy"` and `level = "ERROR"` to inspect the `user_id` and failing step.
    - Incomplete deletions remain marked in the `users` table with `deleting = true`, `deletion_started_at`, `deletion_step`, `deletion_error`, and `pending_catalog_versions` (discoverable via strongly consistent scan `AuthStore.ListDeletingUsers`).
-   - The operator tool `cmd/catalog-gc` provides concrete CLI entry points for inspection and recovery:
-     - **Inspect deleting accounts**:
-       `go run ./cmd/catalog-gc -list-deleting-accounts`
-       Outputs user IDs, emails, failing steps, error messages, start timestamps, and pending catalog counts.
-     - **Recover all deleting accounts**:
-       `go run ./cmd/catalog-gc -recover-deleting-accounts`
-       Resumes cascading deletion for all accounts marked as deleting, purging remaining resources and catalog versions before finalizing each account.
-     - **Recover a specific account**:
-       `go run ./cmd/catalog-gc -recover-account <user-id>`
-       Drives cascading deletion to completion for the targeted user ID.
+   - The daily EventBridge maintenance trigger (`micup-production-maintenance`) invokes `micup-production-api` with `{"action":"maintenance"}` to sweep expired rows and resume any accounts stuck in `deleting = true`.
+   - To trigger maintenance and account-deletion recovery on demand against the target database, run `go run . -maintenance`.
    - Account finalization (`DeleteUser`) is strictly conditioned on the authoritative deletion workflow state (`deleting = true`, matching `deletion_epoch`, and zero pending catalog versions remaining).
 
 ### Remove a bad event or request
 
 Use the KJ Live Queue to reject, complete, or delete a request. End an event
 from its event controls; ending stamps `expires_at` (now + queue retention, default 14 days) on the
-event and its requests. The hourly expired-row sweep (`catalog-gc` task
-`sweep-expired`) then deletes ended shows past `expires_at` with their requests,
-plus expired auth and WebAuthn sessions, idempotency records, and rate-limit
-buckets, 500 rows per transaction. Shows that are active, restarting, or
-detaching are skipped; a restart clears `expires_at`. Each run logs
-`expired-row sweep finished` with `complete` and `deleted_<table>` counts;
-`complete=false` means the time budget ran out and the next run resumes. Run it
-on demand with `go run ./cmd/catalog-gc -sweep-expired` against the target
-store. Delete a test event from the host event controls.
+event and its requests. The daily maintenance trigger (`micup-production-maintenance` on
+`micup-production-api`) then deletes ended shows past `expires_at` with their
+requests, plus expired auth and WebAuthn sessions, idempotency records, and
+rate-limit buckets, 500 rows per transaction. Shows that are active, restarting,
+or detaching are skipped; a restart clears `expires_at`. Each run logs
+`expired-row sweep finished` with `complete` and `deleted` counts;
+`complete=false` means the 20s time budget ran out and the next run resumes. Run
+it on demand with `go run . -maintenance` against the target store. Delete a test event from the host event controls.
 
 ## Logs and cost budget
 

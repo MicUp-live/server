@@ -271,26 +271,65 @@ func TestRouterAuthSessionsProfileAndPasswords_Postgres(t *testing.T) {
 	if reg2.Code != http.StatusCreated {
 		t.Fatalf("register user2 = %d: %s", reg2.Code, reg2.Body.String())
 	}
+	// M3: email and password changes require re-authentication.
+	for _, body := range []string{`{"email":"host.new@example.com"}`, `{"password":"brand-new-secure-password"}`,
+		`{"email":"host.new@example.com","current_password":"wrong-password"}`} {
+		if rec := executeContractRequest(t, router, contractRequestSpec{
+			Method: http.MethodPatch, Path: "/api/v1/auth/me", Headers: authHeader, Body: json.RawMessage(body),
+		}); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "reauth_required") {
+			t.Fatalf("credential PATCH without valid proof %s = %d: %s", body, rec.Code, rec.Body.String())
+		}
+	}
 	if rec := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPatch, Path: "/api/v1/auth/me", Headers: authHeader,
-		Body: json.RawMessage(`{"email":"user2@example.com"}`),
+		Body: json.RawMessage(`{"email":"user2@example.com","current_password":"secure-password"}`),
 	}); rec.Code != http.StatusConflict {
 		t.Fatalf("duplicate email PATCH = %d; want 409", rec.Code)
 	}
 
+	// A second device's session must not survive the change; the caller's must.
+	otherDevice := extractAuthTokens(t, executeContractRequest(t, router, contractRequestSpec{
+		Method: http.MethodPost, Path: "/api/v1/auth/login",
+		Body: json.RawMessage(`{"email":"host@example.com","password":"secure-password"}`),
+	}))
 	emailUpdate := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPatch, Path: "/api/v1/auth/me", Headers: authHeader,
-		Body: json.RawMessage(`{"email":"host.new@example.com"}`),
+		Body: json.RawMessage(`{"email":"host.new@example.com","current_password":"secure-password"}`),
 	})
 	if emailUpdate.Code != http.StatusOK {
 		t.Fatalf("valid email PATCH = %d: %s", emailUpdate.Code, emailUpdate.Body.String())
 	}
-	var updatedEmailUser models.User
-	if err := json.Unmarshal(emailUpdate.Body.Bytes(), &updatedEmailUser); err != nil {
-		t.Fatalf("decode updatedEmailUser: %v", err)
+	var emailSession struct {
+		AccessToken string      `json:"access_token"`
+		User        models.User `json:"user"`
 	}
-	if updatedEmailUser.Email != "host.new@example.com" || updatedEmailUser.EmailVerified {
-		t.Fatalf("unexpected email update result: %+v", updatedEmailUser)
+	if err := json.Unmarshal(emailUpdate.Body.Bytes(), &emailSession); err != nil || emailSession.AccessToken == "" {
+		t.Fatalf("decode email change session: %v (%s)", err, emailUpdate.Body.String())
+	}
+	if emailSession.User.Email != "host.new@example.com" || emailSession.User.EmailVerified {
+		t.Fatalf("unexpected email update result: %+v", emailSession.User)
+	}
+	callerRefresh := extractAuthTokens(t, emailUpdate).RefreshToken
+	for name, headers := range map[string]map[string]string{
+		"caller pre-change token": authHeader,
+		"other device token":      {"Authorization": "Bearer " + otherDevice.AccessToken},
+	} {
+		if rec := executeContractRequest(t, router, contractRequestSpec{Method: http.MethodGet, Path: "/api/v1/auth/me", Headers: headers}); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s after email change = %d; want 401", name, rec.Code)
+		}
+	}
+	if rec := refreshWithCookie(router, otherDevice.RefreshToken); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("other device refresh after email change = %d; want 401", rec.Code)
+	}
+	if rec := refreshWithCookie(router, login2.RefreshToken); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("caller's pre-change refresh after email change = %d; want 401", rec.Code)
+	}
+	authHeader = map[string]string{"Authorization": "Bearer " + emailSession.AccessToken}
+	if rec := executeContractRequest(t, router, contractRequestSpec{Method: http.MethodGet, Path: "/api/v1/auth/me", Headers: authHeader}); rec.Code != http.StatusOK {
+		t.Fatalf("re-issued caller token = %d; want 200", rec.Code)
+	}
+	if rec := refreshWithCookie(router, callerRefresh); rec.Code != http.StatusOK {
+		t.Fatalf("re-issued caller refresh cookie = %d; want 200", rec.Code)
 	}
 	if rec := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPost, Path: "/api/v1/auth/login",
@@ -302,7 +341,7 @@ func TestRouterAuthSessionsProfileAndPasswords_Postgres(t *testing.T) {
 	// Short & overlong passwords rejected; valid password update succeeds on login.
 	if rec := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPatch, Path: "/api/v1/auth/me", Headers: authHeader,
-		Body: json.RawMessage(`{"password":"short"}`),
+		Body: json.RawMessage(`{"password":"short","current_password":"secure-password"}`),
 	}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("short password PATCH = %d; want 400", rec.Code)
 	}
@@ -312,7 +351,7 @@ func TestRouterAuthSessionsProfileAndPasswords_Postgres(t *testing.T) {
 		headers                  map[string]string
 	}{
 		{"register", http.MethodPost, "/api/v1/auth/register", `{"email":"long@example.com","password":"` + overlong + `"}`, nil},
-		{"update_me", http.MethodPatch, "/api/v1/auth/me", `{"password":"` + overlong + `"}`, authHeader},
+		{"update_me", http.MethodPatch, "/api/v1/auth/me", `{"current_password":"secure-password","password":"` + overlong + `"}`, authHeader},
 		{"reset_password", http.MethodPost, "/api/v1/auth/reset-password", `{"token":"dummy","password":"` + overlong + `"}`, nil},
 	} {
 		if rec := executeContractRequest(t, router, contractRequestSpec{
@@ -324,7 +363,7 @@ func TestRouterAuthSessionsProfileAndPasswords_Postgres(t *testing.T) {
 
 	if rec := executeContractRequest(t, router, contractRequestSpec{
 		Method: http.MethodPatch, Path: "/api/v1/auth/me", Headers: authHeader,
-		Body: json.RawMessage(`{"password":"brand-new-secure-password"}`),
+		Body: json.RawMessage(`{"password":"brand-new-secure-password","current_password":"secure-password"}`),
 	}); rec.Code != http.StatusOK {
 		t.Fatalf("valid password PATCH = %d: %s", rec.Code, rec.Body.String())
 	}

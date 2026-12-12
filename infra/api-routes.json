@@ -60,6 +60,8 @@
   "POST /api/v1/auth/passkey/login-verify",
   "POST /api/v1/auth/passkey/register-options",
   "POST /api/v1/auth/passkey/register-verify",
+  "POST /api/v1/auth/reauth/passkey/options",
+  "POST /api/v1/auth/reauth/passkey/verify",
   "POST /api/v1/auth/refresh",
   "POST /api/v1/auth/register",
   "POST /api/v1/auth/reset-password",

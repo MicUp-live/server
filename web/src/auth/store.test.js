@@ -5,6 +5,9 @@ import {
     user,
     loginWithPasskey,
     registerPasskey,
+    saveAccountChanges,
+    changesCredentials,
+    isReauthRequired,
 } from './store.js'
 
 const storage = new Map()
@@ -114,4 +117,61 @@ test('passkey sign-up still signs the new account in', async (t) => {
     const profile = await registerPasskey({ displayName: 'New', email: 'new@example.com' })
     assert.equal(profile.id, 'u-new')
     assert.equal(user.value.id, 'u-new')
+})
+
+test('credential changes with the current password adopt the re-issued session', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com' }
+    setTokens('old-token')
+    const calls = mockFetch(t, {
+        'PATCH /auth/me': [200, { access_token: 'rotated-token', user: { id: 'u1', email: 'b@example.com' } }],
+        'GET /auth/me': [200, { id: 'u1', email: 'b@example.com' }],
+    })
+    const updated = await saveAccountChanges({ email: 'b@example.com', displayName: 'A' }, { currentPassword: 'old-password' })
+    assert.equal(updated.email, 'b@example.com')
+    assert.equal(user.value.email, 'b@example.com')
+    const patch = find(calls, 'PATCH /auth/me')
+    assert.equal(patch.body.current_password, 'old-password')
+    assert.equal(patch.body.reauth_token, undefined)
+    assert.ok(!calls.some((c) => c.key.includes('/auth/reauth/')), 'no passkey prompt when a password was given')
+
+    const { api } = await import('../api/client.js')
+    await api.get('/auth/me')
+    assert.equal(calls.at(-1).headers.Authorization, 'Bearer rotated-token')
+})
+
+test('credential changes without a password confirm with a passkey first', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com' }
+    setTokens('token-1')
+    const calls = mockFetch(t, {
+        'POST /auth/reauth/passkey/options': [200, { options: { publicKey: { challenge: 'AAAA' } }, session_id: 'sess-reauth' }],
+        'POST /auth/reauth/passkey/verify': [200, { reauth_token: 'proof-1', expires_in: 300 }],
+        'PATCH /auth/me': [200, { access_token: 'token-2', user: { id: 'u1', email: 'a@example.com' } }],
+    })
+    await saveAccountChanges({ password: 'brand-new-password' })
+    const verify = find(calls, 'POST /auth/reauth/passkey/verify')
+    assert.equal(verify.headers['X-Session-ID'], 'sess-reauth')
+    assert.equal(verify.url, '/api/v1/auth/reauth/passkey/verify')
+    const patch = find(calls, 'PATCH /auth/me')
+    assert.equal(patch.body.reauth_token, 'proof-1')
+    assert.equal(patch.body.password, 'brand-new-password')
+})
+
+test('profile-only edits skip re-authentication', async (t) => {
+    user.value = { id: 'u1', email: 'a@example.com' }
+    setTokens('token-1')
+    const calls = mockFetch(t, {
+        'PATCH /auth/me': [200, { id: 'u1', email: 'a@example.com', display_name: 'New Name' }],
+    })
+    const updated = await saveAccountChanges({ displayName: 'New Name', email: ' A@Example.com ' })
+    assert.equal(updated.display_name, 'New Name')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].body.current_password, undefined)
+    assert.equal(changesCredentials({ email: 'other@example.com' }), true)
+    assert.equal(changesCredentials({ password: '' }), false)
+})
+
+test('isReauthRequired recognizes the server refusal', () => {
+    assert.equal(isReauthRequired(new ApiError(403, { detail: 'x', code: 'reauth_required' })), true)
+    assert.equal(isReauthRequired(new ApiError(403, { detail: 'x' })), false)
+    assert.equal(isReauthRequired(new ApiError(401, { code: 'reauth_required' })), false)
 })

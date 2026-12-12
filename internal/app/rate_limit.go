@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"micup.live/server/internal/config"
+	"micup.live/server/internal/handlers"
 	"micup.live/server/internal/logging"
 	"micup.live/server/internal/store"
 )
@@ -145,6 +146,7 @@ type routeLimiters struct {
 	join     routeLimit // join-code lookups, per client (loose: read-only)
 	request  routeLimit // singer submissions and edits, per event and client
 	kioskPIN routeLimit // kiosk exit PIN checks, per event across all clients
+	account  routeLimit // signed-in profile/credential changes and passkey re-auth, per user
 }
 
 func newRouteLimiters(cfg config.Config, rateStore store.RateLimitStore) routeLimiters {
@@ -156,7 +158,17 @@ func newRouteLimiters(cfg config.Config, rateStore store.RateLimitStore) routeLi
 		join:     newRateLimiter(rateStore, "join", joinLookupLimitPerMinute, time.Minute).middleware,
 		request:  newRateLimiter(rateStore, "request", defaultInt(cfg.PublicRequestLimit, 12), time.Minute).by(eventClientRateKey),
 		kioskPIN: newRateLimiter(rateStore, "kiosk-pin", kioskPINLimitPerMinute, time.Minute).by(eventRateKey),
+		account:  newRateLimiter(rateStore, "account", authPerMinute, time.Minute).by(userRateKey),
 	}
+}
+
+// userRateKey keys signed-in routes on the account, so current-password
+// guesses from a stolen session are capped no matter how many addresses send them.
+func userRateKey(r *http.Request) string {
+	if user := handlers.UserFromContext(r.Context()); user != nil {
+		return "user:" + user.ID
+	}
+	return clientRateKey(r)
 }
 
 // eventIDPathValue folds case and surrounding space so spelling variants of

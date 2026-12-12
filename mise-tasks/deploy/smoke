@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Smoke-test production: prerendered pages, API health, SEO redirects, Help Center, robots.txt, sitemap.xml, and cache headers"
+#MISE description="Smoke-test production: prerendered pages, API health, SEO redirects, Help Center, robots.txt, sitemap.xml, cache headers, and Content-Security-Policy"
 set -euo pipefail
 
 BASE_URL="${SMOKE_BASE_URL:-$(tofu -chdir=infra output -raw website_url)}"
@@ -86,6 +86,11 @@ probe_body /sitemap.xml 200 "<loc>https://micup.live/</loc>"
 probe_redirect "${BASE_URL%%://*}://www.${BASE_URL#*://}/" "${BASE_URL}/"
 probe_header / cache-control "max-age=0, must-revalidate"
 probe_header /sitemap.xml cache-control "max-age=0, must-revalidate"
+probe_header / content-security-policy "script-src 'self';"
+probe_header /docs/help/ content-security-policy "object-src 'none'"
+probe_header /api/v1/healthz content-security-policy "frame-ancestors 'self'"
+probe_header /swagger.html content-security-policy "script-src 'self' https://unpkg.com/swagger-ui-dist@"
+probe_header / strict-transport-security "max-age=31536000"
 ASSET=$(curl -sS --max-time 15 "${BASE_URL}/" | grep -oE '/assets/[^"]+[.]js' | head -n1 || true)
 if [[ -z "${ASSET}" ]]; then
   echo "FAIL ${BASE_URL}/ references no /assets/*.js chunk" >&2

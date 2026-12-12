@@ -1,6 +1,6 @@
 import { fetchCatalogSnapshot } from '../../../api/catalogSnapshot.js'
-import { firstAvailableLetter, loadCatalogManifest, loadCatalogShard, createCatalogWorker } from '../../../api/catalogAssets.js'
-import { songsInCatalogLetter, buildOverlayCatalog } from '../../singer/utils/overlayCatalog.js'
+import { firstAvailableLetter, loadCatalogManifest, createCatalogWorker } from '../../../api/catalogAssets.js'
+import { buildOverlayCatalog } from '../../singer/utils/overlayCatalog.js'
 
 /**
  * Fetch the public event record for the kiosk by join code or event ID.
@@ -27,21 +27,19 @@ export function buildCatalogQuery(ev) {
 }
 
 /**
- * Load the static catalog manifest and its first available letter shard.
+ * Load the static catalog manifest; letter tracks are served from the search
+ * worker once search.json.gz is indexed.
  */
 export async function loadStaticCatalogInitial(manifestUrl, overrides) {
     const manifest = await loadCatalogManifest(manifestUrl)
     const baseDir = manifestUrl.substring(0, manifestUrl.lastIndexOf('/') + 1)
     manifest._baseDir = baseDir
-    const letter = firstAvailableLetter(manifest)
-    const shards = (manifest.letters?.[letter]?.shards || []).map(p => baseDir + p)
-    const pages = await Promise.all(shards.map(loadCatalogShard))
-    const resolvedLetter = letter || 'A'
+    const resolvedLetter = firstAvailableLetter(manifest) || 'A'
     return {
         manifest,
         baseDir,
         resolvedLetter,
-        songs: songsInCatalogLetter(pages.flat(), overrides, resolvedLetter),
+        songs: [],
         overrides,
         total: manifest.total || 0,
     }

@@ -35,22 +35,19 @@ func TestCompileBuildsDeterministicLetterAndSearchAssets(t *testing.T) {
 	if compiled.Manifest.Total != 3 {
 		t.Fatalf("catalog total = %d; want 3", compiled.Manifest.Total)
 	}
-	if got := compiled.Manifest.Letters["A"]; got.Count != 2 || len(got.Shards) != 2 {
-		t.Fatalf("A manifest = %+v; want 2 one-song shards", got)
+	if got := compiled.Manifest.Letters["A"]; got.Count != 2 || len(got.Shards) != 0 {
+		t.Fatalf("A manifest = %+v; want count 2 and no letter shards", got)
 	}
-	if got := compiled.Manifest.Letters["#"]; got.Count != 1 || got.Shards[0] != "letters/other/000.json" {
-		t.Fatalf("# manifest = %+v", got)
+	if got := compiled.Manifest.Letters["#"]; got.Count != 1 || len(got.Shards) != 0 {
+		t.Fatalf("# manifest = %+v; want count 1 and no letter shards", got)
 	}
 
 	assets := assetsByPath(compiled.Assets)
-	var firstShard struct {
-		Songs []publicTrack `json:"songs"`
+	if len(assets) != 2 {
+		t.Fatalf("compiled assets = %d; want 2 (manifest.json + search.json.gz)", len(assets))
 	}
-	if err := json.Unmarshal(assets["letters/A/000.json"].Body, &firstShard); err != nil {
-		t.Fatalf("read title shard: %v", err)
-	}
-	if len(firstShard.Songs) != 1 || firstShard.Songs[0].Title != "Africa" || firstShard.Songs[0].Artist != "Toto" {
-		t.Fatalf("first title shard = %+v", firstShard.Songs)
+	if _, ok := assets["manifest.json"]; !ok {
+		t.Fatal("missing manifest.json asset")
 	}
 	search, err := readSearchAsset(assets["search.json.gz"].Body)
 	if err != nil {

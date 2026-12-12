@@ -6,13 +6,6 @@ export async function loadCatalogManifest(url) {
     return response.json()
 }
 
-export async function loadCatalogShard(url) {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error('Failed to load catalog page')
-    const data = await response.json()
-    return data.songs || []
-}
-
 export function firstAvailableLetter(manifest) {
     const letters = Object.keys(manifest?.letters || {})
     return letters.sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b))[0] || null
@@ -74,6 +67,13 @@ export function createCatalogWorker() {
                 const id = nextId++
                 pendingRequests.set(id, { resolve, reject })
                 worker.postMessage({ type: 'GET_ARTIST_SONGS', id, artistNorm })
+            })
+        },
+        getLetterSongs(letter) {
+            return new Promise((resolve, reject) => {
+                const id = nextId++
+                pendingRequests.set(id, { resolve, reject })
+                worker.postMessage({ type: 'GET_LETTER_SONGS', id, letter })
             })
         },
         resolveFavorites(favorites) {

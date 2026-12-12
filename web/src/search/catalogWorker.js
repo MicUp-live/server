@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch';
-import { applyPublicOverrides, countSongsByLetter } from '../pages/singer/utils/overlayCatalog.js';
+import { applyPublicOverrides, countSongsByLetter, firstAvailableLetterFromCounts, getLetterBucket, sortSongsByTitle } from '../pages/singer/utils/overlayCatalog.js';
 
 let allTracks = [];
 let searchIndex = null;
@@ -7,6 +7,7 @@ let artistSearchIndex = null;
 let artistGroups = [];
 let artistMap = new Map();
 let artistSongsMap = new Map();
+let letterSongsMap = new Map();
 let trackMap = new Map();
 let canonicalTrackMap = new Map();
 
@@ -137,6 +138,7 @@ async function fetchCatalogPayload(searchUrl) {
 function indexTracks(tracks) {
   artistMap = new Map();
   artistSongsMap = new Map();
+  letterSongsMap = new Map();
   trackMap = new Map();
   canonicalTrackMap = new Map();
 
@@ -158,6 +160,16 @@ function indexTracks(tracks) {
     if (track.canonical_id && !canonicalTrackMap.has(track.canonical_id)) {
       canonicalTrackMap.set(track.canonical_id, track);
     }
+
+    const letter = getLetterBucket(track.title || track.label);
+    if (!letterSongsMap.has(letter)) {
+      letterSongsMap.set(letter, []);
+    }
+    letterSongsMap.get(letter).push(track);
+  }
+
+  for (const [letter, songs] of letterSongsMap.entries()) {
+    letterSongsMap.set(letter, sortSongsByTitle(songs));
   }
 }
 
@@ -192,11 +204,15 @@ async function handleInit(id, { searchUrl, overrides }) {
 
   await artistSearchIndex.addAllAsync(artistGroups, { chunkSize: 1000 });
 
+  const letterCounts = countSongsByLetter(allTracks);
+  const initialLetter = firstAvailableLetterFromCounts(letterCounts);
   self.postMessage({
     type: 'INIT_DONE',
     id,
     total: allTracks.length,
-    letterCounts: countSongsByLetter(allTracks),
+    letterCounts,
+    initialLetter,
+    initialSongs: letterSongsMap.get(initialLetter) || [],
     artists: artistGroups,
   });
 }
@@ -269,6 +285,15 @@ function handleGetArtistSongs(id, { artistNorm }) {
   });
 }
 
+function handleGetLetterSongs(id, { letter }) {
+  const songs = letterSongsMap.get(letter) || [];
+  self.postMessage({
+    type: 'GET_LETTER_SONGS_RESULTS',
+    id,
+    songs,
+  });
+}
+
 function resolveFavoriteTrack(fav) {
   const byId = fav.song_id ? trackMap.get(fav.song_id) : null;
   if (byId) {
@@ -307,6 +332,7 @@ const MESSAGE_HANDLERS = {
   SEARCH: handleSearch,
   SEARCH_ARTISTS: handleSearchArtists,
   GET_ARTIST_SONGS: handleGetArtistSongs,
+  GET_LETTER_SONGS: handleGetLetterSongs,
   RESOLVE_FAVORITES: handleResolveFavorites,
 };
 

@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'preact/hooks'
 import { api } from '../api/client.js'
 import { Spinner } from '../components/Spinner.jsx'
 import { showToast } from '../components/toastState.js'
-import { loadCatalogShard } from '../api/catalogAssets.js'
 import { useQueuePolling } from '../hooks/useQueuePolling.js'
 import { getShowStatusInfo } from '../utils/showStatus.js'
 import { mergeEventQueueUpdate } from './singer/publicBookHelpers.js'
@@ -19,7 +18,6 @@ import './kiosk/Kiosk.css'
 
 import {
     getLetterBucket,
-    songsInCatalogLetter,
     firstAvailableLetterFromCounts,
     countSongsByLetter,
     groupSongsByArtist,
@@ -182,11 +180,19 @@ export function Kiosk({ id, code }) {
                     searchPath: initial.manifest.search_path,
                     overrides: initial.overrides,
                     isCancelled: () => cancelled,
-                    onReady: ({ artists, total, letterCounts }) => {
+                    onReady: ({ artists, total, letterCounts, initialLetter, initialSongs }) => {
                         setWorkerArtists(artists || [])
                         setWorkerLetterCounts(letterCounts)
                         setCatalogTotal(total)
-                        setActiveLetter(letter => letterCounts[letter] ? letter : firstAvailableLetterFromCounts(letterCounts))
+                        const resolvedLetter = letterCounts[initial.resolvedLetter] ? initial.resolvedLetter : (initialLetter || firstAvailableLetterFromCounts(letterCounts))
+                        setActiveLetter(resolvedLetter)
+                        if (resolvedLetter === initialLetter) {
+                            setAllSongs(initialSongs || [])
+                        } else if (workerRef.current) {
+                            workerRef.current.getLetterSongs(resolvedLetter)
+                                .then(res => { if (!cancelled) setAllSongs(res.songs || []) })
+                                .catch(() => {})
+                        }
                         setWorkerReady(true)
                     },
                     onDone: () => setIndexing(false),
@@ -202,22 +208,18 @@ export function Kiosk({ id, code }) {
         return () => { cancelled = true }
     }, [event?.id, event?.songbook_id])
 
-    // Load shard when letter changes in songs view
+    // Load letter songs from the search worker when letter changes in songs view
     useEffect(() => {
-        if (!staticManifest || !activeLetter) return
+        if (!staticManifest || !activeLetter || !workerReady || !workerRef.current) return
         const initial = initialShardRef.current
         initialShardRef.current = null
         if (initial?.manifest === staticManifest && initial.letter === activeLetter) return
-        const baseDir = staticManifest._baseDir || ''
-        const shards = (staticManifest.letters?.[activeLetter]?.shards || []).map(p => baseDir + p)
         let cancelled = false
-        setLoadingSongs(true)
-        Promise.all(shards.map(loadCatalogShard))
-            .then(pages => { if (!cancelled) setAllSongs(songsInCatalogLetter(pages.flat(), catalogOverrides, activeLetter)) })
+        workerRef.current.getLetterSongs(activeLetter)
+            .then(res => { if (!cancelled) setAllSongs(res.songs || []) })
             .catch(() => { if (!cancelled) showToast('Failed to load catalog page', 'error') })
-            .finally(() => { if (!cancelled) setLoadingSongs(false) })
         return () => { cancelled = true }
-    }, [staticManifest, activeLetter, catalogOverrides])
+    }, [staticManifest, activeLetter, catalogOverrides, workerReady])
 
     // Search
     useEffect(() => {

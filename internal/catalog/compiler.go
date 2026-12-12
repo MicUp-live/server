@@ -16,8 +16,6 @@ import (
 	"micup.live/server/internal/models"
 )
 
-const defaultShardSize = 500
-
 // Options controls a deterministic catalog compilation.
 type Options struct {
 	SchemaVersion int
@@ -44,7 +42,7 @@ type Manifest struct {
 // LetterManifest describes the shard files for one title-initial bucket.
 type LetterManifest struct {
 	Count  int      `json:"count"`
-	Shards []string `json:"shards"`
+	Shards []string `json:"shards,omitempty"`
 }
 
 // Compilation is a complete immutable catalog build ready for object storage.
@@ -99,47 +97,28 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 	if options.SchemaVersion <= 0 {
 		return nil, fmt.Errorf("compile catalog: schema version is required")
 	}
-	shardSize := options.ShardSize
-	if shardSize == 0 {
-		shardSize = defaultShardSize
-	}
-	if shardSize < 1 {
+	if options.ShardSize < 0 {
 		return nil, fmt.Errorf("compile catalog: shard size must be positive")
 	}
 
 	tracks, locations := canonicalTracks(songs)
 	catalogID := catalogID(options.SchemaVersion, tracks)
-	buckets := make(map[string][]publicTrack)
+	letterCounts := make(map[string]int)
 	for _, track := range tracks {
-		letter := titleLetter(track.Title)
-		buckets[letter] = append(buckets[letter], track)
+		letterCounts[titleLetter(track.Title)]++
 	}
 
 	manifest := Manifest{
 		SchemaVersion: options.SchemaVersion,
 		CatalogID:     catalogID,
 		Total:         len(tracks),
-		Letters:       make(map[string]LetterManifest, len(buckets)),
+		Letters:       make(map[string]LetterManifest, len(letterCounts)),
 		SearchPath:    "search.json.gz",
 	}
-	assets := make([]Asset, 0, len(buckets)+2)
-	for _, letter := range sortedLetters(buckets) {
-		tracksForLetter := buckets[letter]
-		shards := make([]string, 0, (len(tracksForLetter)+shardSize-1)/shardSize)
-		for offset, shardNumber := 0, 0; offset < len(tracksForLetter); offset, shardNumber = offset+shardSize, shardNumber+1 {
-			end := min(offset+shardSize, len(tracksForLetter))
-			path := fmt.Sprintf("letters/%s/%03d.json", letterPathPart(letter), shardNumber)
-			body, err := json.Marshal(struct {
-				Songs []publicTrack `json:"songs"`
-			}{Songs: tracksForLetter[offset:end]})
-			if err != nil {
-				return nil, fmt.Errorf("compile catalog letter %s: %w", letter, err)
-			}
-			assets = append(assets, Asset{Path: path, Body: body, ContentType: "application/json"})
-			shards = append(shards, path)
-		}
-		manifest.Letters[letter] = LetterManifest{Count: len(tracksForLetter), Shards: shards}
+	for letter, count := range letterCounts {
+		manifest.Letters[letter] = LetterManifest{Count: count}
 	}
+	assets := make([]Asset, 0, 2)
 
 	searchBody, err := gzipJSON(searchDocument{Tracks: tracks})
 	if err != nil {
@@ -235,30 +214,6 @@ func titleLetter(title string) string {
 		return "#"
 	}
 	return "#"
-}
-
-func sortedLetters(buckets map[string][]publicTrack) []string {
-	letters := make([]string, 0, len(buckets))
-	for letter := range buckets {
-		letters = append(letters, letter)
-	}
-	sort.Slice(letters, func(i, j int) bool {
-		if letters[i] == "#" {
-			return true
-		}
-		if letters[j] == "#" {
-			return false
-		}
-		return letters[i] < letters[j]
-	})
-	return letters
-}
-
-func letterPathPart(letter string) string {
-	if letter == "#" {
-		return "other"
-	}
-	return letter
 }
 
 func normalize(value string) string {

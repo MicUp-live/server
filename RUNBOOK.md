@@ -51,6 +51,7 @@ with `ssm:GetParameter` on cold start and keeps them in memory only.
 | Secret | Parameter | Read by |
 | --- | --- | --- |
 | `AUTH_SECRET` (signs sessions, cancel/edit, verification, and reset tokens) | `/micup/production/auth-secret` (`AUTH_SECRET_PARAM`) | API Lambda (`main.go`) |
+| Origin verify (`X-Origin-Verify`, proves an API request came through CloudFront) | `/micup/production/origin-verify` (`ORIGIN_VERIFY_PARAM`) | API Lambda; CloudFront function `micup-production-api-origin-verify` reads its copy from KeyValueStore `micup-production-origin-verify` |
 
 Manage them with your administrator AWS credentials. No task prints a value;
 values travel only through pipes, never argv, shell history, or disk.
@@ -65,6 +66,9 @@ values travel only through pipes, never argv, shell history, or disk.
   verification, and reset links.
 - `mise run secrets:set auth-secret`: hidden prompt (twice) or stdin
   (`... | mise run secrets:set auth-secret --force`).
+- `mise run secrets:push-origin-verify`: copies `origin-verify` from SSM into
+  the CloudFront KeyValueStore (SSM -> jq -> CLI over pipes; prints only the
+  store ETag).
 
 Overrides: `MICUP_ENV`, `MICUP_SSM_PREFIX`, `MICUP_API_FUNCTION`, plus the usual
 `AWS_PROFILE`/`AWS_REGION`/`AWS_ENDPOINT_URL`. Local development and tests do
@@ -81,6 +85,43 @@ start. A missing parameter is a failed deploy smoke test, never a silent
 fallback to plaintext. Without `AUTH_SECRET_PARAM` (local development, the
 local SAM production simulation, tests) `AUTH_SECRET` comes from the
 environment and AWS is never called.
+
+### Origin verification (TASKS H1)
+
+CloudFront reaches API Gateway on its default `execute-api` hostname (there is
+no API custom domain), so `disable_execute_api_endpoint` must stay `false`;
+disabling it would cut CloudFront off from the API. Instead the
+`micup-production-api-origin-verify` viewer-request function on `/api/*`
+copies `origin-verify` from a CloudFront KeyValueStore into `X-Origin-Verify`
+(replacing any client value). The API compares it with the SSM copy in
+constant time and strips it. Only verified requests use
+`CloudFront-Viewer-Address` (forwarded by `AllViewerExceptHostHeader`) as the
+client IP; everything else keys on the API Gateway `sourceIp`.
+`X-Forwarded-For` and `X-Real-IP` are never trusted.
+
+`origin_verify_mode` (OpenTofu variable, Lambda `ORIGIN_VERIFY_MODE`):
+
+- `report` (default): unverified requests are served and keyed on
+  `sourceIp`. A missing or unreadable parameter only leaves verification off,
+  so the API deploys before the secret exists.
+- `enforce`: unverified requests get `403` (direct `execute-api` calls),
+  except `GET /healthz`. A missing parameter stops the API from starting.
+
+Rollout:
+
+1. Deploy (report mode). The access log line carries `origin_verified`.
+2. `mise run secrets:generate origin-verify`, then
+   `mise run secrets:push-origin-verify`.
+3. Force an API cold start (`gh workflow run main.yml --ref main`).
+4. Confirm `origin_verified=true` and viewer (not CloudFront) addresses in
+   `client_ip` on `/aws/lambda/micup-production-api` `http request` lines.
+5. Set `origin_verify_mode` default to `enforce` in a reviewed PR. Confirm a
+   direct `execute-api` call returns 403 and `deploy:smoke` passes.
+
+Rotation: switch back to `report`, run `secrets:generate origin-verify --force`
+and `secrets:push-origin-verify`, force a cold start, confirm
+`origin_verified=true`, then return to `enforce`. In enforce mode a
+mismatch between the two copies returns 403 for every API call.
 
 ### SSM cutover (one-time)
 
@@ -333,20 +374,31 @@ health and the affected route.
 
 MicUp enforces distributed multi-instance rate limits across API Lambda containers via the `rate_limits` table in Aurora DSQL (PostgreSQL 16 locally):
 
-- **Authentication Endpoints** (`auth` bucket: register, login, forgot/reset password, email-verification request, passkey register/login options and verify, and invitation preview): 10 requests / minute per client IP, shared across all of these routes. `refresh`, `me`, `logout`, and favorites are not rate limited.
-- **Invitations** (`invite` bucket: create and resend songbook invitations): 10 requests / minute per client IP.
-- **Public Endpoints** (`request` bucket: singer requests `POST /api/v1/events/{id}/requests`, song replacement `PATCH /api/v1/events/{id}/requests/{requestID}/song`, kiosk PIN check `POST /api/v1/events/{id}/kiosk/verify-pin`, join-code lookup `GET /api/v1/join/{code}`): 12 requests / minute per client IP, shared across all of these routes.
-- *Caveat (TASKS H1, not yet confirmed in production logs):* the "client IP" is `requestContext.http.sourceIp`, which behind CloudFront is likely the edge address, so many venues can share one bucket.
+Each scope is a separate bucket. "Client" is the CloudFront viewer address on
+origin-verified requests and the API Gateway `sourceIp` otherwise (see
+[Origin verification](#origin-verification-tasks-h1)); IPv6 clients are
+bucketed per `/64`.
+
+| Scope | Routes | Limit | Key |
+| --- | --- | --- | --- |
+| `auth` | register, login, forgot/reset password, email-verification request, passkey register/login options and verify | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
+| `refresh` | `POST /api/v1/auth/refresh` | 30/min | client |
+| `invite` | create and resend invitations, invitation preview and accept | 10/min (`AUTH_RATE_LIMIT_PER_MINUTE`) | client |
+| `join` | `GET /api/v1/join/{code}` | 60/min | client |
+| `request` | `POST /api/v1/events/{id}/requests`, `PATCH /api/v1/events/{id}/requests/{requestID}/song` | 12/min (`PUBLIC_REQUEST_LIMIT_PER_MINUTE`) | event + client |
+| `kiosk-pin` | `POST /api/v1/events/{id}/kiosk/verify-pin` | 10/min | event (all clients) |
+
+`me`, `logout`, favorites, and queue polling are not rate limited.
 
 ### Investigating HTTP 429 (Too Many Requests)
 
 1. Filter API logs (`/aws/lambda/micup-production-api`) for `"status": 429` or `"rate limit exceeded"`.
 2. Inspect the caller IP and requested path. Responses include standard rate limit headers:
-   - `RateLimit-Limit`: Configured threshold (e.g., 10 or 12).
+   - `RateLimit-Limit`: Configured threshold (10, 12, 30, or 60).
    - `RateLimit-Remaining`: Remaining request allowance (0 when limited).
    - `Retry-After`: Seconds until the 1-minute window resets.
 3. Check the `rate_limits` table:
-   - Key format (`bucket_key`): `rl#<scope>#<key>#<epoch_minute>`.
+   - Key format (`bucket_key`): `rl#<scope>#<key>#<epoch_minute>`; `request` keys are `<event_id>|<client>`, `kiosk-pin` keys are the event ID.
    - Rows record `expires_at` (`TIMESTAMPTZ`) for window expiration.
 4. **Fallback Mode**: If PostgreSQL / Aurora DSQL is unreachable, the rate limiter automatically falls back to an in-memory token bucket and logs a warning (`falling back to in-memory`). Legitimate traffic is not dropped due to datastore outages.
 

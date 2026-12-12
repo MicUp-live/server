@@ -16,4 +16,11 @@ locals {
   ssm_secret_prefix          = "/micup/${var.environment}"
   auth_secret_parameter_name = "${local.ssm_secret_prefix}/auth-secret"
   auth_secret_parameter_arn  = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.auth_secret_parameter_name}"
+
+  # X-Origin-Verify value. The API reads it from SSM; CloudFront's
+  # api-origin-verify function reads the same value from the KeyValueStore in
+  # cloudfront.tf. `mise run secrets:push-origin-verify` copies SSM to the
+  # store, so neither copy is ever in OpenTofu state.
+  origin_verify_parameter_name = "${local.ssm_secret_prefix}/origin-verify"
+  origin_verify_parameter_arn  = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.origin_verify_parameter_name}"
 }

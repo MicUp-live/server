@@ -53,8 +53,8 @@ func main() {
 	}
 }
 
-// loadConfig reads the environment and, when AUTH_SECRET_PARAM is set, the
-// AUTH_SECRET SecureString from SSM. The value lives only in memory for the
+// loadConfig reads the environment and, when AUTH_SECRET_PARAM or
+// ORIGIN_VERIFY_PARAM is set, those SecureStrings from SSM. Values live only in memory for the
 // lifetime of this process (one Lambda execution environment).
 func loadConfig(ctx context.Context) (config.Config, error) {
 	store := secrets.NewStore(func(ctx context.Context) (secrets.ParameterAPI, error) {
@@ -66,10 +66,12 @@ func loadConfig(ctx context.Context) (config.Config, error) {
 	}, logging.Logf(slog.Default(), slog.LevelInfo))
 	return config.LoadEnvironmentWithSecrets(ctx, func(ctx context.Context, name string) (string, error) {
 		value, err := store.Get(ctx, name)
-		if err == nil {
-			slog.Info("loaded AUTH_SECRET", "category", "secrets", "source", "ssm", "parameter", name)
+		if err != nil {
+			slog.Warn("could not load secret", "category", "secrets", "source", "ssm", "parameter", name, "error", err)
+			return "", err
 		}
-		return value, err
+		slog.Info("loaded secret", "category", "secrets", "source", "ssm", "parameter", name)
+		return value, nil
 	})
 }
 

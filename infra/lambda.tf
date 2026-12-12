@@ -89,11 +89,11 @@ resource "aws_iam_role_policy" "lambda_policy" {
         Action   = ["sqs:SendMessage"]
         Resource = [aws_sqs_queue.catalog_build.arn, aws_sqs_queue.import_jobs.arn]
       },
-      # Read the AUTH_SECRET SecureString at cold start (see secrets.tf)
+      # Read the AUTH_SECRET and origin-verify SecureStrings at cold start (see secrets.tf)
       {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
-        Resource = [local.auth_secret_parameter_arn]
+        Resource = [local.auth_secret_parameter_arn, local.origin_verify_parameter_arn]
       }
     ]
   })
@@ -311,6 +311,8 @@ resource "aws_lambda_function" "api" {
       CATALOG_BUILD_QUEUE_URL  = aws_sqs_queue.catalog_build.url
       IMPORT_JOB_QUEUE_URL     = aws_sqs_queue.import_jobs.url
       DEVELOPER_KEY_SCOPE_MODE = var.developer_key_scope_mode
+      ORIGIN_VERIFY_PARAM      = local.origin_verify_parameter_name
+      ORIGIN_VERIFY_MODE       = var.origin_verify_mode
       PORT                     = "8080"
     }, local.dsql_lambda_env)
   }

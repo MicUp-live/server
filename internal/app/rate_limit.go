@@ -3,12 +3,12 @@ package app
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"micup.live/server/internal/config"
 	"micup.live/server/internal/logging"
 	"micup.live/server/internal/store"
 )
@@ -43,10 +43,22 @@ func newRateLimiter(rateStore store.RateLimitStore, scope string, limit int, win
 	}
 }
 
+// middleware limits each client (see clientRateKey).
 func (l *rateLimiter) middleware(next http.HandlerFunc) http.HandlerFunc {
+	return l.by(clientRateKey)(next)
+}
+
+// by limits each distinct key that keyOf derives from a request. It must wrap
+// the handler registered on the mux so path values are available.
+func (l *rateLimiter) by(keyOf func(*http.Request) string) func(http.HandlerFunc) http.HandlerFunc {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return l.guard(keyOf, next)
+	}
+}
+
+func (l *rateLimiter) guard(keyOf func(*http.Request) string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := clientIP(r)
-		allowed, remaining, retryAfter := l.allow(r.Context(), ip)
+		allowed, remaining, retryAfter := l.allow(r.Context(), keyOf(r))
 
 		w.Header().Set("RateLimit-Limit", strconv.Itoa(l.limit))
 		w.Header().Set("RateLimit-Remaining", strconv.Itoa(remaining))
@@ -114,26 +126,42 @@ func (l *rateLimiter) allowInMemory(key string) (bool, int, time.Duration) {
 	return entry.count <= l.limit, remaining, retryAfter
 }
 
-// clientIP extracts and validates the peer address set by the HTTP server.
-//
-// In production, aws-lambda-go-api-proxy sets RemoteAddr from API Gateway's
-// requestContext.http.sourceIp. Forwarding headers are deliberately ignored:
-// CloudFront appends the real viewer address to an existing X-Forwarded-For
-// value, so trusting any caller-controlled position would let clients choose
-// their own rate-limit key.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil && host != "" {
-		if ip := net.ParseIP(host); ip != nil {
-			return ip.String()
-		}
-	}
-	if ip := net.ParseIP(r.RemoteAddr); ip != nil {
-		return ip.String()
-	}
+const (
+	refreshLimitPerMinute    = 30
+	joinLookupLimitPerMinute = 60
+	kioskPINLimitPerMinute   = 10
+)
 
-	if r.RemoteAddr == "" {
-		return "127.0.0.1"
+type routeLimit func(http.HandlerFunc) http.HandlerFunc
+
+// routeLimiters keeps unrelated traffic in separate buckets so a venue full of
+// singers on one network cannot exhaust logins, and a PIN guesser cannot
+// spread attempts across addresses.
+type routeLimiters struct {
+	auth     routeLimit // credential and account-recovery endpoints, per client
+	refresh  routeLimit // session refresh, per client (looser: every tab refreshes)
+	invite   routeLimit // invitation create, resend, preview, accept, per client
+	join     routeLimit // join-code lookups, per client (loose: read-only)
+	request  routeLimit // singer submissions and edits, per event and client
+	kioskPIN routeLimit // kiosk exit PIN checks, per event across all clients
+}
+
+func newRouteLimiters(cfg config.Config, rateStore store.RateLimitStore) routeLimiters {
+	authPerMinute := defaultInt(cfg.AuthRateLimit, 10)
+	return routeLimiters{
+		auth:     newRateLimiter(rateStore, "auth", authPerMinute, time.Minute).middleware,
+		refresh:  newRateLimiter(rateStore, "refresh", refreshLimitPerMinute, time.Minute).middleware,
+		invite:   newRateLimiter(rateStore, "invite", authPerMinute, time.Minute).middleware,
+		join:     newRateLimiter(rateStore, "join", joinLookupLimitPerMinute, time.Minute).middleware,
+		request:  newRateLimiter(rateStore, "request", defaultInt(cfg.PublicRequestLimit, 12), time.Minute).by(eventClientRateKey),
+		kioskPIN: newRateLimiter(rateStore, "kiosk-pin", kioskPINLimitPerMinute, time.Minute).by(eventRateKey),
 	}
-	return r.RemoteAddr
+}
+
+func eventRateKey(r *http.Request) string {
+	return r.PathValue("id")
+}
+
+func eventClientRateKey(r *http.Request) string {
+	return r.PathValue("id") + "|" + clientRateKey(r)
 }

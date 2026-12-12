@@ -39,6 +39,17 @@ variable "developer_key_scope_mode" {
   }
 }
 
+variable "origin_verify_mode" {
+  type        = string
+  description = "API origin check: report trusts CloudFront-Viewer-Address only with X-Origin-Verify; enforce also returns 403 without it. Switch to enforce after seeding the secret (RUNBOOK Origin verification)."
+  default     = "report"
+
+  validation {
+    condition     = contains(["report", "enforce"], var.origin_verify_mode)
+    error_message = "origin_verify_mode must be report or enforce."
+  }
+}
+
 variable "dsql_deletion_protection" {
   type        = bool
   description = "Enable deletion protection on the Aurora DSQL cluster."

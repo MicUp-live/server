@@ -11,8 +11,73 @@ data "aws_cloudfront_origin_request_policy" "all_viewer_except_host_header" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-data "aws_cloudfront_response_headers_policy" "security_headers" {
-  name = "Managed-SecurityHeadersPolicy"
+locals {
+  # Same values and origin-override behavior as Managed-SecurityHeadersPolicy,
+  # plus a Content-Security-Policy. infra/response-headers.test.mjs
+  # (mise run test:edge) checks the pages against these directives, and
+  # deploy:smoke checks the live headers.
+  csp_common = "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  # Inline style attributes are used by Preact and the Help Center. connect-src
+  # adds the bucket host for presigned import uploads and reference downloads.
+  site_csp = join("; ", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self'",
+    "connect-src 'self' https://${aws_s3_bucket.app.bucket_regional_domain_name}",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    local.csp_common,
+    "upgrade-insecure-requests",
+  ])
+  # Swagger UI loads its pinned, SRI-checked bundle from unpkg and injects styles.
+  swagger_ui_source = "https://unpkg.com/swagger-ui-dist@5.36.0/"
+  swagger_csp = join("; ", [
+    "default-src 'self'",
+    "script-src 'self' ${local.swagger_ui_source}",
+    "style-src 'self' 'unsafe-inline' ${local.swagger_ui_source}",
+    "img-src 'self' data: https:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    local.csp_common,
+  ])
+}
+
+resource "aws_cloudfront_response_headers_policy" "security" {
+  for_each = {
+    site    = local.site_csp
+    swagger = local.swagger_csp
+  }
+  name    = "micup-${var.environment}-${each.key}-security"
+  comment = "Managed-SecurityHeadersPolicy values plus the ${each.key} Content-Security-Policy"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = each.value
+      override                = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "SAMEORIGIN"
+      override     = false
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = false
+    }
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      override                   = false
+    }
+    xss_protection {
+      protection = true
+      mode_block = true
+      override   = false
+    }
+  }
 }
 
 resource "aws_cloudfront_function" "spa_rewrite" {
@@ -78,7 +143,7 @@ resource "aws_cloudfront_distribution" "site" {
     # X-Origin-Verify header the function adds.
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host_header.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["site"].id
 
     function_association {
       event_type   = "viewer-request"
@@ -97,7 +162,7 @@ resource "aws_cloudfront_distribution" "site" {
 
     # AWS Managed CachingOptimized policy for immutable static catalog assets
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["site"].id
   }
 
   ordered_cache_behavior {
@@ -111,7 +176,26 @@ resource "aws_cloudfront_distribution" "site" {
 
     # AWS Managed CachingOptimized policy for immutable static reference assets
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["site"].id
+  }
+
+  # Only the API reference page may load scripts from unpkg.
+  ordered_cache_behavior {
+    path_pattern           = "/swagger.html"
+    target_origin_id       = local.s3_origin_id
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+    cached_methods         = ["GET", "HEAD"]
+    compress               = true
+
+    # AWS Managed CachingOptimized policy, as for the default behavior
+    cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["swagger"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa_rewrite.arn
+    }
   }
 
   default_cache_behavior {
@@ -123,7 +207,7 @@ resource "aws_cloudfront_distribution" "site" {
 
     # AWS Managed CachingOptimized policy
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["site"].id
 
     function_association {
       event_type   = "viewer-request"

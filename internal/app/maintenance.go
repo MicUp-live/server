@@ -157,18 +157,26 @@ func cleanImportJobs(ctx context.Context, jobs store.ImportJobStore, now time.Ti
 	return failed, pruned, nil
 }
 
-func purgeUnreferencedCatalogs(ctx context.Context, deps Dependencies, now time.Time) int {
-	log := logging.FromContext(ctx).With("category", "maintenance")
-	songbooks, err := deps.Songbooks.ListSongbooks(ctx)
+func activeCatalogVersionIDs(ctx context.Context, songbooks store.SongbookStore) (map[string]struct{}, error) {
+	list, err := songbooks.ListSongbooks(ctx)
 	if err != nil {
-		log.Warn("list songbooks for catalog GC failed", "error", err)
-		return 0
+		return nil, err
 	}
-	referenced := make(map[string]struct{}, len(songbooks))
-	for _, sb := range songbooks {
+	referenced := make(map[string]struct{}, len(list))
+	for _, sb := range list {
 		if sb != nil && sb.CatalogVersionID != "" {
 			referenced[sb.CatalogVersionID] = struct{}{}
 		}
+	}
+	return referenced, nil
+}
+
+func purgeUnreferencedCatalogs(ctx context.Context, deps Dependencies, now time.Time) int {
+	log := logging.FromContext(ctx).With("category", "maintenance")
+	referenced, err := activeCatalogVersionIDs(ctx, deps.Songbooks)
+	if err != nil {
+		log.Warn("list songbooks for catalog GC failed", "error", err)
+		return 0
 	}
 	versions, err := deps.CatalogVersionLister.ListCatalogVersions(ctx)
 	if err != nil {

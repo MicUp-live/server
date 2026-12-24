@@ -42,6 +42,8 @@ var expiredRowTargets = []struct {
 		SELECT idempotency_key FROM idempotency_records WHERE expires_at <= $1 LIMIT $2)`},
 	{table: "rate_limits", query: `DELETE FROM rate_limits WHERE bucket_key IN (
 		SELECT bucket_key FROM rate_limits WHERE expires_at <= $1 LIMIT $2)`},
+	{table: "push_subscriptions", query: `DELETE FROM push_subscriptions WHERE request_id IN (
+		SELECT request_id FROM push_subscriptions WHERE expires_at <= $1 LIMIT $2)`},
 }
 
 // SweepExpiredRows deletes rows past expires_at in DSQL-sized transactions:

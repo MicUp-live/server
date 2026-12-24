@@ -25,6 +25,7 @@ export AWS_REGION="${AWS_REGION:-us-east-2}"
 declare -A SECRET_MIN_LENGTH=(
   [auth-secret]=32
   [origin-verify]=32
+  [vapid-private-key]=43
 )
 
 secret_names() {

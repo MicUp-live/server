@@ -23,4 +23,9 @@ locals {
   # store, so neither copy is ever in OpenTofu state.
   origin_verify_parameter_name = "${local.ssm_secret_prefix}/origin-verify"
   origin_verify_parameter_arn  = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.origin_verify_parameter_name}"
+
+  # Web Push VAPID P-256 private key (32-byte raw scalar, base64url).
+  # Optional until seeded via `mise run secrets:generate vapid-private-key`.
+  vapid_private_key_parameter_name = "${local.ssm_secret_prefix}/vapid-private-key"
+  vapid_private_key_parameter_arn  = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.vapid_private_key_parameter_name}"
 }

@@ -455,3 +455,13 @@ type SongbookAccessStore interface {
 	AcceptSongbookInvitation(ctx context.Context, tokenHash, userID, normalizedEmail string, now time.Time) (*models.SongbookGrant, *models.SongbookInvitation, error)
 	DeleteSongbookInvitation(ctx context.Context, invitationID string) error
 }
+
+// PushSubscriptionStore persists request-scoped browser Web Push subscriptions.
+type PushSubscriptionStore interface {
+	UpsertPushSubscription(ctx context.Context, sub *models.PushSubscription) error
+	DeletePushSubscription(ctx context.Context, requestID string) error
+	// ClaimPushNotification atomically marks a stage notification ("on_deck" or
+	// "up_next") as claimed and returns the subscription if it had not been
+	// notified yet; returns (nil, nil) if unsubscribed or already notified.
+	ClaimPushNotification(ctx context.Context, requestID, stage string) (*models.PushSubscription, error)
+}

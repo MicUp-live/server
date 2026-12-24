@@ -5,6 +5,7 @@ import {
     requestNotificationPermission,
     areStageAlertsEnabled,
     setStageAlertsEnabled,
+    syncRequestPushSubscriptions,
 } from '../utils/notifications'
 import { addSingerRequest } from '../utils/singerRequestsStore'
 import { getShowStatusInfo } from '../utils/showStatus'
@@ -136,10 +137,17 @@ export function persistSubmissionSideEffects({
     }
 
     if (stageAlerts) {
-        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied') {
-            requestNotificationPermission().catch(() => {})
-        }
         setStageAlertsEnabled(true)
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied') {
+            requestNotificationPermission()
+                .then((res) => {
+                    if (res === 'granted') {
+                        return syncRequestPushSubscriptions(activeEventId, [created], api)
+                    }
+                    return 0
+                })
+                .catch(() => {})
+        }
     } else {
         setStageAlertsEnabled(false)
     }

@@ -20,6 +20,7 @@ import (
 	"micup.live/server/internal/email"
 	"micup.live/server/internal/importjob"
 	"micup.live/server/internal/logging"
+	"micup.live/server/internal/push"
 	"micup.live/server/internal/reference"
 	"micup.live/server/internal/secrets"
 	pgstore "micup.live/server/internal/store/postgres"
@@ -151,6 +152,7 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 		RateLimits:              s,
 		SongbookAccess:          s,
 		EmailSender:             emailSender,
+		PushSubs:                s,
 		ExpiredRowSweeper:       s,
 		CatalogVersionLister:    s,
 		PendingCompactionLister: s,
@@ -161,6 +163,14 @@ func loadStore(cfg config.Config) (app.Dependencies, func(), error) {
 		return app.Dependencies{}, func() {
 			// No-op cleanup returned when inline catalog setup fails.
 		}, err
+	}
+	if cfg.VAPIDPrivateKey != "" {
+		pushSender, pushErr := push.NewWebPushSender(cfg.VAPIDPrivateKey, cfg.VAPIDSubject)
+		if pushErr != nil {
+			slog.Warn("invalid VAPID private key; web push disabled", "category", "push", "error", pushErr)
+		} else {
+			deps.PushSender = pushSender
+		}
 	}
 	configureCatalog(&deps, cfg, s3Client, inlineExec)
 	configureImport(&deps, cfg, s, s3Client, inlineExec)

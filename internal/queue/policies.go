@@ -274,6 +274,7 @@ func (s *Service) DeferEventRequest(ctx context.Context, cmd DeferEventRequestCm
 	for attempt := 0; attempt < maxDeferAttempts; attempt++ {
 		target, result, commitErr := s.deferEventRequestOnce(ctx, cmd, positions, route, reqHash)
 		if commitErr == nil {
+			s.NotifyStageAlerts(ctx, cmd.EventID)
 			return target, result, nil
 		}
 		var versionConflict *store.QueueVersionConflictError

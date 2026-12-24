@@ -65,6 +65,12 @@ type Config struct {
 	OriginVerifySecret string
 	// OriginVerifyMode is report (default) or enforce (ORIGIN_VERIFY_MODE).
 	OriginVerifyMode string
+	// VAPIDPrivateKeyParam names the optional SSM SecureString holding the
+	// Web Push VAPID P-256 private key (VAPID_PRIVATE_KEY_PARAM). Unset in
+	// local development; when absent or unreadable, Web Push stays disabled.
+	VAPIDPrivateKeyParam string
+	VAPIDPrivateKey      string
+	VAPIDSubject         string
 }
 
 // SecretResolver returns the value of the secret stored in the named external
@@ -99,6 +105,9 @@ func LoadEnvironmentWithSecrets(ctx context.Context, resolve SecretResolver) (Co
 		cfg.AuthSecret = secret
 	}
 	if err := cfg.resolveOriginVerifySecret(ctx, resolve); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.resolveVAPIDPrivateKey(ctx, resolve); err != nil {
 		return Config{}, err
 	}
 	if err := cfg.Validate(); err != nil {
@@ -141,6 +150,9 @@ func loadBaseEnvironment() Config {
 		DeveloperKeyScopeMode: strings.ToLower(strings.TrimSpace(os.Getenv("DEVELOPER_KEY_SCOPE_MODE"))),
 		OriginVerifyParam:     strings.TrimSpace(os.Getenv("ORIGIN_VERIFY_PARAM")),
 		OriginVerifyMode:      strings.ToLower(strings.TrimSpace(os.Getenv("ORIGIN_VERIFY_MODE"))),
+		VAPIDPrivateKeyParam:  strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY_PARAM")),
+		VAPIDPrivateKey:       strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY")),
+		VAPIDSubject:          strings.TrimSpace(os.Getenv("VAPID_SUBJECT")),
 	}
 	if cfg.Environment == "" {
 		cfg.Environment = Development
@@ -160,6 +172,9 @@ func loadBaseEnvironment() Config {
 	}
 	if cfg.OriginVerifyMode == "" {
 		cfg.OriginVerifyMode = OriginVerifyReport
+	}
+	if cfg.VAPIDSubject == "" {
+		cfg.VAPIDSubject = defaultVAPIDSubject
 	}
 	if cfg.AWSRegion == "" {
 		cfg.AWSRegion = "us-east-2"

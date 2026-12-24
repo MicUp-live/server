@@ -51,6 +51,7 @@ with `ssm:GetParameter` on cold start and keeps them in memory only.
 | --- | --- | --- |
 | `AUTH_SECRET` (root key: HKDF-SHA256 subkeys sign sessions, deletion recovery, re-auth, cancel/edit, verification, and reset tokens; see [Token signing keys](#token-signing-keys-tasks-l1)) | `/micup/production/auth-secret` (`AUTH_SECRET_PARAM`) | API Lambda (`main.go`) |
 | Origin verify (`X-Origin-Verify`, proves an API request came through CloudFront) | `/micup/production/origin-verify` (`ORIGIN_VERIFY_PARAM`) | API Lambda; CloudFront function `micup-production-api-origin-verify` reads its copy from KeyValueStore `micup-production-origin-verify` |
+| Web Push VAPID private key (32-byte P-256 scalar, base64url; optional until seeded) | `/micup/production/vapid-private-key` (`VAPID_PRIVATE_KEY_PARAM`) | API Lambda (`main.go`) |
 
 Manage them with your administrator AWS credentials. No task prints a value;
 values travel only through pipes, never argv, shell history, or disk.
@@ -62,7 +63,9 @@ values travel only through pipes, never argv, shell history, or disk.
   plaintext `AUTH_SECRET` variable is present.
 - `mise run secrets:generate auth-secret`: create a random 48-character value.
   `--force` rotates it, which signs every user out and invalidates cancel,
-  verification, and reset links.
+  verification, and reset links. `mise run secrets:generate vapid-private-key`
+  creates a 32-byte P-256 VAPID scalar (43 unpadded base64url chars) to enable
+  Web Push stage alerts.
 - `mise run secrets:set auth-secret`: hidden prompt (twice) or stdin
   (`... | mise run secrets:set auth-secret --force`).
 - `mise run secrets:push-origin-verify`: copies `origin-verify` from SSM into

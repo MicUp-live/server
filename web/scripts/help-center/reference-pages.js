@@ -226,7 +226,7 @@ export const REFERENCE_PAGES = [
         <div class="docs-card">
           <div class="docs-card-title">Call to Stage &amp; Stage Promotion</div>
           <p class="docs-card-desc">
-            Promote singers to the stage with one click. When singers keep the songbook visible and connected in their browser, MicUp displays real-time stage badges, with browser notifications delivered if supported and permitted.
+            Promote singers to the stage with one click. MicUp updates real-time stage badges and sends On Deck and Up Next browser/Web Push alerts when singers opt in (directly in-tab on Android, or via Add to Home Screen on iPhone).
           </p>
         </div>
         <div class="docs-card">
@@ -615,7 +615,7 @@ export const REFERENCE_PAGES = [
         </div>
         <div class="docs-card">
           <div class="docs-card-title">Live Stage Alerts</div>
-          <p class="docs-card-desc">On-screen stage status alerts update while the songbook page is visible and connected, with browser notifications delivered if supported and permitted.</p>
+          <p class="docs-card-desc">On-screen stage badges update live, and optional Web Push alerts buzz singers when they are On Deck or Up Next—even with the phone locked (in-tab on Android, or after tapping Share → Add to Home Screen on iPhone).</p>
         </div>
       </div>
     `,

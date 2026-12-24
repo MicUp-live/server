@@ -26,7 +26,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
 - [x] **R2 — 2026-12-11 review quick wins (branch `fix/security-privacy-reliability-hardening`)**
   - Done: deny `imports/*` to CloudFront; purge `private/songbooks/<id>/` in account and songbook deletion (cascade step `delete_private_locations`); `PUT` in CORS; no auto-refresh on auth-endpoint 401s and `credentials: 'include'` for a cross-origin `VITE_API_URL`; malformed manifests fail the job and ack SQS; `ListImportJobsBySongbook` in deletion cascades; two-pass `Cache-Control` web sync with smoke assertions; local Postgres at `REPEATABLE READ`.
   - Evidence: `mise run check`, `mise run test:postgres` (`-race -count=1`), `mise run check:fitness`, and `go test -race -count=3` on store/app/queue/event passed locally. Production header checks run in `deploy:smoke` after merge.
-  - Still open from that review: M6 (manifest size cap). The M1 expired-row sweeper landed in R4.
+  - Still open from that review: M6 handler 400 test (50 MiB cap + `io.LimitReader` landed in the single-Lambda refactor). The M1 expired-row sweeper landed in R4.
 
 - [ ] **R3 — Review batch 1: edge and rate-limit hardening (branch `fix/edge-rate-limit-hardening`)**
   - Done (code): H1 below; `GET /api/v1/auth/verify-email/confirm` removed (POST only; GET is 405 in the router, 404 at API Gateway); unreachable root `/openkj/api.php` alias removed (`/api/v1/openkj` is what hosts are given, `/api/openkj` kept); CloudFront response headers policies with a CSP (`site`, plus `swagger` for `/swagger.html` and unpkg), `swagger-init.js` replaces the inline script; `deploy:guard` treats the KeyValueStore as stateful.
@@ -83,8 +83,8 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: Round Robin, Fair Priority, and FCFS placement tests after restart, with prior-session history present. A returning singer must be treated like a first-of-night singer.
 
 - [ ] **H3 — Stage and on-deck alerts don't fire when the phone sleeps or the tab is in the background (High)**
-  - Problem: wake lock is requested (`web/src/hooks/useSingerQueue.js:122` while the queue modal is open, `web/src/pages/singer/publicBookHelpers.js:122` on polls with an active request), but the browser releases it when the tab is hidden and the modal path doesn't re-acquire it on `visibilitychange`. Polling stops while `document.hidden`. There is no Push API or Web App Manifest (`manifest.webmanifest`), so alerts only fire from in-page polling. (Corrected 2026-11-29: the original review wrongly said wake lock was never called.)
-  - Evidence: `web/src/hooks/useSingerQueue.js:122`, `web/src/pages/singer/publicBookHelpers.js:122`, `web/src/hooks/useQueuePolling.js:107`, `web/public/sw.js`.
+  - Problem: wake lock is requested (`web/src/components/singerQueue/hooks/useSingerQueue.js:122` while the queue modal is open, `web/src/pages/singer/publicBookHelpers.js:140` on polls with an active request), but the browser releases it when the tab is hidden and the modal path doesn't re-acquire it on `visibilitychange`. Polling stops while `document.hidden`. There is no Push API or Web App Manifest (`manifest.webmanifest`), so alerts only fire from in-page polling. (Corrected 2026-11-29: the original review wrongly said wake lock was never called.)
+  - Evidence: `web/src/components/singerQueue/hooks/useSingerQueue.js:122`, `web/src/pages/singer/publicBookHelpers.js:140`, `web/src/hooks/useQueuePolling.js:107`, `web/public/sw.js`.
   - Impact: the core singer promise ("your phone alerts you when you're on deck") only works with the page open in front of the singer and the screen on.
   - Fix:
     - Re-acquire the wake lock on `visibilitychange` whenever the singer has an active request.
@@ -100,7 +100,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: integration test: revoke a co-host with an active show, then the show is ended/blocked and resume, PATCH, and OpenKJ calls fail. The owner can list the show.
 
 - [ ] **M1 — Expiry and retention are never enforced (a leftover from DynamoDB TTL) (Medium)**
-  - Progress (R4 + single-Lambda collapse): `SweepExpiredRows` deletes ended shows past `expires_at` (claimed with the deletion barrier, skipping active/restarting/detaching shows) with their requests, then expired requests, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, and `rate_limits`, 500 rows per transaction; now invoked daily by EventBridge (`micup-production-maintenance`) on the single API Lambda (`infra/lambda.tf`). `developer_keys` and `songbook_invitations` keep expired rows on purpose (owners see expired keys and invitation history). Evidence: `sweeper_test.go` (all six tables, multi-batch, budget stop and resume, interrupted deletion). Remaining: join codes are still globally unique across ended events, 4 letters, no collision retry.
+  - Progress (R4 + single-Lambda collapse): `SweepExpiredRows` deletes ended shows past `expires_at` (claimed with the deletion barrier, skipping active/restarting/detaching shows) with their requests, then expired requests, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, and `rate_limits`, 500 rows per transaction; now invoked daily by EventBridge (`micup-production-maintenance`) on the single API Lambda (`infra/lambda.tf`). `developer_keys` and `songbook_invitations` keep expired rows on purpose (owners see expired keys and invitation history). Evidence: `internal/store/postgres/sweeper_test.go` (all six tables, multi-batch, budget stop and resume, interrupted deletion), `internal/app/maintenance_test.go`. Remaining: join codes are still globally unique across ended events, 4 letters, no collision retry.
   - Problem: `expires_at` is written but nothing deletes expired `events`, `event_requests`, `auth_sessions`, `webauthn_sessions`, `idempotency_records`, or `rate_limits`. `rate_limits` gets a new row per IP per scope per minute. Join codes are globally unique across ended events. Generated codes are 4 letters (331,776 possibilities) with no retry on collision.
   - Evidence: `internal/store/postgres/requests.go:535`, `restart.go:309,335`, `rate_limits.go:28`, `migrations/0001_initial.sql:229`, `internal/event/helpers.go:13-23`, `internal/event/service.go:98-101`, `internal/store/postgres/events.go:184`.
   - Impact: unbounded table growth, the queue retention promise isn't kept, and show creation starts failing at random as events accumulate.
@@ -137,12 +137,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Fix: mark them `cancelled`/`archived` in a single transaction.
   - Verify: OpenKJ adapter test: after `clearRequests`, no new `completed` rows and an all-or-nothing outcome.
 
-- [ ] **M6 — Import manifest size is unbounded (Medium)**
-  - Problem: `CreateImportUpload` presigns any client-declared `size` (up to 5 GB on S3). The inline executor reads the manifest into memory on the 1 GB API Lambda.
-  - Evidence: `internal/handlers/songbook.go:450-458`, `internal/importjob/s3.go:24`, `internal/catalog/inline_executor.go` (`buildFromManifest`).
-  - Impact: OOM on the API Lambda plus avoidable S3 storage and compute cost.
-  - Fix: cap `size` (for example 50 MB), read with `io.LimitReader`, and fail the job cleanly when oversize.
-  - Verify: handler test that an oversize request returns 400, and an executor test that an oversize manifest marks the job failed cleanly.
+- [ ] **M6 — Import manifest size cap coverage (Medium)**
+  - Progress (single-Lambda refactor): `CreateImportUpload` (`internal/handlers/songbook.go:383-386`) now rejects `size > catalog.MaxImportManifestBytes` (50 MiB) with HTTP `400`, and `fetchSourceManifest` (`internal/catalog/inline_executor.go:256-282`) bounds reads with `io.LimitReader(obj.Body, maxBytes+1)`, failing oversize jobs cleanly and deleting the S3 object. Evidence: `TestInlineExecutor_RunImport_OversizedManifestFailsJobAndDeletesObject` (`internal/catalog/inline_executor_test.go:373`).
+  - Remaining: add a handler/router test verifying oversize `POST /api/v1/songbooks/{id}/import-uploads` returns `400`, and optionally enforce `catalog.MaxImportManifestBytes` in `catalog.Service.CreateImportUpload` (`internal/catalog/service.go:473`) as defense in depth.
 
 - [ ] **M7 — Player ↔ MicUp.live integration gaps (Medium, mostly in `micup-player`)**
   - Problem:

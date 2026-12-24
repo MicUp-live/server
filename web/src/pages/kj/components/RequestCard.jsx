@@ -182,6 +182,7 @@ export function RequestCard({
     onCopySongInfo,
     onEditRequest,
     onOpenWeightsModal,
+    catalogVersions = null,
 }) {
     const isUpNext = req.status === 'up_next'
     const isFairPriority = currentEvent?.rotation_mode === 'fair_priority'
@@ -220,7 +221,7 @@ export function RequestCard({
                     onOpenWeightsModal={onOpenWeightsModal}
                 />
             </div>
-            <div class="kj-cell" role="cell"><SongCell req={req} /></div>
+            <div class="kj-cell" role="cell"><SongCell req={req} tab={tab} catalogVersions={catalogVersions} /></div>
             <div class="kj-cell" role="cell"><KeyNotesCell req={req} tab={tab} /></div>
             <div class="kj-cell kj-cell-wait" role="cell">
                 {tab === 'active' ? getRowWait(req, activeRequests) : ''}

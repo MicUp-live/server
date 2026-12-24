@@ -18,7 +18,8 @@ import (
 
 const requestSelectColumns = `id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 	singer_name, key_change, notes, decline_reason, status, rank, round,
-	singer_turn, created_at, updated_at, completed_at, expires_at, COALESCE(session_id, '')`
+	singer_turn, created_at, updated_at, completed_at, expires_at, COALESCE(session_id, ''),
+	COALESCE(played_disc, ''), COALESCE(played_brand, '')`
 
 // currentSessionFilter limits a query on event_requests (event ID in $1) to the
 // event's current show session; NULL on either side is the legacy session.
@@ -35,6 +36,7 @@ func scanRequest(row pgx.Row) (*models.SongRequest, error) {
 		&req.ID, &req.EventID, &req.SongbookID, &req.SongID, &req.IsWriteIn, &req.SongTitle, &req.SongArtist,
 		&req.SingerName, &req.KeyChange, &req.Notes, &req.DeclineReason, &status, &req.Rank, &req.Round,
 		&req.SingerTurn, &req.CreatedAt, &req.UpdatedAt, &completedAt, &expiresAt, &req.SessionID,
+		&req.PlayedDisc, &req.PlayedBrand,
 	)
 	if err != nil {
 		if isNotFound(err) {
@@ -94,12 +96,14 @@ func insertRequestTx(ctx context.Context, tx pgx.Tx, req *models.SongRequest, id
 		INSERT INTO event_requests (
 			id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 			singer_name, key_change, notes, decline_reason, status, rank, round,
-			singer_turn, created_at, updated_at, completed_at, expires_at, session_id
+			singer_turn, created_at, updated_at, completed_at, expires_at, session_id,
+			played_disc, played_brand
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-			(SELECT current_session_id FROM events WHERE id = $2))`,
+			(SELECT current_session_id FROM events WHERE id = $2), $20, $21)`,
 		id, req.EventID, req.SongbookID, req.SongID, req.IsWriteIn, req.SongTitle, req.SongArtist,
 		req.SingerName, req.KeyChange, req.Notes, req.DeclineReason, string(status), rank, req.Round,
 		req.SingerTurn, created, updated, nullTimePtr(req.CompletedAt), unixToNullTime(req.TTL),
+		nullString(req.PlayedDisc), nullString(req.PlayedBrand),
 	)
 	return err
 }
@@ -308,11 +312,13 @@ func updateSingleRequestTx(ctx context.Context, tx pgx.Tx, req *models.SongReque
 		UPDATE event_requests SET
 			songbook_id = $1, song_id = $2, is_write_in = $3, song_title = $4, song_artist = $5,
 			singer_name = $6, key_change = $7, notes = $8, decline_reason = $9, status = $10,
-			rank = $11, round = $12, singer_turn = $13, updated_at = $14, completed_at = $15, expires_at = $16
-		WHERE id = $17 AND event_id = $18`,
+			rank = $11, round = $12, singer_turn = $13, updated_at = $14, completed_at = $15, expires_at = $16,
+			played_disc = $17, played_brand = $18
+		WHERE id = $19 AND event_id = $20`,
 		req.SongbookID, req.SongID, req.IsWriteIn, req.SongTitle, req.SongArtist,
 		req.SingerName, req.KeyChange, req.Notes, req.DeclineReason, string(req.Status),
 		rank, req.Round, req.SingerTurn, now, nullTimePtr(req.CompletedAt), unixToNullTime(req.TTL),
+		nullString(req.PlayedDisc), nullString(req.PlayedBrand),
 		req.ID, req.EventID,
 	)
 	if err != nil {

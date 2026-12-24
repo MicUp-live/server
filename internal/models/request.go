@@ -58,6 +58,8 @@ type SongRequest struct {
 	KeyChange     int           `json:"key_change"` // Pitch offset in semitones: -4 to +4
 	Notes         string        `json:"notes,omitempty"`
 	DeclineReason string        `json:"decline_reason,omitempty"`
+	PlayedDisc    string        `json:"played_disc,omitempty"`
+	PlayedBrand   string        `json:"played_brand,omitempty"`
 	Status        RequestStatus `json:"status"`
 	Rank          int64         `json:"rank"`                  // Relative order in rotation
 	Round         int           `json:"round"`                 // Assigned rotation round (1, 2, 3...)
@@ -122,5 +124,7 @@ type RequestUpdate struct {
 	KeyChange            *int           `json:"key_change,omitempty"`
 	Notes                *string        `json:"notes,omitempty"`
 	DeclineReason        *string        `json:"decline_reason,omitempty"`
+	PlayedDisc           *string        `json:"played_disc,omitempty"`
+	PlayedBrand          *string        `json:"played_brand,omitempty"`
 	ExpectedQueueVersion *int64         `json:"expected_queue_version,omitempty"`
 }

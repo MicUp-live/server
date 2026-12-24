@@ -4,6 +4,7 @@ import { Spinner } from '../../components/Spinner.jsx'
 import { showToast } from '../../components/Toast.jsx'
 import { useQueuePolling } from '../../hooks/useQueuePolling.js'
 import { useHostQueueMutations } from './hooks/useHostQueueMutations.js'
+import { useEventCatalogVersions } from './hooks/useEventCatalogVersions.js'
 import { useDirectQueueHandoff } from './hooks/useStartShowHandoff.js'
 import { QueueHeader } from './components/QueueHeader.jsx'
 import { QueueStats } from './components/QueueStats.jsx'
@@ -176,14 +177,16 @@ function SelectedShowQueue({
         setEvents,
         refreshQueue,
     })
+    const catalogVersions = useEventCatalogVersions(currentEvent)
 
     const handleUpdateStatus = useCallback((request, newStatus, reasonOverride) => {
         if (newStatus === 'rejected' && !reasonOverride) {
             setDeclineModalTarget(request)
             return
         }
-        mutations.updateStatus(request, newStatus, reasonOverride)
-    }, [mutations])
+        const stamp = newStatus === 'completed' ? catalogVersions.resolveCompletionStamp(request) : null
+        mutations.updateStatus(request, newStatus, reasonOverride, stamp)
+    }, [mutations, catalogVersions])
 
     const nextSinger = useMemo(() => {
         const onStage = requests.filter(r => r.status === 'up_next')
@@ -199,13 +202,13 @@ function SelectedShowQueue({
             title,
             onClick: async () => {
                 for (const req of onStage) {
-                    const done = await mutations.updateStatus(req, 'completed')
+                    const done = await mutations.updateStatus(req, 'completed', null, catalogVersions.resolveCompletionStamp(req))
                     if (!done) return
                 }
                 if (upcoming) await mutations.updateStatus(upcoming, 'up_next')
             },
         }
-    }, [requests, currentEvent?.status, mutations])
+    }, [requests, currentEvent?.status, mutations, catalogVersions])
 
     const singerPerformanceCounts = useMemo(() => {
         const counts = {}
@@ -309,6 +312,7 @@ function SelectedShowQueue({
                     onCopySongInfo={mutations.copySongInfo}
                     onEditRequest={(req) => setEditModalTarget(req)}
                     onOpenWeightsModal={(singer = '') => setWeightsModal({ open: true, singer })}
+                    catalogVersions={catalogVersions}
                     onAdvanceRound={() => mutations.advanceRound(currentRound)}
                     onLaunchShow={onOpenCreateModal}
                     onSelectEventId={onSelectEventId}

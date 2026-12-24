@@ -61,13 +61,14 @@ export function useHostQueueMutations({
         }
     }, [selectedEventId, setRequests, refreshQueue])
 
-    const updateStatus = useCallback(async (request, newStatus, reasonOverride) => {
+    const updateStatus = useCallback(async (request, newStatus, reasonOverride, extraFields = null) => {
         if (!selectedEventId) return
         try {
             const endpoint = `/events/${selectedEventId}/requests/${request.id}`
             const payload = {
                 status: newStatus,
                 ...(reasonOverride ? { decline_reason: reasonOverride } : {}),
+                ...(extraFields || {}),
             }
             const updated = await api.patch(endpoint, payload)
             setRequests(prev => prev.map(r => r.id === request.id ? updated : r))

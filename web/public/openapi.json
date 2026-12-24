@@ -4723,6 +4723,16 @@
             "nullable": true,
             "example": "Host break"
           },
+          "played_disc": {
+            "type": "string",
+            "nullable": true,
+            "example": "SC8101-02"
+          },
+          "played_brand": {
+            "type": "string",
+            "nullable": true,
+            "example": "Sound Choice"
+          },
           "cancel_token": {
             "type": "string",
             "nullable": true,
@@ -4985,6 +4995,14 @@
           "decline_reason": {
             "type": "string",
             "example": "Track unavailable tonight"
+          },
+          "played_disc": {
+            "type": "string",
+            "example": "SC8101-02"
+          },
+          "played_brand": {
+            "type": "string",
+            "example": "Sound Choice"
           },
           "expected_queue_version": {
             "type": "integer",

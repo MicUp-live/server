@@ -72,7 +72,7 @@ function normalizeOverrideSong(changedSong) {
     }
 }
 
-function applyCatalogOverrides(songs, overrides) {
+export function applyCatalogOverrides(songs, overrides) {
     const clearIndex = overrides.findLastIndex(change => change.clear)
     const clearTime = overrides[clearIndex]?.updated_at
     const byId = new Map(clearIndex === -1 ? songs.map(song => [song.song_id, song]) : [])
@@ -93,7 +93,7 @@ function extractSearchSongs(searchData) {
     return searchData.songs || searchData.tracks || []
 }
 
-async function loadStaticCatalog(manifestUrl) {
+export async function loadStaticCatalog(manifestUrl) {
     const response = await fetch(manifestUrl)
     if (!response.ok) throw new Error('Could not load the catalog manifest. Try again.')
     const manifest = await response.json()

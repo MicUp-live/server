@@ -335,6 +335,12 @@ func applyRequestFieldUpdates(req *models.SongRequest, update models.RequestUpda
 	if update.DeclineReason != nil {
 		req.DeclineReason = *update.DeclineReason
 	}
+	if update.PlayedDisc != nil {
+		req.PlayedDisc = truncateUTF8(strings.TrimSpace(*update.PlayedDisc), 80)
+	}
+	if update.PlayedBrand != nil {
+		req.PlayedBrand = truncateUTF8(strings.TrimSpace(*update.PlayedBrand), 80)
+	}
 	now := time.Now().UTC()
 	syncCompletedAt(req, oldStatus, now)
 	req.UpdatedAt = now

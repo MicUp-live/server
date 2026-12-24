@@ -2,6 +2,7 @@ import { StatusBadge } from '../../../components/ui/Badge.jsx'
 import { Icon } from '../../../components/ui/Icon.jsx'
 import { statusFor } from '../../../components/ui/status.js'
 import { formatWaitEstimate } from '../../../utils/waitTime.js'
+import { formatVersionOption, formatVersionSummary } from '../hooks/useEventCatalogVersions.js'
 
 const TURN_SUFFIXES = { 1: 'st', 2: 'nd', 3: 'rd' }
 
@@ -72,8 +73,17 @@ export function SingerCell({ req, tab, singerPerformanceCounts = {}, isFairPrior
     )
 }
 
-export function SongCell({ req }) {
+export function SongCell({ req, tab = 'active', catalogVersions = null }) {
     const query = encodeURIComponent(`${req.song_artist || ''} ${req.song_title || ''} karaoke`.trim())
+    const stampedLabel = [req.played_disc, req.played_brand].filter(Boolean).join(' • ')
+    const resolved = tab !== 'history' && !req.is_write_in && catalogVersions?.resolveForRequest
+        ? catalogVersions.resolveForRequest(req)
+        : null
+    const versions = resolved?.versions || []
+    const activeTrack = resolved?.activeTrack || null
+    const singerSelected = Boolean(resolved?.singerSelected)
+    const singleVersionSummary = activeTrack ? formatVersionSummary(activeTrack, versions, singerSelected) : ''
+
     return (
         <div class="kj-cell-song">
             <span class="kj-row-title">{req.song_title}</span>
@@ -92,6 +102,31 @@ export function SongCell({ req }) {
                             Find track <Icon name="external" size={12} />
                         </a>
                     </>
+                )}
+                {tab === 'history' && stampedLabel && (
+                    <span class="kj-row-version-badge" title="Played backing track version">
+                        {stampedLabel}
+                    </span>
+                )}
+                {tab !== 'history' && !req.is_write_in && versions.length > 1 && (
+                    <span class="kj-version-control">
+                        <select
+                            class="kj-version-select"
+                            aria-label={`Backing track version for ${req.song_title}`}
+                            value={activeTrack?.id || ''}
+                            onChange={(e) => catalogVersions?.selectVersion?.(req.id, e.currentTarget.value)}
+                        >
+                            {versions.map((v, idx) => (
+                                <option key={v.id || idx} value={v.id}>
+                                    {formatVersionOption(v, idx, versions)}
+                                </option>
+                            ))}
+                        </select>
+                        {singerSelected && <span class="kj-row-tag">Singer Selected</span>}
+                    </span>
+                )}
+                {tab !== 'history' && !req.is_write_in && versions.length <= 1 && singleVersionSummary && (
+                    <span class="kj-row-version-badge">{singleVersionSummary}</span>
                 )}
             </span>
         </div>

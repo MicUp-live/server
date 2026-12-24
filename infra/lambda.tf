@@ -83,11 +83,11 @@ resource "aws_iam_role_policy" "lambda_policy" {
         ]
         Resource = ["${aws_s3_bucket.app.arn}/catalogs/*", "${aws_s3_bucket.app.arn}/imports/*", "${aws_s3_bucket.app.arn}/reference/*", "${aws_s3_bucket.app.arn}/private/*"]
       },
-      # Read the AUTH_SECRET and origin-verify SecureStrings at cold start (see secrets.tf)
+      # Read the AUTH_SECRET, origin-verify, and VAPID SecureStrings at cold start (see secrets.tf)
       {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
-        Resource = [local.auth_secret_parameter_arn, local.origin_verify_parameter_arn]
+        Resource = [local.auth_secret_parameter_arn, local.origin_verify_parameter_arn, local.vapid_private_key_parameter_arn]
       }
     ]
   })
@@ -129,6 +129,8 @@ resource "aws_lambda_function" "api" {
       DEVELOPER_KEY_SCOPE_MODE = var.developer_key_scope_mode
       ORIGIN_VERIFY_PARAM      = local.origin_verify_parameter_name
       ORIGIN_VERIFY_MODE       = var.origin_verify_mode
+      VAPID_PRIVATE_KEY_PARAM  = local.vapid_private_key_parameter_name
+      VAPID_SUBJECT            = "mailto:contact@${var.domain_name}"
       PORT                     = "8080"
     }, local.dsql_lambda_env)
   }

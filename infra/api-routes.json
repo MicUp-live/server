@@ -4,6 +4,7 @@
   "DELETE /api/v1/auth/passkeys/{id}",
   "DELETE /api/v1/events/{id}",
   "DELETE /api/v1/events/{id}/requests/{requestID}",
+  "DELETE /api/v1/events/{id}/requests/{requestID}/push-subscription",
   "DELETE /api/v1/songbooks/{id}",
   "DELETE /api/v1/songbooks/{id}/invitations/{invitationID}",
   "DELETE /api/v1/songbooks/{id}/members/{userID}",
@@ -25,6 +26,7 @@
   "GET /api/v1/join/{code}",
   "GET /api/v1/openkj",
   "GET /api/v1/openkj/api.php",
+  "GET /api/v1/push/vapid-public-key",
   "GET /api/v1/reference/dictionary",
   "GET /api/v1/reference/discs",
   "GET /api/v1/reference/discs/{code}",
@@ -89,5 +91,6 @@
   "POST /api/v1/songbooks/{id}/songs",
   "POST /api/v1/songbooks/{id}/songs/batch-delete",
   "POST /api/v1/songbooks/{id}/songs/clear",
-  "PUT /api/v1/auth/favorites"
+  "PUT /api/v1/auth/favorites",
+  "PUT /api/v1/events/{id}/requests/{requestID}/push-subscription"
 ]

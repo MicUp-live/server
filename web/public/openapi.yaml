@@ -1855,6 +1855,109 @@ paths:
           description: Request already called to stage or finalized, or queue changed concurrently
         '410':
           description: Show has ended
+  /push/vapid-public-key:
+    get:
+      tags:
+      - Queue
+      summary: Get Web Push VAPID public key
+      description: Returns the VAPID applicationServerKey for browser PushManager subscriptions, or enabled=false when Web Push is not configured.
+      responses:
+        '200':
+          description: VAPID public key availability
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - enabled
+                - public_key
+                properties:
+                  enabled:
+                    type: boolean
+                  public_key:
+                    type: string
+  /events/{id}/requests/{rid}/push-subscription:
+    put:
+      tags:
+      - Queue
+      summary: Register Web Push subscription for stage alerts
+      description: Binds a browser PushSubscription to an active or pending song request using the request's cancel capability token so the server can deliver On Deck and Up Next push notifications.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Cancel-Token
+        in: header
+        required: false
+        description: Cancel capability token issued when the request was created (may also be passed as cancel_token query parameter).
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - endpoint
+              - keys
+              properties:
+                endpoint:
+                  type: string
+                keys:
+                  type: object
+                  required:
+                  - p256dh
+                  - auth
+                  properties:
+                    p256dh:
+                      type: string
+                    auth:
+                      type: string
+      responses:
+        '204':
+          description: Push subscription saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Missing or invalid cancel token
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Request is already completed, cancelled, or rejected
+    delete:
+      tags:
+      - Queue
+      summary: Remove Web Push subscription for a request
+      description: Removes a previously registered browser PushSubscription for the song request using its cancel capability token.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Cancel-Token
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Push subscription removed
+        '401':
+          description: Missing or invalid cancel token
   /events/{id}/requests/{rid}/defer:
     post:
       tags:

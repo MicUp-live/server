@@ -37,7 +37,7 @@ func openTestStore(t *testing.T) *Store {
 		t.Fatalf("EnsureSchema: %v", err)
 	}
 
-	_, err = s.Pool().Exec(ctx, `TRUNCATE TABLE rate_limits, idempotency_records, event_requests,
+	_, err = s.Pool().Exec(ctx, `TRUNCATE TABLE push_subscriptions, rate_limits, idempotency_records, event_requests,
 		events, import_jobs, catalog_changes, songbook_invitations, songbook_grants, songbooks,
 		catalog_versions, developer_keys, webauthn_sessions, passkey_credentials, auth_sessions, users CASCADE`)
 	if err != nil {

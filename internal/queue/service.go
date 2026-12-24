@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/push"
 	"micup.live/server/internal/store"
 )
 
@@ -49,9 +50,11 @@ func truncateUTF8(s string, maxRunes int) string {
 
 // Service provides the canonical application interface for queue intake, rotation, and lifecycle.
 type Service struct {
-	Requests store.RequestStore
-	Events   store.EventStore
-	Secret   []byte
+	Requests   store.RequestStore
+	Events     store.EventStore
+	PushSubs   store.PushSubscriptionStore
+	PushSender push.Sender
+	Secret     []byte
 }
 
 // NewService constructs a new canonical Queue Service.
@@ -172,7 +175,11 @@ func (s *Service) UpdateEventRequest(ctx context.Context, cmd UpdateEventRequest
 
 	applyRequestFieldUpdates(req, cmd.Update, oldStatus)
 
-	return s.persistUpdatedRequest(ctx, cmd, req, reorderIDs, enteringActive, meta)
+	updated, result, err := s.persistUpdatedRequest(ctx, cmd, req, reorderIDs, enteringActive, meta)
+	if err == nil {
+		s.NotifyStageAlerts(ctx, cmd.EventID)
+	}
+	return updated, result, err
 }
 
 // ReorderEventRequestsCmd encapsulates host manual reorder inputs.
@@ -209,15 +216,25 @@ func (s *Service) ReorderEventRequests(ctx context.Context, cmd ReorderEventRequ
 		} else if found {
 			return result, nil
 		}
-		return s.Requests.ReorderRequestsWithIdempotency(ctx, cmd.EventID, cmd.Order, cmd.ExpectedVer, cmd.IdempotencyKey, cmd.HostOwnerID, route, reqHash)
+		result, err := s.Requests.ReorderRequestsWithIdempotency(ctx, cmd.EventID, cmd.Order, cmd.ExpectedVer, cmd.IdempotencyKey, cmd.HostOwnerID, route, reqHash)
+		if err == nil {
+			s.NotifyStageAlerts(ctx, cmd.EventID)
+		}
+		return result, err
 	}
 
 	if cmd.ExpectedVer != nil {
 		err := s.Requests.ReorderRequestsWithQueueVersion(ctx, cmd.EventID, cmd.Order, *cmd.ExpectedVer)
+		if err == nil {
+			s.NotifyStageAlerts(ctx, cmd.EventID)
+		}
 		return nil, err
 	}
 
 	err := s.Requests.ReorderRequests(ctx, cmd.EventID, cmd.Order)
+	if err == nil {
+		s.NotifyStageAlerts(ctx, cmd.EventID)
+	}
 	return nil, err
 }
 
@@ -244,13 +261,21 @@ func (s *Service) DeleteRequest(ctx context.Context, cmd DeleteRequestCmd) error
 		return ErrRequestNotFound
 	}
 
+	var delErr error
 	if cmd.SingerCancel && req.EventID != "" {
-		return s.cancelRequest(ctx, req)
+		delErr = s.cancelRequest(ctx, req)
+	} else if req.EventID != "" {
+		delErr = s.Requests.DeleteEventRequestAtomic(ctx, req.EventID, req.ID)
+	} else {
+		delErr = s.Requests.DeleteRequest(ctx, req.ID)
 	}
-	if req.EventID != "" {
-		return s.Requests.DeleteEventRequestAtomic(ctx, req.EventID, req.ID)
+	if delErr == nil && req.EventID != "" {
+		if s.PushSubs != nil {
+			_ = s.PushSubs.DeletePushSubscription(ctx, req.ID)
+		}
+		s.NotifyStageAlerts(ctx, req.EventID)
 	}
-	return s.Requests.DeleteRequest(ctx, req.ID)
+	return delErr
 }
 
 // cancelRequest records a singer withdrawal as a cancelled request. Once the

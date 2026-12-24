@@ -8,6 +8,8 @@ import {
     setStageAlertsEnabled,
     requestScreenWakeLock,
     releaseScreenWakeLock,
+    syncRequestPushSubscriptions,
+    clearRequestPushSubscriptions,
 } from '../../../utils/notifications.js'
 import { getScreenName, onScreenNameChange } from '../../../utils/screenNameStore.js'
 import { user } from '../../../auth/store.js'
@@ -339,12 +341,18 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
         if (alertsEnabled) {
             setStageAlertsEnabled(false)
             setAlertsEnabled(false)
+            if (eventId && activeRequests.length > 0) {
+                void clearRequestPushSubscriptions(eventId, activeRequests, api)
+            }
             showToast('Stage alerts turned off for this device.', 'info')
         } else {
             const res = await requestNotificationPermission()
             if (res === 'granted') {
                 setStageAlertsEnabled(true)
                 setAlertsEnabled(true)
+                if (eventId && activeRequests.length > 0) {
+                    void syncRequestPushSubscriptions(eventId, activeRequests, api)
+                }
                 showToast('Stage alerts enabled! We will buzz your device when called to the stage.')
             } else {
                 showToast('Notification permission was not granted by your browser', 'info')

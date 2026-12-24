@@ -83,14 +83,11 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: Round Robin, Fair Priority, and FCFS placement tests after restart, with prior-session history present. A returning singer must be treated like a first-of-night singer.
 
 - [ ] **H3 — Stage and on-deck alerts don't fire when the phone sleeps or the tab is in the background (High)**
-  - Problem: wake lock is requested (`web/src/components/singerQueue/hooks/useSingerQueue.js:122` while the queue modal is open, `web/src/pages/singer/publicBookHelpers.js:140` on polls with an active request), but the browser releases it when the tab is hidden and the modal path doesn't re-acquire it on `visibilitychange`. Polling stops while `document.hidden`. There is no Push API or Web App Manifest (`manifest.webmanifest`), so alerts only fire from in-page polling. (Corrected 2026-11-29: the original review wrongly said wake lock was never called.)
-  - Evidence: `web/src/components/singerQueue/hooks/useSingerQueue.js:122`, `web/src/pages/singer/publicBookHelpers.js:140`, `web/src/hooks/useQueuePolling.js:107`, `web/public/sw.js`.
-  - Impact: the core singer promise ("your phone alerts you when you're on deck") only works with the page open in front of the singer and the screen on.
-  - Fix:
-    - Re-acquire the wake lock on `visibilitychange` whenever the singer has an active request.
-    - Add an **optional** lightweight PWA (`web/public/manifest.webmanifest` with `display: "standalone"` linked from `web/index.html`, never gating casual browser use) plus Web Push (VAPID key in SSM, `push` listener in `web/public/sw.js`) triggered server-side when a request enters the top 2. Android Chrome gets lock-screen push directly in-tab; iOS Safari 16.4+ gets an optional "Add to Home Screen for lock-screen alerts" prompt.
-    - Keep a low-rate poll while hidden as a fallback.
-  - Verify: frontend test that a wake lock is requested and re-acquired; backend test for VAPID subscription lifecycle and expiry cleanup. Manual check on iOS Safari (installed standalone PWA) and Android Chrome with the screen locked.
+  - Progress (2026-12-24, `feat/pwa-web-push-alerts`):
+    - Wake Lock now re-acquires automatically on `visibilitychange` while active (`web/src/utils/notifications.js`, tested in `web/src/utils/notifications.test.js`).
+    - Added optional lightweight PWA (`web/public/manifest.webmanifest` linked from `web/index.html`, dismissible iOS Add-to-Home-Screen hint in `SingerQueueModal.jsx`, and `push` handler in `web/public/sw.js`).
+    - Implemented RFC 8291 (`aes128gcm`) + RFC 8292 (VAPID ES256) Web Push sender (`internal/push`), Aurora DSQL-safe `0005_push_subscriptions.sql` + atomic `ClaimPushNotification` / `SweepExpiredRows` / `DeleteEvent` cleanup, `GET /api/v1/push/vapid-public-key` + `PUT`/`DELETE /api/v1/events/{id}/requests/{requestID}/push-subscription` (cancel-token authorized, SSRF-validated), queue stage triggers (`NotifyStageAlerts` on `up_next` and first waiting `on_deck`), and SSM secret wiring (`VAPID_PRIVATE_KEY_PARAM` via `mise run secrets:generate vapid-private-key`).
+  - Remaining: after deploy, run `mise run secrets:generate vapid-private-key` to seed `/micup/production/vapid-private-key`, and perform a manual lock-screen check on iOS Safari (installed standalone PWA) and Android Chrome.
 
 - [ ] **H4 — Revoking a co-host doesn't stop their shows, and the songbook owner can't see or stop them (High)**
   - Problem: `DeleteSongbookGrant` only deletes the grant. Hosting rights are re-checked only on ended → active, so `paused → active`, queue mutations, OpenKJ, and Player access keep working. Event management and `ListEvents` are limited to `ev.OwnerID` (the co-host).

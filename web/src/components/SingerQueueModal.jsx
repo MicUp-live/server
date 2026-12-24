@@ -9,6 +9,7 @@ import { SingerPublicRotation } from './singerQueue/components/SingerPublicRotat
 import { EditScreenNameModal } from './EditScreenNameModal.jsx'
 import { ShowStatusBanner } from './ShowStatusBanner.jsx'
 import { getShowStatusInfo } from '../utils/showStatus.js'
+import { shouldShowIosInstallHint, IOS_INSTALL_HINT_DISMISSED_KEY } from '../utils/notifications.js'
 import { Sheet } from './ui/Sheet.jsx'
 import { Button } from './ui/Button.jsx'
 import { Icon } from './ui/Icon.jsx'
@@ -51,6 +52,13 @@ export function SingerQueueModal({
     onReRequest,
 }) {
     const [replaceTarget, setReplaceTarget] = useState(null)
+    const [iosHintDismissed, setIosHintDismissed] = useState(() => {
+        try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem(IOS_INSTALL_HINT_DISMISSED_KEY) === '1'
+        } catch {
+            return false
+        }
+    })
     useEffect(() => {
         if (!isOpen) setReplaceTarget(null)
     }, [isOpen])
@@ -86,6 +94,13 @@ export function SingerQueueModal({
     const statusInfo = getShowStatusInfo(effectiveStatus)
     const displayTitle = venueName ? `${venueName} — ${eventName || 'Show'}` : (eventName || songbookName || 'Live Queue')
     const canAlert = !statusInfo.isEnded && typeof window !== 'undefined' && 'Notification' in window
+    const showIosHint = !statusInfo.isEnded && !iosHintDismissed && activeRequests.length > 0 && shouldShowIosInstallHint()
+    const dismissIosHint = () => {
+        setIosHintDismissed(true)
+        try {
+            localStorage.setItem(IOS_INSTALL_HINT_DISMISSED_KEY, '1')
+        } catch {}
+    }
     const nestedOpen = showScreenNameModal || Boolean(replaceTarget)
     const statusClass = `singer-drawer__status${statusInfo.isPaused ? ' is-paused' : ''}${statusInfo.isEnded ? ' is-ended' : ''}`
 
@@ -116,6 +131,15 @@ export function SingerQueueModal({
             >
                 <div class="singer-dialog-stack">
                     <ShowStatusBanner status={effectiveStatus} compact />
+
+                    {showIosHint && (
+                        <div class="singer-pwa-hint" role="note">
+                            <span>Want lock-screen alerts on iPhone? Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</span>
+                            <button type="button" class="singer-link-btn" onClick={dismissIosHint} aria-label="Dismiss Home Screen hint">
+                                Dismiss
+                            </button>
+                        </div>
+                    )}
 
                     <SingerScreenNameBanner
                         screenName={screenName || activeRequests[0]?.singer_name || completedRequests[0]?.singer_name || ''}

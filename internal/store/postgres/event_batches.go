@@ -40,6 +40,16 @@ func (s *Store) deleteEventInBatches(ctx context.Context, id string) (int, error
 }
 
 func deleteEventBatchTx(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	pushTag, err := tx.Exec(ctx, `
+		DELETE FROM push_subscriptions WHERE event_id = $1
+		  AND request_id IN (SELECT request_id FROM push_subscriptions WHERE event_id = $1 ORDER BY request_id LIMIT $2)`,
+		id, dsqlBatchRows)
+	if err != nil {
+		return false, fmt.Errorf("delete push subscriptions for event %s: %w", id, err)
+	}
+	if pushTag.RowsAffected() >= dsqlBatchRows {
+		return false, nil
+	}
 	tag, err := tx.Exec(ctx, `
 		DELETE FROM event_requests WHERE event_id = $1
 		  AND id IN (SELECT id FROM event_requests WHERE event_id = $1 ORDER BY id LIMIT $2)`,

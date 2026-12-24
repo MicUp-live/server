@@ -15,6 +15,7 @@ import (
 	"micup.live/server/internal/handlers"
 	"micup.live/server/internal/importjob"
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/push"
 	"micup.live/server/internal/queue"
 	"micup.live/server/internal/reference"
 	"micup.live/server/internal/songbook"
@@ -50,6 +51,8 @@ type Dependencies struct {
 	RateLimits              store.RateLimitStore
 	SongbookAccess          store.SongbookAccessStore
 	EmailSender             email.Sender
+	PushSubs                store.PushSubscriptionStore
+	PushSender              push.Sender
 	ExpiredRowSweeper       store.ExpiredRowSweeper
 	CatalogVersionLister    CatalogVersionLister
 	PendingCompactionLister PendingCompactionLister
@@ -117,6 +120,9 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	}
 	eventService := event.NewService(dependencies.Events, dependencies.Songbooks, dependencies.Requests, retentionDuration).WithAccess(songbookAccess)
 	queueService := queue.NewService(dependencies.Requests, dependencies.Events, []byte(cfg.AuthSecret))
+	queueService.PushSubs = dependencies.PushSubs
+	queueService.PushSender = dependencies.PushSender
+	pushHandler := handlers.NewPushHandler(queueService, dependencies.PushSender)
 
 	eventHandler := &handlers.EventHandler{
 		Events:         dependencies.Events,
@@ -215,6 +221,9 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	mux.HandleFunc("GET /api/v1/events/{id}/requests/{requestID}", authHandler.OptionalAuth(queueHandler.GetRequest))
 	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}/song", limits.request(queueHandler.ReplaceEventRequestSong))
 	mux.HandleFunc("DELETE /api/v1/events/{id}/requests/{requestID}", authHandler.OptionalAuth(queueHandler.DeleteRequest))
+	mux.HandleFunc("GET /api/v1/push/vapid-public-key", pushHandler.GetVAPIDPublicKey)
+	mux.HandleFunc("PUT /api/v1/events/{id}/requests/{requestID}/push-subscription", limits.request(pushHandler.UpsertPushSubscription))
+	mux.HandleFunc("DELETE /api/v1/events/{id}/requests/{requestID}/push-subscription", pushHandler.DeletePushSubscription)
 
 	// Host Event Queue Management
 	mux.HandleFunc("GET /api/v1/events/{id}/requests", guards.ownedEvent(handlers.DeveloperScopeRequestsRead, queueHandler.ListEventRequests))

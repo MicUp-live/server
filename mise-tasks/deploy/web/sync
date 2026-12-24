@@ -23,8 +23,16 @@ aws s3 sync web/dist/ "s3://${BUCKET}" --exclude "*" --include "assets/*" --incl
 
 # Pass 2: everything addressed by a stable URL (HTML shells, sw.js, robots.txt, sitemap.xml,
 # Help Center, icons) must revalidate so a deploy is visible on the next request.
-aws s3 sync web/dist/ "s3://${BUCKET}" --delete --exclude "assets/*" --exclude "fonts/*" "${SERVER_OWNED[@]}" \
+aws s3 sync web/dist/ "s3://${BUCKET}" --delete --exclude "assets/*" --exclude "fonts/*" --exclude "manifest.webmanifest" "${SERVER_OWNED[@]}" \
   --cache-control "${REVALIDATE_CACHE}"
+
+# Explicit Content-Type for manifest.webmanifest so Linux runners without a
+# .webmanifest entry in /etc/mime.types do not serve octet-stream under nosniff.
+if [[ -f web/dist/manifest.webmanifest ]]; then
+  aws s3 cp web/dist/manifest.webmanifest "s3://${BUCKET}/manifest.webmanifest" \
+    --content-type "application/manifest+json" \
+    --cache-control "${REVALIDATE_CACHE}"
+fi
 
 # "/*" is one invalidation path (the free tier counts paths, not objects) and also flushes
 # copies cached before these Cache-Control headers existed.

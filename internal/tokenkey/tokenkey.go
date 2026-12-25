@@ -26,6 +26,7 @@ const (
 	PurposeReauth            = "micup.live/token/reauth/v1"
 	PurposeQueueCancel       = "micup.live/token/queue-cancel/v1"
 	PurposeQueueEdit         = "micup.live/token/queue-edit/v1"
+	PurposeSingerDevice      = "micup.live/token/singer-device/v1"
 )
 
 // MinSecretBytes is the shortest root secret accepted for key derivation.

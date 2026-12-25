@@ -9,6 +9,7 @@ import {
 } from '../utils/notifications'
 import { addSingerRequest } from '../utils/singerRequestsStore'
 import { getShowStatusInfo } from '../utils/showStatus'
+import { setSingerDeviceToken } from '../utils/singerDeviceToken.js'
 
 export function getInitialStageAlerts() {
     if (typeof window === 'undefined' || !('Notification' in window)) return false
@@ -111,6 +112,9 @@ export function persistSubmissionSideEffects({
     stageAlerts,
 }) {
     setScreenName(trimmedName)
+    if (created?.singer_device_token) {
+        setSingerDeviceToken(created.singer_device_token)
+    }
 
     if (isFav) {
         updatePreferredKey(song?.artist || artistText, song?.title || song?.label || titleText, keyChange)

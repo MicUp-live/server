@@ -19,7 +19,7 @@ import (
 const requestSelectColumns = `id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 	singer_name, key_change, notes, decline_reason, status, rank, round,
 	singer_turn, created_at, updated_at, completed_at, expires_at, COALESCE(session_id, ''),
-	COALESCE(played_disc, ''), COALESCE(played_brand, '')`
+	COALESCE(played_disc, ''), COALESCE(played_brand, ''), COALESCE(singer_device_id, '')`
 
 // currentSessionFilter limits a query on event_requests (event ID in $1) to the
 // event's current show session; NULL on either side is the legacy session.
@@ -36,7 +36,7 @@ func scanRequest(row pgx.Row) (*models.SongRequest, error) {
 		&req.ID, &req.EventID, &req.SongbookID, &req.SongID, &req.IsWriteIn, &req.SongTitle, &req.SongArtist,
 		&req.SingerName, &req.KeyChange, &req.Notes, &req.DeclineReason, &status, &req.Rank, &req.Round,
 		&req.SingerTurn, &req.CreatedAt, &req.UpdatedAt, &completedAt, &expiresAt, &req.SessionID,
-		&req.PlayedDisc, &req.PlayedBrand,
+		&req.PlayedDisc, &req.PlayedBrand, &req.SingerDeviceID,
 	)
 	if err != nil {
 		if isNotFound(err) {
@@ -97,13 +97,13 @@ func insertRequestTx(ctx context.Context, tx pgx.Tx, req *models.SongRequest, id
 			id, event_id, songbook_id, song_id, is_write_in, song_title, song_artist,
 			singer_name, key_change, notes, decline_reason, status, rank, round,
 			singer_turn, created_at, updated_at, completed_at, expires_at, session_id,
-			played_disc, played_brand
+			played_disc, played_brand, singer_device_id
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-			(SELECT current_session_id FROM events WHERE id = $2), $20, $21)`,
+			(SELECT current_session_id FROM events WHERE id = $2), $20, $21, $22)`,
 		id, req.EventID, req.SongbookID, req.SongID, req.IsWriteIn, req.SongTitle, req.SongArtist,
 		req.SingerName, req.KeyChange, req.Notes, req.DeclineReason, string(status), rank, req.Round,
 		req.SingerTurn, created, updated, nullTimePtr(req.CompletedAt), unixToNullTime(req.TTL),
-		nullString(req.PlayedDisc), nullString(req.PlayedBrand),
+		nullString(req.PlayedDisc), nullString(req.PlayedBrand), nullString(req.SingerDeviceID),
 	)
 	return err
 }
@@ -164,20 +164,27 @@ func (s *Store) CreateRequest(ctx context.Context, req *models.SongRequest) erro
 	return nil
 }
 
-func countActiveSingerRequestsTx(ctx context.Context, tx pgx.Tx, eventID, normSinger string) (int, error) {
-	rows, err := tx.Query(ctx, `SELECT singer_name FROM event_requests WHERE event_id = $1 AND status IN ($2, $3, $4) AND `+currentSessionFilter,
+func countActiveSingerRequestsTx(ctx context.Context, tx pgx.Tx, eventID string, req *models.SongRequest) (int, error) {
+	rows, err := tx.Query(ctx, `SELECT singer_name, COALESCE(singer_device_id, '') FROM event_requests WHERE event_id = $1 AND status IN ($2, $3, $4) AND `+currentSessionFilter,
 		eventID, string(models.StatusPending), string(models.StatusAccepted), string(models.StatusUpNext))
 	if err != nil {
 		return 0, fmt.Errorf("count active singer requests: %w", err)
 	}
 	defer rows.Close()
+	useDevice := req.SingerDeviceVerified && strings.TrimSpace(req.SingerDeviceID) != ""
+	targetDevice := strings.TrimSpace(req.SingerDeviceID)
+	normSinger := strings.ToLower(strings.TrimSpace(req.SingerName))
 	activeCount := 0
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var name, deviceID string
+		if err := rows.Scan(&name, &deviceID); err != nil {
 			return 0, fmt.Errorf("scan active singer request: %w", err)
 		}
-		if strings.ToLower(strings.TrimSpace(name)) == normSinger {
+		if useDevice {
+			if deviceID == targetDevice {
+				activeCount++
+			}
+		} else if strings.ToLower(strings.TrimSpace(name)) == normSinger {
 			activeCount++
 		}
 	}
@@ -202,11 +209,14 @@ func bumpExpectedEventVersionTx(ctx context.Context, tx pgx.Tx, eventID string, 
 	return nil
 }
 
-func enforceSingerActiveLimitTx(ctx context.Context, tx pgx.Tx, eventID, normSinger string, maxActivePerSinger int) error {
-	if maxActivePerSinger <= 0 || normSinger == "" {
+func enforceSingerActiveLimitTx(ctx context.Context, tx pgx.Tx, eventID string, req *models.SongRequest, maxActivePerSinger int) error {
+	if maxActivePerSinger <= 0 {
 		return nil
 	}
-	activeCount, err := countActiveSingerRequestsTx(ctx, tx, eventID, normSinger)
+	if (!req.SingerDeviceVerified || strings.TrimSpace(req.SingerDeviceID) == "") && strings.TrimSpace(req.SingerName) == "" {
+		return nil
+	}
+	activeCount, err := countActiveSingerRequestsTx(ctx, tx, eventID, req)
 	if err != nil {
 		return err
 	}
@@ -235,7 +245,6 @@ func (s *Store) CreateRequestAtVersion(ctx context.Context, req *models.SongRequ
 		return err
 	}
 
-	normSinger := strings.ToLower(strings.TrimSpace(req.SingerName))
 	id, created, updated, status, rank := prepareNewRequestDefaults(req, s.currentTime())
 	if len(reorderIDs) > 0 {
 		var err error
@@ -248,7 +257,7 @@ func (s *Store) CreateRequestAtVersion(ctx context.Context, req *models.SongRequ
 		if err := bumpExpectedEventVersionTx(ctx, tx, req.EventID, expectedVersion, updated); err != nil {
 			return err
 		}
-		if err := enforceSingerActiveLimitTx(ctx, tx, req.EventID, normSinger, maxActivePerSinger); err != nil {
+		if err := enforceSingerActiveLimitTx(ctx, tx, req.EventID, req, maxActivePerSinger); err != nil {
 			return err
 		}
 		if err := classifyAdmissionInsertError(insertRequestTx(ctx, tx, req, id, status, rank, created, updated)); err != nil {

@@ -56,6 +56,23 @@ func TestRequestTokensUseDistinctSubkeys(t *testing.T) {
 	if ValidateCancelToken(secret, accessKey.Sign(cancelPayload), "r1", "e1") {
 		t.Fatal("a cancel claim signed with the access-token subkey validated")
 	}
+
+	deviceTok := GenerateSingerDeviceToken(secret, "dev-abc-123")
+	if id, ok := ValidateSingerDeviceToken(secret, deviceTok); !ok || id != "dev-abc-123" {
+		t.Fatalf("ValidateSingerDeviceToken = (%q, %v); want (dev-abc-123, true)", id, ok)
+	}
+	if _, ok := ValidateSingerDeviceToken(secret, cancel); ok {
+		t.Fatal("cancel token validated as singer device token")
+	}
+	if _, ok := ValidateSingerDeviceToken(secret, edit); ok {
+		t.Fatal("edit token validated as singer device token")
+	}
+	if tok := GenerateSingerDeviceToken(nil, "dev-abc-123"); tok != "" {
+		t.Fatalf("GenerateSingerDeviceToken without secret = %q; want empty", tok)
+	}
+	if tok := GenerateSingerDeviceToken(secret, "   "); tok != "" {
+		t.Fatalf("GenerateSingerDeviceToken with whitespace deviceID = %q; want empty", tok)
+	}
 }
 
 func TestLegacyRawSecretRequestTokensStillValidateDuringRollout(t *testing.T) {

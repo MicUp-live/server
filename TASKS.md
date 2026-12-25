@@ -108,13 +108,11 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
     - Completing `POST /api/v1/auth/reset-password` proves email ownership (`email_verified = TRUE` in the same transaction) and unconditionally wipes all `passkey_credentials`, `webauthn_sessions`, and `developer_keys` when the account was unverified, defeating pre-account hijacking. Verified accounts can also opt in via `revoke_passkeys` and `revoke_api_keys` (supported in API, OpenAPI, and `ResetPassword.jsx`).
   - Evidence: `TestRouterAuthSessionsProfileAndPasswords_Postgres`, `TestRouterPasswordResetRevokesCredentials_M3_Postgres` (`internal/app/auth_m3_reset_test.go`), `internal/auth/reset_keys_test.go`, `mise run check`, `mise run openapi:check`.
 
-- [ ] **M4 — Singer identity is just a free-text name (Medium)**
-  - Progress (R4): singer cancel is refused once a request is `up_next` (409) or terminal (404), enforced in the UPDATE. Per-device singer IDs remain open.
-  - Problem: the max-active limit, cooldown, Fair Priority, and turn counts key on `lower(trim(name))`. "Bob." bypasses every limit and earns newcomer credit, and typing someone else's name hijacks their history. Singers can `DELETE` their own completed request with the cancel token, which resets their history.
-  - Evidence: `internal/queue/service_helpers.go:112-142`, `internal/store/postgres/requests.go:158-178`, `internal/handlers/queue.go:405-422` (no status check).
-  - Impact: fairness and spam limits are easy to game.
-  - Fix: issue an anonymous per-device singer ID (signed token) and key limits and fairness on it, keeping the name for display. Block singer deletes once a request is `up_next` or `completed`.
-  - Verify: tests that a name variation from the same device still hits the limit and that a singer DELETE of a completed request returns 409/403.
+- [x] **M4 — Singer identity is just a free-text name (Medium)**
+  - Done (R4 + 2026-12-24):
+    - R4: singer cancel is refused once a request is `up_next` (409) or terminal (404), enforced in `CancelRequestBySinger`.
+    - 2026-12-24: Added Aurora DSQL-safe migration `0007_singer_device_id.sql` (`singer_device_id` on `event_requests`), domain-separated `tokenkey.PurposeSingerDevice` signing (`GenerateSingerDeviceToken`/`ValidateSingerDeviceToken` in `internal/queue/tokens.go`), and `X-Singer-Device` / `singer_device_token` flow (`internal/handlers/queue_device.go`, `SongRequestModal.jsx`, `songRequestHelpers.js`). Active-request limits, submission cooldown, turn counts, Round Robin, and Fair Priority history key on the verified per-device ID (preserving name-based matching for legacy/kiosk callers and host-configured `SingerWeights`).
+  - Evidence: `TestRouterSingerDeviceIdentity_M4_Postgres` (`internal/app/singer_device_identity_test.go`), `mise run check`, `mise run openapi:check`, `mise run web:build`.
 
 - [x] **M5 — OpenKJ `clearRequests` marks unperformed requests as completed (Medium)**
   - Done (2026-12-24): Replaced the per-row `completed` loop in `internal/handlers/openkj.go` (`ClearRequests`) with atomic single-transaction `ClearActiveRequests` (`internal/store/postgres/clear_requests.go`, `queue.Service.ClearActiveRequests`), archiving `pending`/`accepted`/`up_next` requests in the current session without setting `completed_at` and bumping `queue_version` in the same transaction.

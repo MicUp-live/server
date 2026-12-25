@@ -15,6 +15,7 @@ const testSecret = "test-signing-secret-with-at-least-32-bytes"
 var allPurposes = []string{
 	PurposeAccessToken, PurposeDeletionRecovery, PurposeEmailVerification,
 	PurposePasswordReset, PurposeReauth, PurposeQueueCancel, PurposeQueueEdit,
+	PurposeSingerDevice,
 }
 
 func rawSign(key []byte, payload []byte) string {

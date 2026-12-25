@@ -21,9 +21,10 @@ type PlacementResult struct {
 }
 
 type fairPriorityContext struct {
-	totalCompleted   int
-	lastCompletedSeq map[string]int
-	weights          map[string]int
+	totalCompleted         int
+	lastCompletedSeq       map[string]int
+	lastCompletedSeqByName map[string]int
+	weights                map[string]int
 }
 
 func completionTime(req *models.SongRequest) time.Time {
@@ -69,9 +70,10 @@ func newFairPriorityContext(event *models.Event, completedReqs []*models.SongReq
 	})
 
 	lastSeq := make(map[string]int, len(ordered))
+	lastSeqByName := make(map[string]int, len(ordered))
 	for i, req := range ordered {
-		norm := strings.ToLower(strings.TrimSpace(req.SingerName))
-		lastSeq[norm] = i + 1
+		lastSeq[singerKey(req)] = i + 1
+		lastSeqByName[normalizeSingerName(req.SingerName)] = i + 1
 	}
 
 	var weights map[string]int
@@ -80,15 +82,25 @@ func newFairPriorityContext(event *models.Event, completedReqs []*models.SongReq
 	}
 
 	return fairPriorityContext{
-		totalCompleted:   len(ordered),
-		lastCompletedSeq: lastSeq,
-		weights:          weights,
+		totalCompleted:         len(ordered),
+		lastCompletedSeq:       lastSeq,
+		lastCompletedSeqByName: lastSeqByName,
+		weights:                weights,
 	}
 }
 
-func (fp fairPriorityContext) effectiveSeq(normSinger string) int {
-	var baseSeq int
-	if seq, hasSung := fp.lastCompletedSeq[normSinger]; hasSung {
+func (fp fairPriorityContext) effectiveSeq(req *models.SongRequest) int {
+	var (
+		baseSeq int
+		seq     int
+		hasSung bool
+	)
+	if useDeviceIdentity(req) {
+		seq, hasSung = fp.lastCompletedSeq[singerKey(req)]
+	} else {
+		seq, hasSung = fp.lastCompletedSeqByName[normalizeSingerName(req.SingerName)]
+	}
+	if hasSung {
 		baseSeq = seq
 	} else {
 		baseSeq = fp.totalCompleted - FairPriorityNewcomerCredit
@@ -96,11 +108,29 @@ func (fp fairPriorityContext) effectiveSeq(normSinger string) int {
 			baseSeq = 0
 		}
 	}
-	return baseSeq - fp.weights[normSinger]
+	return baseSeq - fp.weights[normalizeSingerName(req.SingerName)]
 }
 
 func normalizeSingerName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func useDeviceIdentity(req *models.SongRequest) bool {
+	return req != nil && req.SingerDeviceVerified && strings.TrimSpace(req.SingerDeviceID) != ""
+}
+
+func singerKey(req *models.SongRequest) string {
+	if req == nil {
+		return ""
+	}
+	return models.SingerIdentityKey(req.SingerDeviceID, req.SingerName)
+}
+
+func sameSingerForPlacement(target, existing *models.SongRequest) bool {
+	if useDeviceIdentity(target) {
+		return singerKey(existing) == singerKey(target)
+	}
+	return normalizeSingerName(existing.SingerName) == normalizeSingerName(target.SingerName)
 }
 
 func sortActiveByRank(reqs []*models.SongRequest) {
@@ -146,13 +176,12 @@ func PlaceAcceptedRequest(
 	allReqs []*models.SongRequest,
 	now time.Time,
 ) PlacementResult {
-	normSinger := normalizeSingerName(songReq.SingerName)
-	activeQueue, completedReqs, completedCounts := partitionPlacementRequests(songReq.ID, allReqs)
+	activeQueue, completedReqs, completedCount := partitionPlacementRequests(songReq, allReqs)
 	sortActiveByRank(activeQueue)
 
 	// SingerTurn: completed performances + active songs for this singer + 1
-	activeAhead := countSingerActive(activeQueue, normSinger)
-	songReq.SingerTurn = completedCounts[normSinger] + activeAhead + 1
+	activeAhead := countSingerActive(activeQueue, songReq)
+	songReq.SingerTurn = completedCount + activeAhead + 1
 
 	nowMilli := now.UTC().UnixMilli()
 
@@ -160,7 +189,7 @@ func PlaceAcceptedRequest(
 	case models.RotationModeFairPriority:
 		return placeFairPriority(event, songReq, activeQueue, completedReqs, activeAhead, nowMilli)
 	case models.RotationModeRoundRobin:
-		placeRoundRobin(event, songReq, activeQueue, completedCounts[normSinger])
+		placeRoundRobin(event, songReq, activeQueue, completedCount)
 	default:
 		// FCFS or manual chronological order
 		songReq.Round = 0
@@ -174,32 +203,34 @@ func PlaceAcceptedRequest(
 }
 
 func partitionPlacementRequests(
-	songReqID string,
+	target *models.SongRequest,
 	allReqs []*models.SongRequest,
-) ([]*models.SongRequest, []*models.SongRequest, map[string]int) {
+) ([]*models.SongRequest, []*models.SongRequest, int) {
 	var activeQueue []*models.SongRequest
 	var completedReqs []*models.SongRequest
-	completedCounts := make(map[string]int)
+	completedCount := 0
 
 	for _, er := range allReqs {
-		if er.ID == songReqID {
+		if er.ID == target.ID {
 			continue // skip self when updating an existing request
 		}
 		switch er.Status {
 		case models.StatusCompleted:
-			completedCounts[normalizeSingerName(er.SingerName)]++
+			if sameSingerForPlacement(target, er) {
+				completedCount++
+			}
 			completedReqs = append(completedReqs, er)
 		case models.StatusAccepted, models.StatusUpNext:
 			activeQueue = append(activeQueue, er)
 		}
 	}
-	return activeQueue, completedReqs, completedCounts
+	return activeQueue, completedReqs, completedCount
 }
 
-func countSingerActive(activeQueue []*models.SongRequest, normSinger string) int {
+func countSingerActive(activeQueue []*models.SongRequest, target *models.SongRequest) int {
 	count := 0
 	for _, er := range activeQueue {
-		if normalizeSingerName(er.SingerName) == normSinger {
+		if sameSingerForPlacement(target, er) {
 			count++
 		}
 	}
@@ -232,9 +263,9 @@ func buildSongCycles(activeQueue []*models.SongRequest) map[string]int {
 	singerActiveCounts := make(map[string]int)
 	songCycles := make(map[string]int, len(activeQueue))
 	for _, er := range activeQueue {
-		sName := normalizeSingerName(er.SingerName)
-		songCycles[er.ID] = singerActiveCounts[sName]
-		singerActiveCounts[sName]++
+		key := singerKey(er)
+		songCycles[er.ID] = singerActiveCounts[key]
+		singerActiveCounts[key]++
 	}
 	return songCycles
 }
@@ -245,9 +276,8 @@ func findFairPriorityInsertIdx(
 	activeQueue, completedReqs []*models.SongRequest,
 	newCycle int,
 ) int {
-	normSinger := normalizeSingerName(songReq.SingerName)
 	fp := newFairPriorityContext(event, completedReqs)
-	newEffectiveSeq := fp.effectiveSeq(normSinger)
+	newEffectiveSeq := fp.effectiveSeq(songReq)
 	songCycles := buildSongCycles(activeQueue)
 
 	// Stage Protection Buffer:
@@ -256,7 +286,7 @@ func findFairPriorityInsertIdx(
 	for i := minInsertIdx; i < len(activeQueue); i++ {
 		currReq := activeQueue[i]
 		currCycle := songCycles[currReq.ID]
-		currEffectiveSeq := fp.effectiveSeq(normalizeSingerName(currReq.SingerName))
+		currEffectiveSeq := fp.effectiveSeq(currReq)
 		if shouldInsertBeforeFairPriority(songReq, currReq, newCycle, currCycle, newEffectiveSeq, currEffectiveSeq) {
 			return i
 		}
@@ -312,10 +342,9 @@ func placeRoundRobin(
 	activeQueue []*models.SongRequest,
 	completedCount int,
 ) {
-	normSinger := normalizeSingerName(songReq.SingerName)
 	activeRounds := make(map[int]bool)
 	for _, er := range activeQueue {
-		if normalizeSingerName(er.SingerName) == normSinger {
+		if sameSingerForPlacement(songReq, er) {
 			erRound := models.ResolveRound(er.Round, er.Rank)
 			activeRounds[erRound] = true
 		}
@@ -444,19 +473,19 @@ func transitionFairPriority(
 	singerActive := make(map[string]int, len(protected))
 	for _, req := range protected {
 		req.Round = 0
-		singerActive[normalizeSingerName(req.SingerName)]++
+		singerActive[singerKey(req)]++
 	}
 
 	fp := newFairPriorityContext(event, completedReqs)
 	items := make([]fairPriorityTailItem, len(tail))
 	for i, req := range tail {
-		norm := normalizeSingerName(req.SingerName)
-		cycle := singerActive[norm]
-		singerActive[norm]++
+		key := singerKey(req)
+		cycle := singerActive[key]
+		singerActive[key]++
 		items[i] = fairPriorityTailItem{
 			req:          req,
 			cycle:        cycle,
-			effectiveSeq: fp.effectiveSeq(norm),
+			effectiveSeq: fp.effectiveSeq(req),
 		}
 	}
 
@@ -500,12 +529,12 @@ func transitionChronological(protected, tail []*models.SongRequest) []*models.So
 func transitionRoundRobin(protected, tail []*models.SongRequest, currentRound int) []*models.SongRequest {
 	assignedRounds := make(map[string]map[int]bool)
 	for _, req := range protected {
-		norm := normalizeSingerName(req.SingerName)
-		if assignedRounds[norm] == nil {
-			assignedRounds[norm] = make(map[int]bool)
+		key := singerKey(req)
+		if assignedRounds[key] == nil {
+			assignedRounds[key] = make(map[int]bool)
 		}
 		req.Round = currentRound
-		assignedRounds[norm][currentRound] = true
+		assignedRounds[key][currentRound] = true
 	}
 
 	sort.SliceStable(tail, func(i, j int) bool {
@@ -532,14 +561,14 @@ func transitionRoundRobin(protected, tail []*models.SongRequest, currentRound in
 }
 
 func assignSingerRound(req *models.SongRequest, minRound int, assignedRounds map[string]map[int]bool) {
-	norm := normalizeSingerName(req.SingerName)
-	if assignedRounds[norm] == nil {
-		assignedRounds[norm] = make(map[int]bool)
+	key := singerKey(req)
+	if assignedRounds[key] == nil {
+		assignedRounds[key] = make(map[int]bool)
 	}
 	r := minRound
-	for assignedRounds[norm][r] {
+	for assignedRounds[key][r] {
 		r++
 	}
 	req.Round = r
-	assignedRounds[norm][r] = true
+	assignedRounds[key][r] = true
 }

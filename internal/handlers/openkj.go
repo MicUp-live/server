@@ -544,26 +544,9 @@ func (h *OpenKJHandler) ClearRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	requests, err := h.Requests.ListRequestsByEvent(r.Context(), ev.ID)
-	if err != nil {
-		http.Error(w, "failed to list requests", http.StatusInternalServerError)
+	if _, err := h.getQueueService().ClearActiveRequests(r.Context(), ev.ID); err != nil {
+		http.Error(w, "failed to clear requests", http.StatusInternalServerError)
 		return
-	}
-
-	completed := models.StatusCompleted
-	for _, req := range requests {
-		if req.Status == models.StatusPending || req.Status == models.StatusAccepted || req.Status == models.StatusUpNext {
-			if _, _, err := h.getQueueService().UpdateEventRequest(r.Context(), queue.UpdateEventRequestCmd{
-				EventID:   ev.ID,
-				RequestID: req.ID,
-				Update: models.RequestUpdate{
-					Status: &completed,
-				},
-			}); err != nil {
-				http.Error(w, "failed to clear requests", http.StatusInternalServerError)
-				return
-			}
-		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

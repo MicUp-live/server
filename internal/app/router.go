@@ -120,6 +120,9 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	}
 	eventService := event.NewService(dependencies.Events, dependencies.Songbooks, dependencies.Requests, retentionDuration).WithAccess(songbookAccess)
 	queueService := queue.NewService(dependencies.Requests, dependencies.Events, []byte(cfg.AuthSecret))
+	if dependencies.CatalogReader != nil || dependencies.CatalogChanges != nil {
+		queueService.SongLookup = catalogService
+	}
 	queueService.PushSubs = dependencies.PushSubs
 	queueService.PushSender = dependencies.PushSender
 	pushHandler := handlers.NewPushHandler(queueService, dependencies.PushSender)

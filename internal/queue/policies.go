@@ -69,15 +69,33 @@ func (s *Service) ReplaceRequestSong(ctx context.Context, cmd ReplaceRequestSong
 		return nil, 0, fmt.Errorf("song title is required: %w", os.ErrInvalid)
 	}
 	songID := strings.TrimSpace(cmd.SongID)
+	songArtist := truncateUTF8(strings.TrimSpace(cmd.SongArtist), 150)
 	if cmd.IsWriteIn {
 		songID = ""
+	} else if s.SongLookup != nil {
+		event, evErr := s.Events.GetEvent(ctx, cmd.EventID)
+		if errors.Is(evErr, os.ErrNotExist) || event == nil {
+			return nil, 0, ErrEventNotFound
+		}
+		if evErr != nil {
+			return nil, 0, fmt.Errorf("load event for song replacement: %w", evErr)
+		}
+		catalogSong, lookupErr := s.resolveCatalogSong(ctx, event.SongbookID, songID)
+		if lookupErr != nil {
+			return nil, 0, lookupErr
+		}
+		if catalogSong != nil {
+			songID = catalogSong.ID
+			songTitle = truncateUTF8(strings.TrimSpace(catalogSong.Title), 150)
+			songArtist = truncateUTF8(strings.TrimSpace(catalogSong.Artist), 150)
+		}
 	}
 
 	updated, newVersion, err := s.Requests.ReplaceRequestSongAtomic(ctx, cmd.EventID, cmd.RequestID, store.SongReplacementUpdate{
 		SongID:     songID,
 		IsWriteIn:  cmd.IsWriteIn,
 		SongTitle:  songTitle,
-		SongArtist: truncateUTF8(strings.TrimSpace(cmd.SongArtist), 150),
+		SongArtist: songArtist,
 		KeyChange:  cmd.KeyChange,
 		Notes:      truncateUTF8(strings.TrimSpace(cmd.Notes), 300),
 	})

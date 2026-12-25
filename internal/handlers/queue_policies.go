@@ -101,6 +101,8 @@ func writeReplaceSongError(w http.ResponseWriter, err error) {
 		http.Error(w, "song replacement is disabled for this show", http.StatusForbidden)
 	case errors.Is(err, queue.ErrWriteInsDisabled):
 		http.Error(w, "write-in requests are not enabled for this show", http.StatusForbidden)
+	case errors.Is(err, queue.ErrCatalogSongRequired), errors.Is(err, queue.ErrCatalogSongNotFound):
+		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, queue.ErrRequestAlreadyCalled):
 		writeRequestAlreadyCalled(w, "Your song has already been called to stage and can no longer be changed here. Please ask the host.")
 	case errors.Is(err, store.ErrAdmissionConflict):

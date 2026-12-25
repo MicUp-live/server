@@ -367,6 +367,8 @@ func writeAdmissionPolicyError(w http.ResponseWriter, err error) bool {
 		http.Error(w, "this show has ended", http.StatusGone)
 	case errors.Is(err, queue.ErrWriteInsDisabled):
 		http.Error(w, "write-in requests are not enabled for this show", http.StatusForbidden)
+	case errors.Is(err, queue.ErrCatalogSongRequired), errors.Is(err, queue.ErrCatalogSongNotFound):
+		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, store.ErrAdmissionConflict):
 		http.Error(w, "queue changed; please retry", http.StatusConflict)
 	default:

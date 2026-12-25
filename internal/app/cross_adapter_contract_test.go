@@ -229,8 +229,22 @@ func setupCrossAdapterTestPostgres(t *testing.T) *crossAdapterHarness {
 // request submission, status changes (accepted, up_next, completed, cancelled), and conditional
 // polling across Host Session Auth, Developer-Key PAT, OpenKJ, Retained Compatibility, and Singer routes.
 // Reuses testdata/contracts canonical fixtures for public queue, poll 204, and status mutations.
+func seedCrossAdapterSong(t *testing.T, h *crossAdapterHarness, id, title, artist string) {
+	t.Helper()
+	if err := h.pgStore.PutCatalogChange(h.ctx, &models.CatalogChange{
+		SongbookID: h.songbookA.ID,
+		SongID:     id,
+		UpdatedAt:  time.Now().UTC(),
+		Song:       &models.Song{ID: id, SongbookID: h.songbookA.ID, Title: title, Artist: artist},
+	}); err != nil {
+		t.Fatalf("seed cross-adapter song %s: %v", id, err)
+	}
+}
+
 func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *testing.T) {
 	h := setupCrossAdapterTestPostgres(t)
+	seedCrossAdapterSong(t, h, "song_dreams", "Dreams", "Fleetwood Mac")
+	seedCrossAdapterSong(t, h, "song_valerie", "Valerie", "Amy Winehouse")
 
 	// Load canonical fixtures for shared expectations
 	var publicFixture struct {
@@ -275,6 +289,7 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 				"Content-Type": "application/json",
 			},
 			Body: json.RawMessage(`{
+				"song_id": "song_dreams",
 				"singer_name": "Alice Singer",
 				"song_title": "Dreams",
 				"song_artist": "Fleetwood Mac",
@@ -758,6 +773,7 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 				"Content-Type": "application/json",
 			},
 			Body: json.RawMessage(`{
+				"song_id": "song_valerie",
 				"singer_name": "Bob Singer",
 				"song_title": "Valerie",
 				"song_artist": "Amy Winehouse"
@@ -830,13 +846,14 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 	{
 		// Submit two singer requests
 		for i, name := range []string{"Charlie", "Diana"} {
+			seedCrossAdapterSong(t, h, fmt.Sprintf("batch_song_%d", i), fmt.Sprintf("Song %d", i), "Artist")
 			rec := executeContractRequest(t, h.router, contractRequestSpec{
 				Method: http.MethodPost,
 				Path:   "/api/v1/events/" + h.eventA.ID + "/requests",
 				Headers: map[string]string{
 					"Content-Type": "application/json",
 				},
-				Body: json.RawMessage(fmt.Sprintf(`{"singer_name": %q, "song_title": "Song %d", "song_artist": "Artist"}`, name, i)),
+				Body: json.RawMessage(fmt.Sprintf(`{"song_id": "batch_song_%d", "singer_name": %q, "song_title": "Song %d", "song_artist": "Artist"}`, i, name, i)),
 			})
 			if rec.Code != http.StatusCreated {
 				t.Fatalf("submit batch req %d status = %d", i, rec.Code)
@@ -858,10 +875,10 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 			t.Fatalf("clearrequests status = %d; want 200; body = %s", recClear.Code, recClear.Body.String())
 		}
 
-		// Both requests completed; QueueVersion advanced by 2 (to 11)
+		// Both requests archived atomically in one transaction (M5); QueueVersion advanced by 1 (to 10)
 		evAfter, _ := h.pgStore.GetEvent(h.ctx, h.eventA.ID)
-		if evAfter.QueueVersion != 11 {
-			t.Fatalf("event QueueVersion after clear = %d; want 11", evAfter.QueueVersion)
+		if evAfter.QueueVersion != 10 {
+			t.Fatalf("event QueueVersion after clear = %d; want 10", evAfter.QueueVersion)
 		}
 
 		// OpenKJ getrequests is empty
@@ -879,7 +896,7 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 			t.Fatalf("expected 0 openkj requests after clearrequests; got %d", len(openkjResp.Requests))
 		}
 
-		// OpenKJ serial is 11
+		// OpenKJ serial is 10
 		recSerial := executeContractRequest(t, h.router, contractRequestSpec{
 			Method: http.MethodGet,
 			Path:   "/api/v1/openkj/api.php?action=getserial&key=" + h.openkjKeyA,
@@ -888,8 +905,8 @@ func TestContract_CrossAdapter_SubmissionStatusAndLifecycle_PostgresRouter(t *te
 			Serial int64 `json:"serial"`
 		}
 		_ = json.Unmarshal(recSerial.Body.Bytes(), &serialResp)
-		if serialResp.Serial != 11 {
-			t.Fatalf("openkj serial = %d; want 11", serialResp.Serial)
+		if serialResp.Serial != 10 {
+			t.Fatalf("openkj serial = %d; want 10", serialResp.Serial)
 		}
 	}
 }
@@ -915,13 +932,14 @@ func TestContract_CrossAdapter_QueueOrderingAndReorder_PostgresRouter(t *testing
 	// 1. Submit 3 requests and transition them to accepted
 	reqIDs := make([]string, 3)
 	for i, name := range []string{"Singer One", "Singer Two", "Singer Three"} {
+		seedCrossAdapterSong(t, h, fmt.Sprintf("song_%d", i+1), fmt.Sprintf("Song %d", i+1), "Artist")
 		rec := executeContractRequest(t, h.router, contractRequestSpec{
 			Method: http.MethodPost,
 			Path:   "/api/v1/events/" + h.eventA.ID + "/requests",
 			Headers: map[string]string{
 				"Content-Type": "application/json",
 			},
-			Body: json.RawMessage(fmt.Sprintf(`{"singer_name": %q, "song_title": "Song %d", "song_artist": "Artist"}`, name, i+1)),
+			Body: json.RawMessage(fmt.Sprintf(`{"song_id": "song_%d", "singer_name": %q, "song_title": "Song %d", "song_artist": "Artist"}`, i+1, name, i+1)),
 		})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("submit %d status = %d", i, rec.Code)
@@ -1225,13 +1243,14 @@ func TestContract_CrossAdapter_EventAcceptingAndLifecycle_PostgresRouter(t *test
 
 	// Public Singer Submission SUCCEEDS again:
 	{
+		seedCrossAdapterSong(t, h, "song_resumed", "Resumed Song", "Artist")
 		rec := executeContractRequest(t, h.router, contractRequestSpec{
 			Method: http.MethodPost,
 			Path:   "/api/v1/events/" + h.eventA.ID + "/requests",
 			Headers: map[string]string{
 				"Content-Type": "application/json",
 			},
-			Body: json.RawMessage(`{"singer_name": "Eve", "song_title": "Resumed Song", "song_artist": "Artist"}`),
+			Body: json.RawMessage(`{"song_id": "song_resumed", "singer_name": "Eve", "song_title": "Resumed Song", "song_artist": "Artist"}`),
 		})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("singer submit after resume status = %d; want 201; body = %s", rec.Code, rec.Body.String())
@@ -1489,6 +1508,7 @@ func TestContract_CrossAdapter_CatalogOperations_PostgresRouter(t *testing.T) {
 // (reusing developer_scope_failures_403.json), OpenKJ credential validation, and method constraints.
 func TestContract_CrossAdapter_TenantIsolationAndAuthorization_PostgresRouter(t *testing.T) {
 	h := setupCrossAdapterTestPostgres(t)
+	seedCrossAdapterSong(t, h, "song_a", "Song A", "Artist A")
 
 	// Create request belonging to Event A
 	var reqA models.SongRequest
@@ -1499,7 +1519,7 @@ func TestContract_CrossAdapter_TenantIsolationAndAuthorization_PostgresRouter(t 
 			Headers: map[string]string{
 				"Content-Type": "application/json",
 			},
-			Body: json.RawMessage(`{"singer_name": "Alice", "song_title": "Song A", "song_artist": "Artist A"}`),
+			Body: json.RawMessage(`{"song_id": "song_a", "singer_name": "Alice", "song_title": "Song A", "song_artist": "Artist A"}`),
 		})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("setup req A status = %d", rec.Code)

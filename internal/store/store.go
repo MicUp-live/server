@@ -376,6 +376,10 @@ type RequestStore interface {
 	CancelRequestBySinger(ctx context.Context, eventID, requestID string) error
 	DeleteRequest(ctx context.Context, id string) error
 	DeleteEventRequestAtomic(ctx context.Context, eventID, requestID string) error
+	// ClearActiveRequests atomically archives all waiting (pending, accepted,
+	// up_next) requests in the event's current session without marking them
+	// completed, and advances queue_version when any rows changed.
+	ClearActiveRequests(ctx context.Context, eventID string) (int64, error)
 	ReorderRequests(ctx context.Context, eventID string, orderedIDs []string) error
 	UpdateRequestAndReorder(ctx context.Context, req *models.SongRequest, reorderIDs []string) error
 	UpdateRequestWithQueueVersion(ctx context.Context, req *models.SongRequest, expectedVersion int64) error

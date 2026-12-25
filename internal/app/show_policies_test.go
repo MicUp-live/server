@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -44,7 +45,22 @@ func createPolicyTestShow(t *testing.T, h *crossAdapterHarness) models.Event {
 
 func submitPolicyTestRequest(t *testing.T, h *crossAdapterHarness, eventID, singer, title, artist string) models.SongRequest {
 	t.Helper()
+	songID := "policy-song-" + strings.ToLower(strings.ReplaceAll(title, " ", "-"))
+	if err := h.pgStore.PutCatalogChange(h.ctx, &models.CatalogChange{
+		SongbookID: h.songbookA.ID,
+		SongID:     songID,
+		UpdatedAt:  time.Now().UTC(),
+		Song: &models.Song{
+			ID:         songID,
+			SongbookID: h.songbookA.ID,
+			Title:      title,
+			Artist:     artist,
+		},
+	}); err != nil {
+		t.Fatalf("seed policy song %s: %v", songID, err)
+	}
 	body, _ := json.Marshal(map[string]any{
+		"song_id":     songID,
 		"singer_name": singer,
 		"song_title":  title,
 		"song_artist": artist,
@@ -211,6 +227,19 @@ func TestRouterShowPolicies_SongReplacementAndAbsentDeferral(t *testing.T) {
 	r4 := submitPolicyTestRequest(t, h, ev.ID, "Dan", "Song Four", "Artist Four")
 	r5 := submitPolicyTestRequest(t, h, ev.ID, "Eve", "Song Five", "Artist Five")
 
+	if err := h.pgStore.PutCatalogChange(h.ctx, &models.CatalogChange{
+		SongbookID: h.songbookA.ID,
+		SongID:     "song-bohemian",
+		UpdatedAt:  time.Now().UTC(),
+		Song: &models.Song{
+			ID:         "song-bohemian",
+			SongbookID: h.songbookA.ID,
+			Title:      "Bohemian Rhapsody",
+			Artist:     "Queen",
+		},
+	}); err != nil {
+		t.Fatalf("seed swap song: %v", err)
+	}
 	swapBody, _ := json.Marshal(map[string]any{
 		"song_id":     "song-bohemian",
 		"song_title":  "Bohemian Rhapsody",

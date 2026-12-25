@@ -66,12 +66,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Progress (2026-12-11, R3): CloudFront function `api-origin-verify` copies the `origin-verify` secret from a KeyValueStore (seeded by `mise run secrets:push-origin-verify` from SSM; never in OpenTofu) into `X-Origin-Verify`; the API trusts `CloudFront-Viewer-Address` only on verified requests. `disable_execute_api_endpoint` stays `false`: CloudFront's API origin is the default `execute-api` hostname (no API custom domain), so disabling it would break the site; `ORIGIN_VERIFY_MODE=enforce` blocks direct calls instead. Split buckets: `auth`, `refresh` 30/min, `invite` (+ preview, accept), `join` 60/min, `request` per event + client, `kiosk-pin` 10/min per event; IPv6 per /64. Tests: `internal/app/origin_test.go` (separate viewers through one edge, forged header ignored, enforce 403, route wiring), `internal/config/origin_test.go`, `infra/functions/api-origin-verify.test.mjs`.
   - Remaining: after deploy, seed the secret and verify `origin_verified=true` with viewer `client_ip` values, then set `origin_verify_mode = "enforce"` (RUNBOOK "Origin verification").
 
-- [ ] **H5 — The write-in toggle can be bypassed, and catalog requests aren't validated (High)**
-  - Problem: only `is_write_in=true` is rejected when write-ins are off. `is_write_in:false` with any title/artist and any (or no) `song_id` is accepted, and `song_id` is never checked against the songbook. (Actual write-ins with `is_write_in:true` legitimately have no `song_id`.)
-  - Evidence: `internal/queue/service_helpers.go:56-85`.
-  - Impact: with auto-accept on, anyone with the join code can put arbitrary text on the venue TV and stage screen even when write-ins are disabled.
-  - Fix: for non-write-ins (`is_write_in:false`), resolve `song_id` against the published catalog plus overrides and take title/artist from the server copy. Document (and optionally warn in Show Settings) not to enable `auto_accept` and `allow_write_ins` at the same time.
-  - Verify: test that a fake or missing `song_id` with `is_write_in:false` returns 4xx, that a valid `song_id` stores the catalog title rather than the client's, and that genuine `is_write_in:true` requests still succeed when write-ins are enabled.
+- [x] **H5 — The write-in toggle can be bypassed, and catalog requests aren't validated (High)**
+  - Done (2026-12-24): Added `SongLookup` validation (`internal/queue/catalog_validation.go`) wired to `catalog.Service.GetSong` in `internal/app/router.go`. Non-write-in (`is_write_in:false`) submissions and pre-call song replacements now require a valid `song_id` in the show's songbook (published catalog + overrides) and overwrite title/artist from the authoritative server copy (`400` on missing/unknown `song_id`). Genuine `is_write_in:true` requests remain unaffected, and `ShowPolicyToggles.jsx` warns hosts not to pair `auto_accept` with `allow_write_ins`.
+  - Evidence: `TestRouterCatalogRequestValidation_H5_Postgres` (`internal/app/queue_validation_openkj_test.go`), `mise run check`.
 
 - [x] **H2 — Restarted or recurring shows carry previous nights' history into placement (High)**
   - Done (R4): a clearing restart archives waiting requests as `archived` (no `completed_at`) in 500-request batches and finalizes with a new `current_session_id` at `current_round = 1`. Requests record their admission session; `ListRequestsByEvent` (placement, turn counts, limits, live queue, history, OpenKJ) and the singer limit read only the current session. Non-clearing restart keeps the session. Evidence: `TestClearingRestartStartsFreshShowSession` (Round Robin, Fair Priority, FCFS with four prior-session songs: returning singer is turn 1, round 1, and stays ahead of a later newcomer), `TestSecondClearingRestartRotatesSessionAgain`, `TestNonClearingRestartKeepsSession`, `TestClearingRestartArchivesLongShowInBatches`, `TestArchiveRestartBatchFencesEachStatusGroup`.
@@ -124,12 +121,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Fix: issue an anonymous per-device singer ID (signed token) and key limits and fairness on it, keeping the name for display. Block singer deletes once a request is `up_next` or `completed`.
   - Verify: tests that a name variation from the same device still hits the limit and that a singer DELETE of a completed request returns 409/403.
 
-- [ ] **M5 — OpenKJ `clearRequests` marks unperformed requests as completed (Medium)**
-  - Problem: loops `UpdateEventRequest(status=completed)` over pending/accepted/up_next, one at a time, with no transaction or version.
-  - Evidence: `internal/handlers/openkj.go:533-545`.
-  - Impact: the same history pollution as H2, and a partial failure leaves half the queue cleared.
-  - Fix: mark them `cancelled`/`archived` in a single transaction.
-  - Verify: OpenKJ adapter test: after `clearRequests`, no new `completed` rows and an all-or-nothing outcome.
+- [x] **M5 — OpenKJ `clearRequests` marks unperformed requests as completed (Medium)**
+  - Done (2026-12-24): Replaced the per-row `completed` loop in `internal/handlers/openkj.go` (`ClearRequests`) with atomic single-transaction `ClearActiveRequests` (`internal/store/postgres/clear_requests.go`, `queue.Service.ClearActiveRequests`), archiving `pending`/`accepted`/`up_next` requests in the current session without setting `completed_at` and bumping `queue_version` in the same transaction.
+  - Evidence: `TestOpenKJClearRequests_ArchivesAtomicallyWithoutCompleted_M5_Postgres` (`internal/app/queue_validation_openkj_test.go`), `mise run check`.
 
 - [ ] **M6 — Import manifest size cap coverage (Medium)**
   - Progress (single-Lambda refactor): `CreateImportUpload` (`internal/handlers/songbook.go:383-386`) now rejects `size > catalog.MaxImportManifestBytes` (50 MiB) with HTTP `400`, and `fetchSourceManifest` (`internal/catalog/inline_executor.go:256-282`) bounds reads with `io.LimitReader(obj.Body, maxBytes+1)`, failing oversize jobs cleanly and deleting the S3 object. Evidence: `TestInlineExecutor_RunImport_OversizedManifestFailsJobAndDeletesObject` (`internal/catalog/inline_executor_test.go:373`).

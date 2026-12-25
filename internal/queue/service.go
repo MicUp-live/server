@@ -52,6 +52,7 @@ func truncateUTF8(s string, maxRunes int) string {
 type Service struct {
 	Requests   store.RequestStore
 	Events     store.EventStore
+	SongLookup SongLookup
 	PushSubs   store.PushSubscriptionStore
 	PushSender push.Sender
 	Secret     []byte
@@ -104,6 +105,15 @@ func (s *Service) submitRequestOnce(ctx context.Context, cmd SubmitRequestCmd) (
 	input, err := validateSubmitInput(cmd, event)
 	if err != nil {
 		return nil, err
+	}
+	if !input.isWriteIn {
+		if catalogSong, lookupErr := s.resolveCatalogSong(ctx, event.SongbookID, input.songID); lookupErr != nil {
+			return nil, lookupErr
+		} else if catalogSong != nil {
+			input.songID = catalogSong.ID
+			input.songTitle = truncateUTF8(strings.TrimSpace(catalogSong.Title), 150)
+			input.songArtist = truncateUTF8(strings.TrimSpace(catalogSong.Artist), 150)
+		}
 	}
 
 	existingReqs, err := s.Requests.ListRequestsByEvent(ctx, event.ID)

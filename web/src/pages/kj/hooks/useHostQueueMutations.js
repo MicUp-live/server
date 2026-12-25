@@ -1,10 +1,16 @@
 import { useState, useCallback, useRef } from 'preact/hooks'
 import { api } from '../../../api/client.js'
 import { showToast } from '../../../components/Toast.jsx'
+import {
+    advanceQueueVersionRef,
+    executeFencedMutation,
+    QUEUE_CONFLICT_MESSAGE,
+} from './hostQueueLocking.js'
 
 export function useHostQueueMutations({
     selectedEventId,
     currentEvent,
+    queueVersionRef = null,
     setRequests,
     setEvents,
     refreshQueue,
@@ -19,6 +25,16 @@ export function useHostQueueMutations({
     const [savingSettings, setSavingSettings] = useState(false)
     const [savingWeights, setSavingWeights] = useState(false)
     const deferringIdsRef = useRef(new Set())
+
+    const runFenced = useCallback((run) => executeFencedMutation({
+        run,
+        getQueueVersion: () => queueVersionRef?.current ?? null,
+        setQueueVersion: (next) => advanceQueueVersionRef(queueVersionRef, next),
+        onConflict: () => {
+            showToast(QUEUE_CONFLICT_MESSAGE, 'info')
+            refreshQueue?.(true)
+        },
+    }), [queueVersionRef, refreshQueue])
 
     const editRequestDetails = useCallback(async (targetRequest, updates) => {
         if (!targetRequest || !selectedEventId) return false
@@ -38,7 +54,7 @@ export function useHostQueueMutations({
         setEditingInProgress(true)
         try {
             const endpoint = `/events/${selectedEventId}/requests/${targetRequest.id}`
-            const payload = {
+            const basePayload = {
                 singer_name: singerName,
                 song_title: songTitle,
                 song_artist: songArtist || '',
@@ -46,40 +62,47 @@ export function useHostQueueMutations({
                 notes: (updates.notes || '').trim(),
             }
             if (updates.song_id !== undefined) {
-                payload.song_id = updates.song_id.trim()
+                basePayload.song_id = updates.song_id.trim()
             }
-            const updated = await api.patch(endpoint, payload)
+            const outcome = await runFenced(({ versionField, headers }) =>
+                api.patch(endpoint, { ...basePayload, ...versionField }, headers)
+            )
+            if (!outcome.ok) {
+                if (!outcome.conflict) showToast('Failed to update song request details', 'error')
+                return false
+            }
+            const updated = outcome.result
             setRequests(prev => prev.map(r => r.id === targetRequest.id ? updated : r))
             showToast(`Updated song request for ${updated.singer_name}`)
             refreshQueue?.(false)
             return true
-        } catch {
-            showToast('Failed to update song request details', 'error')
-            return false
         } finally {
             setEditingInProgress(false)
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const updateStatus = useCallback(async (request, newStatus, reasonOverride, extraFields = null) => {
         if (!selectedEventId) return
-        try {
-            const endpoint = `/events/${selectedEventId}/requests/${request.id}`
-            const payload = {
-                status: newStatus,
-                ...(reasonOverride ? { decline_reason: reasonOverride } : {}),
-                ...(extraFields || {}),
-            }
-            const updated = await api.patch(endpoint, payload)
-            setRequests(prev => prev.map(r => r.id === request.id ? updated : r))
-            const statusLabel = newStatus === 'up_next' ? 'Called to Stage' : newStatus.replace('_', ' ')
-            showToast(`Marked ${request.singer_name} as ${statusLabel}`)
-            refreshQueue?.(false)
-            return updated
-        } catch {
-            showToast('Failed to update request status', 'error')
+        const endpoint = `/events/${selectedEventId}/requests/${request.id}`
+        const basePayload = {
+            status: newStatus,
+            ...(reasonOverride ? { decline_reason: reasonOverride } : {}),
+            ...(extraFields || {}),
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+        const outcome = await runFenced(({ versionField, headers }) =>
+            api.patch(endpoint, { ...basePayload, ...versionField }, headers)
+        )
+        if (!outcome.ok) {
+            if (!outcome.conflict) showToast('Failed to update request status', 'error')
+            return
+        }
+        const updated = outcome.result
+        setRequests(prev => prev.map(r => r.id === request.id ? updated : r))
+        const statusLabel = newStatus === 'up_next' ? 'Called to Stage' : newStatus.replace('_', ' ')
+        showToast(`Marked ${request.singer_name} as ${statusLabel}`)
+        refreshQueue?.(false)
+        return updated
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const confirmDecline = useCallback(async (targetRequest, reason) => {
         if (!targetRequest || !selectedEventId) return false
@@ -91,18 +114,22 @@ export function useHostQueueMutations({
         setDecliningInProgress(true)
         try {
             const endpoint = `/events/${selectedEventId}/requests/${targetRequest.id}`
-            const updated = await api.patch(endpoint, { status: 'rejected', decline_reason: cleanReason })
+            const outcome = await runFenced(({ versionField, headers }) =>
+                api.patch(endpoint, { status: 'rejected', decline_reason: cleanReason, ...versionField }, headers)
+            )
+            if (!outcome.ok) {
+                if (!outcome.conflict) showToast('Failed to decline request', 'error')
+                return false
+            }
+            const updated = outcome.result
             setRequests(prev => prev.map(r => r.id === targetRequest.id ? updated : r))
             showToast(`Declined request from ${targetRequest.singer_name}`)
             refreshQueue?.(false)
             return true
-        } catch {
-            showToast('Failed to decline request', 'error')
-            return false
         } finally {
             setDecliningInProgress(false)
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const deleteRequest = useCallback(async (request) => {
         if (!selectedEventId) return
@@ -110,32 +137,40 @@ export function useHostQueueMutations({
         try {
             const endpoint = `/events/${selectedEventId}/requests/${request.id}`
             await api.delete(endpoint)
+            if (Number.isInteger(queueVersionRef?.current)) {
+                advanceQueueVersionRef(queueVersionRef, queueVersionRef.current + 1)
+            }
             setRequests(prev => prev.filter(r => r.id !== request.id))
             showToast('Request removed')
             refreshQueue?.(false)
         } catch {
             showToast('Failed to delete request', 'error')
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+    }, [selectedEventId, queueVersionRef, setRequests, refreshQueue])
 
     const deferRequest = useCallback(async (request) => {
         if (!selectedEventId || !request || deferringIdsRef.current.has(request.id)) return
         deferringIdsRef.current.add(request.id)
         try {
-            const headers = typeof crypto !== 'undefined' && crypto.randomUUID
-                ? { 'Idempotency-Key': crypto.randomUUID() }
-                : undefined
-            const updated = await api.post(`/events/${selectedEventId}/requests/${request.id}/defer`, {}, headers)
+            const outcome = await runFenced(({ versionField, headers }) =>
+                api.post(`/events/${selectedEventId}/requests/${request.id}/defer`, { ...versionField }, headers)
+            )
+            if (!outcome.ok) {
+                if (!outcome.conflict) {
+                    const err = outcome.error
+                    showToast(err?.data?.message || err?.message || 'Failed to defer request', 'error')
+                }
+                return
+            }
+            const updated = outcome.result
             setRequests(prev => prev.map(r => r.id === request.id ? { ...r, ...updated } : r))
             showToast(`Deferred ${request.singer_name} down 3 spots`)
             refreshQueue?.(true)
             return updated
-        } catch (err) {
-            showToast(err?.data?.message || err?.message || 'Failed to defer request', 'error')
         } finally {
             deferringIdsRef.current.delete(request.id)
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const moveRequest = useCallback(async (index, direction, group = null, activeRequests = []) => {
         if (!selectedEventId) return
@@ -158,42 +193,49 @@ export function useHostQueueMutations({
         activeList[targetIndex] = temp
 
         const orderedIds = activeList.map(r => r.id)
-        try {
-            const endpoint = `/events/${selectedEventId}/requests/reorder`
-            await api.post(endpoint, { order: orderedIds })
-            // Re-rank locally
-            activeList.forEach((req, idx) => {
-                req.rank = idx + 1
-            })
-            setRequests(prev => {
-                const map = new Map(activeList.map(r => [r.id, r]))
-                return prev.map(r => map.get(r.id) || r).sort((a, b) => {
-                    const rA = a.round || 1
-                    const rB = b.round || 1
-                    if (rA !== rB) return rA - rB
-                    return (a.rank || 0) - (b.rank || 0)
-                })
-            })
-            showToast('Queue reordered')
-            refreshQueue?.(false)
-        } catch {
-            showToast('Failed to reorder queue', 'error')
-            refreshQueue?.(true)
+        const endpoint = `/events/${selectedEventId}/requests/reorder`
+        const outcome = await runFenced(({ versionField, headers }) =>
+            api.post(endpoint, { order: orderedIds, ...versionField }, headers)
+        )
+        if (!outcome.ok) {
+            if (!outcome.conflict) {
+                showToast('Failed to reorder queue', 'error')
+                refreshQueue?.(true)
+            }
+            return
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+        // Re-rank locally
+        activeList.forEach((req, idx) => {
+            req.rank = idx + 1
+        })
+        setRequests(prev => {
+            const map = new Map(activeList.map(r => [r.id, r]))
+            return prev.map(r => map.get(r.id) || r).sort((a, b) => {
+                const rA = a.round || 1
+                const rB = b.round || 1
+                if (rA !== rB) return rA - rB
+                return (a.rank || 0) - (b.rank || 0)
+            })
+        })
+        showToast('Queue reordered')
+        refreshQueue?.(false)
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const updateRequestRound = useCallback(async (request, newRound) => {
         if (!selectedEventId || !request) return
-        try {
-            const endpoint = `/events/${selectedEventId}/requests/${request.id}`
-            const updated = await api.patch(endpoint, { round: newRound })
-            setRequests(prev => prev.map(r => r.id === request.id ? { ...r, ...updated, round: newRound } : r))
-            showToast(`Moved ${request.singer_name} to Round ${newRound}`)
-            refreshQueue?.(false)
-        } catch {
-            showToast('Failed to change request round', 'error')
+        const endpoint = `/events/${selectedEventId}/requests/${request.id}`
+        const outcome = await runFenced(({ versionField, headers }) =>
+            api.patch(endpoint, { round: newRound, ...versionField }, headers)
+        )
+        if (!outcome.ok) {
+            if (!outcome.conflict) showToast('Failed to change request round', 'error')
+            return
         }
-    }, [selectedEventId, setRequests, refreshQueue])
+        const updated = outcome.result
+        setRequests(prev => prev.map(r => r.id === request.id ? { ...r, ...updated, round: newRound } : r))
+        showToast(`Moved ${request.singer_name} to Round ${newRound}`)
+        refreshQueue?.(false)
+    }, [selectedEventId, setRequests, refreshQueue, runFenced])
 
     const updateEventStatus = useCallback(async (newStatus) => {
         if (!currentEvent) return false

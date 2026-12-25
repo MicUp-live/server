@@ -41,6 +41,11 @@ export function ShowPolicyToggles({ settingsForm, setSettingsForm }) {
                             {settingsForm.allow_write_ins
                                 ? 'Enabled: Singers can request songs not in your catalog by typing an Artist & Title.'
                                 : 'Disabled: Singers can only request tracks from your imported songbook.'}
+                            {settingsForm.allow_write_ins && settingsForm.auto_accept && (
+                                <span role="note">
+                                    {' '}Tip: Avoid pairing Auto-Accept with Write-Ins—unreviewed custom text goes straight onto the stage screen.
+                                </span>
+                            )}
                         </div>
                     </div>
                 </label>

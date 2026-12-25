@@ -260,6 +260,13 @@ func (f *openkjFaultStore) UpdateRequest(ctx context.Context, req *models.SongRe
 	return f.Store.UpdateRequest(ctx, req)
 }
 
+func (f *openkjFaultStore) ClearActiveRequests(ctx context.Context, eventID string) (int64, error) {
+	if f.updateReqErr != nil {
+		return 0, f.updateReqErr
+	}
+	return f.Store.ClearActiveRequests(ctx, eventID)
+}
+
 func (f *openkjFaultStore) PutCatalogChange(ctx context.Context, ch *models.CatalogChange) error {
 	if f.putCatalogErr != nil {
 		return f.putCatalogErr

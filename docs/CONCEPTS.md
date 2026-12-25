@@ -75,7 +75,9 @@ transitions merely because a value appears in the enum.
 Keep these policies separate:
 
 - **Intake:** whether requests are accepted now, cooldown, per-singer limits,
-  and whether a submission needs host review.
+  and whether a submission needs host review. Hosts are advised not to pair
+  `auto_accept` with `allow_write_ins`, because unreviewed write-in text appears
+  directly on the stage screen.
 - **Rotation:** round robin stacks a singer's requests into rounds; fair priority
   uses singer turns and completed history; first-come-first-served orders arrivals.
   Preserve supported `manual` compatibility behavior too.

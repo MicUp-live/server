@@ -54,11 +54,12 @@ type CodeResolutionResult struct {
 
 // Service manages event creation, settings updates, lifecycle transitions, and queue retention.
 type Service struct {
-	Events         store.EventStore
-	Songbooks      store.SongbookStore
-	Requests       store.RequestStore
-	Access         store.SongbookAccessStore
-	QueueRetention time.Duration
+	Events            store.EventStore
+	Songbooks         store.SongbookStore
+	Requests          store.RequestStore
+	Access            store.SongbookAccessStore
+	QueueRetention    time.Duration
+	JoinCodeGenerator func() string
 }
 
 // NewService constructs an event lifecycle service.
@@ -98,9 +99,10 @@ func (s *Service) CreateEvent(ctx context.Context, ownerID string, req models.Ev
 		return nil, err
 	}
 
-	joinCode := strings.ToUpper(strings.TrimSpace(req.JoinCode))
-	if joinCode == "" {
-		joinCode = GenerateJoinCode()
+	explicitJoinCode := strings.ToUpper(strings.TrimSpace(req.JoinCode))
+	autoJoinCode := explicitJoinCode == ""
+	if !autoJoinCode && !isValidJoinCode(explicitJoinCode) {
+		return nil, fmt.Errorf("join code must be 1 to 16 letters or digits: %w", os.ErrInvalid)
 	}
 
 	pin := strings.TrimSpace(req.KioskPIN)
@@ -116,36 +118,57 @@ func (s *Service) CreateEvent(ctx context.Context, ownerID string, req models.Ev
 	allowWriteIns := boolOrDefault(req.AllowWriteIns, false)
 	allowSongReplacement := boolOrDefault(req.AllowSongReplacement, true)
 
-	eventID := uuid.NewString()
-	event := &models.Event{
-		ID:                   eventID,
-		OwnerID:              ownerID,
-		SongbookID:           req.SongbookID,
-		Name:                 name,
-		VenueName:            strings.TrimSpace(req.VenueName),
-		JoinCode:             joinCode,
-		Status:               models.EventStatusActive,
-		QueueVersion:         1,
-		AllowKeyChange:       allowKeyChange,
-		AllowWriteIns:        allowWriteIns,
-		AllowSongReplacement: allowSongReplacement,
-		RotationMode:         rotationMode,
-		CurrentRound:         1,
-		TipURL:               strings.TrimSpace(req.TipURL),
-		Announcement:         strings.TrimSpace(req.Announcement),
-		SubmissionDelay:      submissionDelay,
-		MaxActivePerSinger:   maxActive,
-		AutoAccept:           autoAccept,
-		Recurring:            req.Recurring,
-		KioskPIN:             pin,
-		OpenKJKey:            models.GenerateOpenKJKey(eventID),
-		CreatedAt:            time.Now().UTC(),
+	genJoinCode := s.JoinCodeGenerator
+	if genJoinCode == nil {
+		genJoinCode = GenerateJoinCode
+	}
+	maxAttempts := 1
+	if autoJoinCode {
+		maxAttempts = 5
 	}
 
-	if err := s.Events.CreateEvent(fencedCtx, event); err != nil {
-		return nil, err
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		joinCode := explicitJoinCode
+		if autoJoinCode {
+			joinCode = strings.ToUpper(strings.TrimSpace(genJoinCode()))
+		}
+		eventID := uuid.NewString()
+		event := &models.Event{
+			ID:                   eventID,
+			OwnerID:              ownerID,
+			SongbookID:           req.SongbookID,
+			Name:                 name,
+			VenueName:            strings.TrimSpace(req.VenueName),
+			JoinCode:             joinCode,
+			Status:               models.EventStatusActive,
+			QueueVersion:         1,
+			AllowKeyChange:       allowKeyChange,
+			AllowWriteIns:        allowWriteIns,
+			AllowSongReplacement: allowSongReplacement,
+			RotationMode:         rotationMode,
+			CurrentRound:         1,
+			TipURL:               strings.TrimSpace(req.TipURL),
+			Announcement:         strings.TrimSpace(req.Announcement),
+			SubmissionDelay:      submissionDelay,
+			MaxActivePerSinger:   maxActive,
+			AutoAccept:           autoAccept,
+			Recurring:            req.Recurring,
+			KioskPIN:             pin,
+			OpenKJKey:            models.GenerateOpenKJKey(eventID),
+			CreatedAt:            time.Now().UTC(),
+		}
+
+		err := s.Events.CreateEvent(fencedCtx, event)
+		if err == nil {
+			return event, nil
+		}
+		lastErr = err
+		if !autoJoinCode || !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
 	}
-	return event, nil
+	return nil, lastErr
 }
 
 // ListEvents lists events owned by the host or all events.

@@ -196,7 +196,7 @@ func TestEventService_Lifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error creating event: %v", err)
 	}
-	if ev.Status != models.EventStatusActive || ev.QueueVersion != 1 || ev.JoinCode == "" || len(ev.KioskPIN) != 4 {
+	if ev.Status != models.EventStatusActive || ev.QueueVersion != 1 || len(ev.JoinCode) != 5 || len(ev.KioskPIN) != 4 {
 		t.Fatalf("unexpected created event: %+v", ev)
 	}
 
@@ -657,5 +657,71 @@ func TestEventService_UpdateShowDetailsAndValidation(t *testing.T) {
 		if _, err := svc.UpdateEvent(ctx, ev.ID, models.EventUpdate{JoinCode: &c}); !errors.Is(err, os.ErrInvalid) {
 			t.Fatalf("expected os.ErrInvalid for join_code %q, got %v", badCode, err)
 		}
+	}
+}
+
+type uniqueJoinCodeEventStore struct {
+	*fakeEventStore
+	createAttempts int
+}
+
+func (s *uniqueJoinCodeEventStore) CreateEvent(ctx context.Context, ev *models.Event) error {
+	s.createAttempts++
+	for _, existing := range s.events {
+		if existing.JoinCode == ev.JoinCode {
+			return os.ErrExist
+		}
+	}
+	return s.fakeEventStore.CreateEvent(ctx, ev)
+}
+
+func TestEventService_CreateEventRetriesGeneratedJoinCodeCollision(t *testing.T) {
+	evStore := &uniqueJoinCodeEventStore{fakeEventStore: newFakeEventStore()}
+	sbStore := &fakeSongbookStore{books: map[string]*models.Songbook{
+		"sb-1": {ID: "sb-1", OwnerID: "user-1", Name: "Host Book"},
+	}}
+	svc := NewService(evStore, sbStore, nil, 7*24*time.Hour)
+	ctx := context.Background()
+
+	// Seed an existing event holding "TAKEN".
+	if _, err := svc.CreateEvent(ctx, "user-1", models.EventCreate{
+		SongbookID: "sb-1",
+		Name:       "First Show",
+		JoinCode:   "TAKEN",
+	}); err != nil {
+		t.Fatalf("seed first event: %v", err)
+	}
+
+	// Auto-generated join code collides twice on "TAKEN", then succeeds on attempt 3 with "FRESH".
+	codes := []string{"TAKEN", "TAKEN", "FRESH"}
+	idx := 0
+	svc.JoinCodeGenerator = func() string {
+		code := codes[idx]
+		idx++
+		return code
+	}
+	evStore.createAttempts = 0
+	ev, err := svc.CreateEvent(ctx, "user-1", models.EventCreate{
+		SongbookID: "sb-1",
+		Name:       "Second Show",
+	})
+	if err != nil {
+		t.Fatalf("expected collision retry to succeed, got err=%v", err)
+	}
+	if ev.JoinCode != "FRESH" || evStore.createAttempts != 3 {
+		t.Fatalf("got joinCode=%q attempts=%d; want FRESH, 3", ev.JoinCode, evStore.createAttempts)
+	}
+
+	// Explicit duplicate join code does NOT retry and returns os.ErrExist immediately.
+	evStore.createAttempts = 0
+	if _, err := svc.CreateEvent(ctx, "user-1", models.EventCreate{
+		SongbookID: "sb-1",
+		Name:       "Duplicate Custom",
+		JoinCode:   "TAKEN",
+	}); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected os.ErrExist for explicit duplicate join code, got %v", err)
+	}
+	if evStore.createAttempts != 1 {
+		t.Fatalf("explicit duplicate join code attempts = %d; want 1", evStore.createAttempts)
 	}
 }

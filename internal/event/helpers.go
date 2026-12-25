@@ -13,10 +13,10 @@ import (
 
 const maxEventURLBytes = 2048
 
-// GenerateJoinCode generates a random 4-letter join code excluding confusing characters.
+// GenerateJoinCode generates a random 5-letter join code excluding confusing characters.
 func GenerateJoinCode() string {
 	const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ" // Exclude I, O to avoid confusion
-	bytes := make([]byte, 4)
+	bytes := make([]byte, 5)
 	if _, err := rand.Read(bytes); err != nil {
 		panic(fmt.Errorf("generate join code: crypto/rand failed: %w", err))
 	}

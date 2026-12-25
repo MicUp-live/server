@@ -4,6 +4,7 @@ import { Spinner } from '../../components/Spinner.jsx'
 import { showToast } from '../../components/Toast.jsx'
 import { useQueuePolling } from '../../hooks/useQueuePolling.js'
 import { useHostQueueMutations } from './hooks/useHostQueueMutations.js'
+import { advanceQueueVersionRef } from './hooks/hostQueueLocking.js'
 import { useEventCatalogVersions } from './hooks/useEventCatalogVersions.js'
 import { useDirectQueueHandoff } from './hooks/useStartShowHandoff.js'
 import { QueueHeader } from './components/QueueHeader.jsx'
@@ -138,12 +139,16 @@ function SelectedShowQueue({
     const [weightsModal, setWeightsModal] = useState({ open: false, singer: '' })
 
     const previousReqIds = useRef(null)
+    const queueVersionRef = useRef(null)
 
     const currentRound = currentEvent?.current_round || 1
     const requests = queue ?? EMPTY_REQUESTS
 
     const handleQueueData = useCallback((data) => {
         if (!data) return
+        if (Number.isInteger(data.queue_version)) {
+            advanceQueueVersionRef(queueVersionRef, data.queue_version)
+        }
         if (Number.isInteger(data.current_round)) {
             setEvents(prev => prev.map(e => (e.id === selectedEventId && e.current_round !== data.current_round) ? { ...e, current_round: data.current_round } : e))
         }
@@ -173,6 +178,7 @@ function SelectedShowQueue({
     const mutations = useHostQueueMutations({
         selectedEventId,
         currentEvent,
+        queueVersionRef,
         setRequests,
         setEvents,
         refreshQueue,

@@ -104,12 +104,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Fix: add a scheduled batched sweeper (`DELETE … WHERE expires_at < now()`, sized for DSQL limits). Make join codes unique only among non-ended events, or free them on end. Retry generated codes and use 5-6 characters.
   - Verify: sweeper test (expired rows removed, live rows kept). Test that a forced join-code collision retries and succeeds.
 
-- [ ] **M2 — Host dashboard mutations don't use optimistic locking (Medium)**
-  - Problem: host PATCH and reorder calls omit `expected_queue_version`, so the server takes the unfenced path. Reorder posts the client's full, possibly stale, order and ranks are reassigned by index. Requests missing from the list keep old ranks that can collide.
-  - Evidence: `web/src/pages/kj/hooks/useHostQueueMutations.js:52,72,93,161,190`, `internal/store/postgres/requests.go:323-327`, `internal/store/postgres/idempotency.go:84`.
-  - Impact: co-host, Player, OpenKJ, or a double-click can silently undo each other or misorder the stage.
-  - Fix: send `expected_queue_version` from the last poll plus an `Idempotency-Key`. On 409, refetch and reapply.
-  - Verify: frontend tests that the version and key are sent and 409 is handled. A server test that a stale reorder returns 409.
+- [x] **M2 — Host dashboard mutations don't use optimistic locking (Medium)**
+  - Done (2026-12-24): Added `web/src/pages/kj/hooks/hostQueueLocking.js` (`executeFencedMutation`) and wired `expected_queue_version` (from `queueVersionRef` in `LiveQueue.jsx`) plus `Idempotency-Key` across all host queue `PATCH`, `POST .../reorder`, and `POST .../defer` calls in `useHostQueueMutations.js`. Chained mutations advance the local version on success; `409 queue_version_conflict` updates the local version, triggers a full queue refresh, and notifies the host without clobbering concurrent changes.
+  - Evidence: `web/src/pages/kj/hooks/hostQueueLocking.test.js` (version + idempotency headers, chained version advance, `409` conflict handling), existing server stale-reorder/PATCH `409` tests in `internal/app/queue_contract_test.go`, `mise run check`, `mise run web:build`.
 
 - [ ] **M3 — Account-security gaps (Medium)**
   - Problem: `PATCH /auth/me` changes email and password with no current-password check and doesn't rotate `auth_epoch`, so other sessions and 30-day refresh tokens survive. Developer keys and passkeys survive a password reset. Email is claimable without verification (password or passkey registration), which allows pre-account hijacking.

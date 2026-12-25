@@ -11,7 +11,7 @@ import {
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 describe('hostQueueLocking (M2 optimistic concurrency)', () => {
-    it('generates valid RFC 4122 v4 UUIDs with randomUUID, getRandomValues, and fallback', () => {
+    it('generates valid RFC 4122 v4 UUIDs via randomUUID or getRandomValues and omits header without Web Crypto', () => {
         assert.match(generateIdempotencyKey(), UUID_V4_RE)
         const noRandomUUID = {
             getRandomValues(arr) {
@@ -20,7 +20,8 @@ describe('hostQueueLocking (M2 optimistic concurrency)', () => {
             },
         }
         assert.match(generateIdempotencyKey(noRandomUUID), UUID_V4_RE)
-        assert.match(generateIdempotencyKey(null), UUID_V4_RE)
+        assert.equal(generateIdempotencyKey(null), '')
+        assert.equal(buildFencedMutationOptions(1, () => '').headers, undefined)
     })
 
     it('sends expected_queue_version and Idempotency-Key and advances version monotonically', async () => {

@@ -204,6 +204,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
         enabled: !!queueEndpoint,
         interval: 6000,
         stopOn404: true,
+        useSince: false,
         onData: handleQueueData,
     })
 

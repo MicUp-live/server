@@ -93,6 +93,7 @@ export function Kiosk({ id, code }) {
         enabled: !!event?.id,
         interval: 6000,
         stopOn404: true,
+        useSince: false,
         onData: (data) => {
             if (!data) return
             setEvent(prev => mergeEventQueueUpdate(prev, data))

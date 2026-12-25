@@ -170,9 +170,15 @@ different identity/payload is rejected. Replay records have a bounded lifetime
 
 Host queue responses retain `{requests, queue_version}`; reorder input retains
 `{order: [...]}`. Conditional polling retains its specified 200/204 behavior,
-empty 204 body, and `X-Queue-Version`. Public and host projections are distinct.
-Browser CORS must allow required mutation headers and expose the version header;
-HTTP success alone is insufficient if the browser cannot read it.
+empty 204 body, and `X-Queue-Version` (with `Cache-Control: no-store` whenever
+`since` is supplied). Public queue polling without `since` (`GET /api/v1/events/{id}/queue`)
+emits `Cache-Control: public, max-age=2, s-maxage=3` and an `ETag` supporting
+`If-None-Match` (`304 Not Modified`) so CloudFront collapses concurrent venue
+viewers onto a single edge cache entry (keyed by `Origin` and `since`, never
+forwarding cookies or `Authorization`). Public and host projections are distinct.
+Browser CORS must allow required mutation and conditional headers (`If-None-Match`)
+and expose `X-Queue-Version` and `ETag`; HTTP success alone is insufficient if
+the browser cannot read them.
 
 **Acceptance:** first success, unchanged poll, stale write, ambiguous-response
 retry, changed-payload/tenant reuse, expiry, repeated delete, and compatibility

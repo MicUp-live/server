@@ -220,6 +220,8 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
         endpoint,
         enabled: isOpen && !!endpoint,
         interval: 5000,
+        useSince: false,
+        initialBypassCache: true,
         onData: handleQueueData,
         onError: () => {
             setError('Could not refresh live queue')
@@ -300,14 +302,14 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
                 // A queue-state toast may still name the old song; replace it.
                 dismissToast(TOAST_KEYS.queueState)
                 showToast(`Updated your song to "${updated.song_title}"`, 'success', { key: TOAST_KEYS.singerAction })
-                refreshQueue()
+                refreshQueue(true, { bypassCache: true })
             }
             return { ok: true, request: updated }
         } catch (err) {
             const msg = err?.data?.message || err?.data?.detail || err?.message || 'Could not change song'
             if (activeTargetKeyRef.current === originatingKey) {
                 showToast(msg, 'error', { key: TOAST_KEYS.singerAction })
-                refreshQueue()
+                refreshQueue(true, { bypassCache: true })
             }
             return { ok: false, error: msg }
         }
@@ -328,7 +330,7 @@ export function useSingerQueue({ songbookId, eventId, eventStatus, allowSongRepl
                 dismissToast(TOAST_KEYS.queueState)
                 showToast('Request cancelled', 'success', { key: TOAST_KEYS.singerAction })
                 setMyRequests(nextOriginating)
-                refreshQueue()
+                refreshQueue(true, { bypassCache: true })
             }
         } catch {
             if (activeTargetKeyRef.current === originatingKey) {

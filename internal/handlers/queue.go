@@ -134,49 +134,48 @@ func (h *QueueHandler) GetEventPublicQueue(w http.ResponseWriter, r *http.Reques
 	id := r.PathValue("id")
 	event, err := h.resolveEvent(r, id)
 	if err != nil {
+		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "event not found", http.StatusNotFound)
 		return
 	}
 
-	if h.queueUnchanged(r, event) {
-		w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
-		w.WriteHeader(http.StatusNoContent)
-		return
+	hasSince := strings.TrimSpace(r.URL.Query().Get("since")) != ""
+	etag := ""
+	if hasSince {
+		if h.queueUnchanged(r, event) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	} else {
+		etag = publicQueueETag(event)
+		ifNoneMatch := strings.Join(r.Header.Values("If-None-Match"), ",")
+		if ifNoneMatchMatches(ifNoneMatch, etag) {
+			w.Header().Set("Cache-Control", publicQueueCacheControl)
+			w.Header().Set("ETag", etag)
+			w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
 	}
 
 	items, err := h.getQueueService().GetPublicQueue(r.Context(), event)
 	if err != nil {
+		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "failed to list queue", http.StatusInternalServerError)
 		return
 	}
 
-	currentRound := event.CurrentRound
-	if currentRound <= 0 {
-		currentRound = 1
+	if hasSince {
+		w.Header().Set("Cache-Control", "no-store")
+	} else {
+		w.Header().Set("Cache-Control", publicQueueCacheControl)
+		w.Header().Set("ETag", etag)
 	}
-
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Queue-Version", strconv.FormatInt(event.QueueVersion, 10))
-	payload := map[string]interface{}{
-		"event_id":         event.ID,
-		"event_name":       event.Name,
-		"venue_name":       event.VenueName,
-		"join_code":        event.JoinCode,
-		"event_status":     event.Status,
-		"songbook_id":      event.SongbookID,
-		"tip_url":          event.TipURL,
-		"announcement":     event.Announcement,
-		"rotation_mode":    event.RotationMode,
-		"auto_accept":      event.AutoAccept,
-		"submission_delay": event.SubmissionDelay,
-		"current_round":    currentRound,
-		"queue_version":    event.QueueVersion,
-		"queue":            items,
-	}
-	if event.AllowSongReplacement {
-		payload["allow_song_replacement"] = true
-	}
-	_ = json.NewEncoder(w).Encode(payload)
+	_ = json.NewEncoder(w).Encode(buildPublicQueuePayload(event, items))
 }
 
 // ListEventRequests returns all requests for an event to the host.

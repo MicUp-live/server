@@ -17,6 +17,8 @@ export class QueuePollingController {
         this.onResponse = options.onResponse || null
         this.trackVisibility = options.trackVisibility !== false
         this.stopOn404 = options.stopOn404 !== false
+        this.useSince = options.useSince !== false
+        this.initialBypassCache = Boolean(options.initialBypassCache)
 
         this.queueVersion = null
         this.currentDelay = this.interval
@@ -26,6 +28,7 @@ export class QueuePollingController {
         this.isPolling = false
         this._generation = 0
         this._pendingRefresh = null
+        this._bypassNextCache = false
 
         this._onVisibilityChange = () => {
             const isHidden = typeof document !== 'undefined' ? document.hidden : false
@@ -49,15 +52,20 @@ export class QueuePollingController {
         }
     }
 
-    start() {
+    start(options = {}) {
         if (this.isDestroyed) return
         this.isActive = true
         this.currentDelay = this.interval
+        const bypassCache = Boolean(options.bypassCache ?? this.initialBypassCache)
         if (this.isPolling) {
             this._pendingRefresh = {
                 fullSync: Boolean(this._pendingRefresh?.fullSync),
+                bypassCache: Boolean(this._pendingRefresh?.bypassCache || bypassCache),
             }
             return
+        }
+        if (bypassCache) {
+            this._bypassNextCache = true
         }
         return this.poll()
     }
@@ -66,13 +74,14 @@ export class QueuePollingController {
         this.isActive = false
         this._generation++
         this._pendingRefresh = null
+        this._bypassNextCache = false
         if (this.timer) {
             clearTimeout(this.timer)
             this.timer = null
         }
     }
 
-    refresh(fullSync = true) {
+    refresh(fullSync = true, options = {}) {
         if (this.isDestroyed) return
         this.isActive = true
         if (this.timer) {
@@ -84,11 +93,16 @@ export class QueuePollingController {
             this.queueVersion = null
         }
         this.currentDelay = this.interval
+        const bypassCache = Boolean(options.bypassCache)
         if (this.isPolling) {
             this._pendingRefresh = {
                 fullSync: Boolean(this._pendingRefresh?.fullSync || fullSync),
+                bypassCache: Boolean(this._pendingRefresh?.bypassCache || bypassCache),
             }
             return
+        }
+        if (bypassCache) {
+            this._bypassNextCache = true
         }
         return this.poll()
     }
@@ -107,11 +121,15 @@ export class QueuePollingController {
         return !(this.trackVisibility && typeof document !== 'undefined' && document.hidden)
     }
 
-    _buildPollUrl() {
+    _buildPollUrl(bypassCache = false) {
+        const separator = this.endpoint.includes('?') ? '&' : '?'
+        if (!this.useSince) {
+            // ?since=-1 bypasses both browser max-age and CloudFront s-maxage (origin responds no-store).
+            return bypassCache ? `${this.endpoint}${separator}since=-1` : this.endpoint
+        }
         if (this.queueVersion === null) {
             return this.endpoint
         }
-        const separator = this.endpoint.includes('?') ? '&' : '?'
         return `${this.endpoint}${separator}since=${encodeURIComponent(this.queueVersion)}`
     }
 
@@ -123,7 +141,12 @@ export class QueuePollingController {
         this.currentDelay = this.interval
         this.onResponse?.(data)
         if (!data) return
-        if (Number.isInteger(data.queue_version)) {
+        const hasVersion = Number.isInteger(data.queue_version)
+        // Guard against duplicate or out-of-order lower versions across edge PoPs.
+        if (!this.useSince && hasVersion && this.queueVersion !== null && data.queue_version <= this.queueVersion) {
+            return
+        }
+        if (hasVersion) {
             this.queueVersion = data.queue_version
         }
         this.onData?.(data)
@@ -152,6 +175,9 @@ export class QueuePollingController {
             if (pending.fullSync) {
                 this.queueVersion = null
             }
+            if (pending.bypassCache) {
+                this._bypassNextCache = true
+            }
             void this.poll()
             if (!this.isPolling) {
                 this.onLoading?.(false)
@@ -170,7 +196,9 @@ export class QueuePollingController {
         this.onLoading?.(true)
 
         const generation = this._generation
-        const url = this._buildPollUrl()
+        const bypassCache = this._bypassNextCache
+        this._bypassNextCache = false
+        const url = this._buildPollUrl(bypassCache)
 
         try {
             const data = await this.fetcher(url)
@@ -206,6 +234,8 @@ export function useQueuePolling(options = {}) {
         onError,
         trackVisibility = true,
         stopOn404 = true,
+        useSince = true,
+        initialBypassCache = false,
     } = options
 
     const [data, setData] = useState(null)
@@ -229,6 +259,8 @@ export function useQueuePolling(options = {}) {
             maxInterval,
             trackVisibility,
             stopOn404,
+            useSince,
+            initialBypassCache,
             onResponse: () => {
                 setError(null)
             },
@@ -258,10 +290,10 @@ export function useQueuePolling(options = {}) {
             ctrl.destroy()
             controllerRef.current = null
         }
-    }, [endpoint, enabled, interval, maxInterval, trackVisibility, stopOn404])
+    }, [endpoint, enabled, interval, maxInterval, trackVisibility, stopOn404, useSince, initialBypassCache])
 
-    const refresh = useCallback((fullSync = true) => {
-        controllerRef.current?.refresh(fullSync)
+    const refresh = useCallback((fullSync = true, refreshOptions) => {
+        controllerRef.current?.refresh(fullSync, refreshOptions)
     }, [])
 
     return {

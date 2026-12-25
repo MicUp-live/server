@@ -623,6 +623,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ForeignEventsAssociatedError'
+  /songbooks/{id}/events:
+    get:
+      tags:
+      - Songbooks
+      summary: List shows linked to a songbook (owner only)
+      description: Allows the songbook owner to see all shows running on or linked to their songbook. Private host credentials on collaborator shows are redacted.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Events linked to the songbook
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Event'
+        '403':
+          description: Only the songbook owner may list shows on this book
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /songbooks/{id}/events/{eventID}/end:
+    post:
+      tags:
+      - Songbooks
+      summary: End a show linked to a songbook (owner only)
+      description: Allows the songbook owner to end any show (including a collaborator's) linked to their songbook without accessing its queue.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Show ended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '403':
+          description: Only the songbook owner may end shows on this book
+        '404':
+          $ref: '#/components/responses/NotFound'
   /songbooks/{id}/access:
     get:
       tags:

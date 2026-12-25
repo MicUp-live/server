@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -109,6 +110,32 @@ func (s *Store) ListSongbookGrantsByUser(ctx context.Context, userID string) ([]
 	return grants, nil
 }
 
+const defaultCollaboratorEventRetention = 14 * 24 * time.Hour
+
+// endCollaboratorEventsTx ends any active or paused shows that a collaborator
+// is running on songbookID when their hosting rights are removed or revoked,
+// stamping expires_at so SweepExpiredRows can reclaim them after retention.
+func endCollaboratorEventsTx(ctx context.Context, tx pgx.Tx, songbookID, userID string, now time.Time) error {
+	expiresAt := now.Add(defaultCollaboratorEventRetention)
+	_, err := tx.Exec(ctx, `
+		UPDATE events
+		SET status = $4,
+		    ended_at = COALESCE(ended_at, $3),
+		    expires_at = COALESCE(expires_at, $5),
+		    queue_version = queue_version + 1,
+		    metadata_version = metadata_version + 1,
+		    updated_at = $3
+		WHERE songbook_id = $1
+		  AND owner_id = $2
+		  AND status <> $4`,
+		songbookID, userID, now, string(models.EventStatusEnded), expiresAt,
+	)
+	if err != nil {
+		return fmt.Errorf("end collaborator events on grant revocation: %w", err)
+	}
+	return nil
+}
+
 // UpdateSongbookGrant updates permissions on an existing collaborator grant while the songbook is not deleting.
 func (s *Store) UpdateSongbookGrant(ctx context.Context, grant *models.SongbookGrant) error {
 	now := s.currentTime()
@@ -129,6 +156,9 @@ func (s *Store) UpdateSongbookGrant(ctx context.Context, grant *models.SongbookG
 			return fmt.Errorf("update songbook grant: %w", err)
 		}
 		if tag.RowsAffected() > 0 {
+			if !grant.CanHostShows {
+				return endCollaboratorEventsTx(ctx, tx, grant.SongbookID, grant.UserID, now)
+			}
 			return nil
 		}
 		return diagnoseGrantUpdateMiss(ctx, tx, grant.SongbookID, grant.UserID)
@@ -157,8 +187,10 @@ func diagnoseGrantUpdateMiss(ctx context.Context, tx pgx.Tx, songbookID, userID 
 	return os.ErrNotExist
 }
 
-// DeleteSongbookGrant revokes a collaborator's grant on a songbook.
+// DeleteSongbookGrant revokes a collaborator's grant on a songbook and ends
+// any non-ended shows they are running on that songbook in the same transaction.
 func (s *Store) DeleteSongbookGrant(ctx context.Context, songbookID, userID string) error {
+	now := s.currentTime()
 	return s.withTx(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			DELETE FROM songbook_grants
@@ -171,6 +203,6 @@ func (s *Store) DeleteSongbookGrant(ctx context.Context, songbookID, userID stri
 		if tag.RowsAffected() == 0 {
 			return store.ErrGrantNotFound
 		}
-		return nil
+		return endCollaboratorEventsTx(ctx, tx, songbookID, userID, now)
 	})
 }

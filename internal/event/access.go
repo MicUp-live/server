@@ -79,7 +79,7 @@ func (s *Service) prepareUpdateHostingFence(ctx context.Context, event *models.E
 			targetBookID = trimmed
 		}
 	}
-	if update.Status != nil && event.Status == models.EventStatusEnded &&
+	if update.Status != nil &&
 		(*update.Status == models.EventStatusActive || *update.Status == models.EventStatusPaused) {
 		needHostAuth = true
 	}
@@ -110,7 +110,7 @@ func (s *Service) prepareRestartHostingFence(ctx context.Context, event *models.
 		}
 		return ctx, nil
 	}
-	if event.Status == models.EventStatusEnded && s.Songbooks != nil {
+	if s.Songbooks != nil {
 		_, fencedCtx, err := s.authorizeHosting(ctx, event.OwnerID, event.SongbookID)
 		if err != nil {
 			return ctx, err

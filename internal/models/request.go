@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 )
 
@@ -47,32 +48,54 @@ func ResolveRound(round int, rank int64) int {
 
 // SongRequest represents a song requested by a singer at an event.
 type SongRequest struct {
-	ID            string        `json:"id"`
-	EventID       string        `json:"event_id,omitempty"`
-	SongbookID    string        `json:"songbook_id,omitempty"`
-	SongID        string        `json:"song_id,omitempty"`
-	IsWriteIn     bool          `json:"is_write_in,omitempty"`
-	SongTitle     string        `json:"song_title"`
-	SongArtist    string        `json:"song_artist"`
-	SingerName    string        `json:"singer_name"`
-	KeyChange     int           `json:"key_change"` // Pitch offset in semitones: -4 to +4
-	Notes         string        `json:"notes,omitempty"`
-	DeclineReason string        `json:"decline_reason,omitempty"`
-	PlayedDisc    string        `json:"played_disc,omitempty"`
-	PlayedBrand   string        `json:"played_brand,omitempty"`
-	Status        RequestStatus `json:"status"`
-	Rank          int64         `json:"rank"`                  // Relative order in rotation
-	Round         int           `json:"round"`                 // Assigned rotation round (1, 2, 3...)
-	SingerTurn    int           `json:"singer_turn,omitempty"` // Turn index for singer tonight (1st song, 2nd song, etc.)
-	CancelToken   string        `json:"cancel_token,omitempty"`
-	EditToken     string        `json:"edit_token,omitempty"`
-	CreatedAt     time.Time     `json:"created_at"`
-	UpdatedAt     time.Time     `json:"updated_at"`
-	CompletedAt   *time.Time    `json:"completed_at,omitempty"`
-	TTL           int64         `json:"-"`
+	ID                string        `json:"id"`
+	EventID           string        `json:"event_id,omitempty"`
+	SongbookID        string        `json:"songbook_id,omitempty"`
+	SongID            string        `json:"song_id,omitempty"`
+	IsWriteIn         bool          `json:"is_write_in,omitempty"`
+	SongTitle         string        `json:"song_title"`
+	SongArtist        string        `json:"song_artist"`
+	SingerName        string        `json:"singer_name"`
+	KeyChange         int           `json:"key_change"` // Pitch offset in semitones: -4 to +4
+	Notes             string        `json:"notes,omitempty"`
+	DeclineReason     string        `json:"decline_reason,omitempty"`
+	PlayedDisc        string        `json:"played_disc,omitempty"`
+	PlayedBrand       string        `json:"played_brand,omitempty"`
+	Status            RequestStatus `json:"status"`
+	Rank              int64         `json:"rank"`                  // Relative order in rotation
+	Round             int           `json:"round"`                 // Assigned rotation round (1, 2, 3...)
+	SingerTurn        int           `json:"singer_turn,omitempty"` // Turn index for singer tonight (1st song, 2nd song, etc.)
+	CancelToken       string        `json:"cancel_token,omitempty"`
+	EditToken         string        `json:"edit_token,omitempty"`
+	SingerDeviceToken string        `json:"singer_device_token,omitempty"`
+	CreatedAt         time.Time     `json:"created_at"`
+	UpdatedAt         time.Time     `json:"updated_at"`
+	CompletedAt       *time.Time    `json:"completed_at,omitempty"`
+	TTL               int64         `json:"-"`
 	// SessionID is the show session (events.current_session_id) the request
 	// was admitted in; "" is the legacy pre-session history.
 	SessionID string `json:"-"`
+	// SingerDeviceID is the opaque anonymous per-device identifier (M4) stored
+	// internally for request limits and fairness; never serialized in responses.
+	SingerDeviceID string `json:"-"`
+	// SingerDeviceVerified is a transient admission hint indicating the caller
+	// presented a valid signed X-Singer-Device token on this request.
+	SingerDeviceVerified bool `json:"-"`
+}
+
+// SingerIdentityKey returns the canonical singer identity key used for rotation
+// history, turn counts, and active limits. When a per-device ID is present,
+// identity keys on it so name variations cannot bypass limits or hijack another
+// singer's history; otherwise it falls back to lower(trim(singerName)).
+func SingerIdentityKey(singerDeviceID, singerName string) string {
+	if id := strings.TrimSpace(singerDeviceID); id != "" {
+		return "dev:" + id
+	}
+	norm := strings.ToLower(strings.TrimSpace(singerName))
+	if norm == "" {
+		return ""
+	}
+	return "name:" + norm
 }
 
 // PublicQueueItem represents sanitized queue visibility for singers / public screens.

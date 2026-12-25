@@ -73,7 +73,7 @@ caller receives a fresh session. A concurrent epoch change returns 409. See
 `TestRouterAuthSessionsProfileAndPasswords_Postgres`.
 Every signed token family uses its own HKDF-SHA256 subkey of `AUTH_SECRET`
 (`internal/tokenkey`): access, deletion recovery, email verification, password
-reset, re-authentication, singer cancel, and singer edit. A token never verifies
+reset, re-authentication, singer cancel, singer edit, and singer device. A token never verifies
 outside its family, and a missing or short secret signs and verifies nothing.
 See [tokenkey tests](../internal/tokenkey/tokenkey_test.go),
 [queue token tests](../internal/queue/tokens_test.go), and

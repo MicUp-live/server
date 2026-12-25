@@ -16,6 +16,7 @@ import { getShowStatusInfo } from '../utils/showStatus'
 import { Sheet } from './ui/Sheet.jsx'
 import { Button } from './ui/Button.jsx'
 import { Icon } from './ui/Icon.jsx'
+import { buildSingerDeviceHeaders } from '../utils/singerDeviceToken.js'
 import {
     getInitialStageAlerts,
     resolveSongDisplay,
@@ -167,7 +168,11 @@ export function SongRequestModal({
                 keyChange,
                 notes,
             })
-            const created = await api.post(`/events/${activeEventId}/requests`, payload)
+            const created = await api.post(
+                `/events/${activeEventId}/requests`,
+                payload,
+                buildSingerDeviceHeaders(),
+            )
             persistSubmissionSideEffects({
                 activeEventId,
                 created,

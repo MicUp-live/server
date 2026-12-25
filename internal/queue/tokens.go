@@ -2,14 +2,21 @@ package queue
 
 import (
 	"encoding/json"
+	"strings"
 
 	"micup.live/server/internal/tokenkey"
 )
 
 const (
-	tokenPurposeCancel = "cancel"
-	tokenPurposeEdit   = "edit"
+	tokenPurposeCancel       = "cancel"
+	tokenPurposeEdit         = "edit"
+	tokenPurposeSingerDevice = "singer-device"
 )
+
+type singerDeviceTokenClaims struct {
+	DeviceID string `json:"d"`
+	Purpose  string `json:"p"`
+}
 
 type requestTokenClaims struct {
 	RequestID string `json:"r"`
@@ -105,4 +112,49 @@ func ValidateEditToken(secret []byte, token, requestID, eventID string) bool {
 		return false
 	}
 	return claims.RequestID == requestID && claims.EventID == eventID
+}
+
+// GenerateSingerDeviceToken signs an anonymous per-device singer ID using the
+// domain-separated PurposeSingerDevice subkey. Returns "" if secret or deviceID is invalid.
+func GenerateSingerDeviceToken(secret []byte, deviceID string) string {
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return ""
+	}
+	key, err := tokenkey.New(secret, tokenkey.PurposeSingerDevice)
+	if err != nil {
+		return ""
+	}
+	payload, err := json.Marshal(singerDeviceTokenClaims{
+		DeviceID: deviceID,
+		Purpose:  tokenPurposeSingerDevice,
+	})
+	if err != nil {
+		return ""
+	}
+	return key.Sign(payload)
+}
+
+// ValidateSingerDeviceToken verifies a signed per-device singer token and returns
+// its opaque device ID. Tokens from other purposes cannot verify here.
+func ValidateSingerDeviceToken(secret []byte, token string) (string, bool) {
+	if token == "" {
+		return "", false
+	}
+	key, err := tokenkey.New(secret, tokenkey.PurposeSingerDevice)
+	if err != nil {
+		return "", false
+	}
+	payload, err := key.Open(token)
+	if err != nil {
+		return "", false
+	}
+	var claims singerDeviceTokenClaims
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return "", false
+	}
+	if claims.Purpose != tokenPurposeSingerDevice || strings.TrimSpace(claims.DeviceID) == "" {
+		return "", false
+	}
+	return strings.TrimSpace(claims.DeviceID), true
 }

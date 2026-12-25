@@ -69,14 +69,16 @@ func NewService(requests store.RequestStore, events store.EventStore, secret []b
 
 // SubmitRequestCmd encapsulates inputs for a singer submitting a song request.
 type SubmitRequestCmd struct {
-	EventID    string
-	SongID     string
-	IsWriteIn  bool
-	SongTitle  string
-	SongArtist string
-	SingerName string
-	KeyChange  int
-	Notes      string
+	EventID              string
+	SongID               string
+	IsWriteIn            bool
+	SongTitle            string
+	SongArtist           string
+	SingerName           string
+	SingerDeviceID       string
+	SingerDeviceVerified bool
+	KeyChange            int
+	Notes                string
 }
 
 // SubmitRequest processes request intake, validates limits and delays, plans placement,
@@ -121,12 +123,11 @@ func (s *Service) submitRequestOnce(ctx context.Context, cmd SubmitRequestCmd) (
 		return nil, fmt.Errorf("load queue for request admission: %w", err)
 	}
 
-	normSinger := strings.ToLower(input.singerName)
-	if err := checkSubmissionDelay(existingReqs, normSinger, event.SubmissionDelay); err != nil {
+	if err := checkSubmissionDelay(existingReqs, input, event.SubmissionDelay); err != nil {
 		return nil, err
 	}
 
-	completedCount, activeAhead := countSingerRequests(existingReqs, normSinger)
+	completedCount, activeAhead := countSingerRequests(existingReqs, input)
 	if event.MaxActivePerSinger > 0 && activeAhead >= event.MaxActivePerSinger {
 		return nil, ErrSingerLimitExceeded
 	}

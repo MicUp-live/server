@@ -16,13 +16,15 @@ import (
 )
 
 type validatedSubmitInput struct {
-	singerName string
-	songTitle  string
-	songArtist string
-	keyChange  int
-	notes      string
-	songID     string
-	isWriteIn  bool
+	singerName           string
+	singerDeviceID       string
+	singerDeviceVerified bool
+	songTitle            string
+	songArtist           string
+	keyChange            int
+	notes                string
+	songID               string
+	isWriteIn            bool
 }
 
 type idempotencyMeta struct {
@@ -74,13 +76,15 @@ func validateSubmitInput(cmd SubmitRequestCmd, event *models.Event) (validatedSu
 	}
 
 	return validatedSubmitInput{
-		singerName: singerName,
-		songTitle:  songTitle,
-		songArtist: truncateUTF8(strings.TrimSpace(cmd.SongArtist), 150),
-		keyChange:  clampKeyChange(cmd.KeyChange, event.AllowKeyChange),
-		notes:      truncateUTF8(strings.TrimSpace(cmd.Notes), 300),
-		songID:     songID,
-		isWriteIn:  cmd.IsWriteIn,
+		singerName:           singerName,
+		singerDeviceID:       strings.TrimSpace(cmd.SingerDeviceID),
+		singerDeviceVerified: cmd.SingerDeviceVerified,
+		songTitle:            songTitle,
+		songArtist:           truncateUTF8(strings.TrimSpace(cmd.SongArtist), 150),
+		keyChange:            clampKeyChange(cmd.KeyChange, event.AllowKeyChange),
+		notes:                truncateUTF8(strings.TrimSpace(cmd.Notes), 300),
+		songID:               songID,
+		isWriteIn:            cmd.IsWriteIn,
 	}, nil
 }
 
@@ -109,13 +113,20 @@ func isEnteringActiveQueueStatus(oldStatus, newStatus models.RequestStatus) bool
 	return isInactiveQueueStatus(oldStatus) && (newStatus == models.StatusAccepted || newStatus == models.StatusUpNext)
 }
 
-func checkSubmissionDelay(existingReqs []*models.SongRequest, normSinger string, submissionDelay int) error {
+func matchesIncomingSinger(er *models.SongRequest, input validatedSubmitInput) bool {
+	if input.singerDeviceVerified && input.singerDeviceID != "" {
+		return er.SingerDeviceID == input.singerDeviceID
+	}
+	return strings.ToLower(strings.TrimSpace(er.SingerName)) == strings.ToLower(input.singerName)
+}
+
+func checkSubmissionDelay(existingReqs []*models.SongRequest, input validatedSubmitInput, submissionDelay int) error {
 	if submissionDelay <= 0 {
 		return nil
 	}
 	delay := time.Duration(submissionDelay) * time.Second
 	for _, er := range existingReqs {
-		if strings.ToLower(strings.TrimSpace(er.SingerName)) != normSinger || !isActiveQueueStatus(er.Status) {
+		if !matchesIncomingSinger(er, input) || !isActiveQueueStatus(er.Status) {
 			continue
 		}
 		elapsed := time.Since(er.CreatedAt)
@@ -127,9 +138,9 @@ func checkSubmissionDelay(existingReqs []*models.SongRequest, normSinger string,
 	return nil
 }
 
-func countSingerRequests(existingReqs []*models.SongRequest, normSinger string) (completedCount, activeAhead int) {
+func countSingerRequests(existingReqs []*models.SongRequest, input validatedSubmitInput) (completedCount, activeAhead int) {
 	for _, er := range existingReqs {
-		if strings.ToLower(strings.TrimSpace(er.SingerName)) != normSinger {
+		if !matchesIncomingSinger(er, input) {
 			continue
 		}
 		if er.Status == models.StatusCompleted {
@@ -161,20 +172,22 @@ func (s *Service) buildSubmittedRequest(
 	singerTurn := completedCount + activeAhead + 1
 
 	songReq := &models.SongRequest{
-		ID:         uuid.NewString(),
-		EventID:    event.ID,
-		SongbookID: event.SongbookID,
-		SongID:     input.songID,
-		IsWriteIn:  input.isWriteIn,
-		SongTitle:  input.songTitle,
-		SongArtist: input.songArtist,
-		SingerName: input.singerName,
-		KeyChange:  input.keyChange,
-		Notes:      input.notes,
-		Status:     initialStatus,
-		SingerTurn: singerTurn,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		ID:                   uuid.NewString(),
+		EventID:              event.ID,
+		SongbookID:           event.SongbookID,
+		SongID:               input.songID,
+		IsWriteIn:            input.isWriteIn,
+		SongTitle:            input.songTitle,
+		SongArtist:           input.songArtist,
+		SingerName:           input.singerName,
+		SingerDeviceID:       input.singerDeviceID,
+		SingerDeviceVerified: input.singerDeviceVerified,
+		KeyChange:            input.keyChange,
+		Notes:                input.notes,
+		Status:               initialStatus,
+		SingerTurn:           singerTurn,
+		CreatedAt:            now,
+		UpdatedAt:            now,
 	}
 	songReq.CancelToken = GenerateCancelToken(s.Secret, songReq.ID, songReq.EventID)
 	songReq.EditToken = GenerateEditToken(s.Secret, songReq.ID, songReq.EventID)

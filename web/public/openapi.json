@@ -2874,6 +2874,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Singer-Device",
+            "in": "header",
+            "required": false,
+            "description": "Signed anonymous per-device singer token returned by a previous submission; keys active limits, cooldown, and Fair Priority history to the device rather than display name.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4852,6 +4861,12 @@
             "type": "string",
             "nullable": true,
             "example": "eyJyIjoiLi4uIiwicCI6ImVkaXQifQ.sig"
+          },
+          "singer_device_token": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed anonymous per-device singer token returned on request creation; echo in X-Singer-Device on subsequent submissions.",
+            "example": "eyJkIjoiLi4uIiwicCI6InNpbmdlci1kZXZpY2UifQ.sig"
           },
           "created_at": {
             "type": "string",

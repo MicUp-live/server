@@ -75,15 +75,18 @@ func (h *QueueHandler) CreateEventRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	deviceID, deviceToken, deviceVerified := resolveSingerDevice(h.getSecret(), r)
 	songReq, err := h.getQueueService().SubmitRequest(r.Context(), queue.SubmitRequestCmd{
-		EventID:    event.ID,
-		SongID:     req.SongID,
-		IsWriteIn:  req.IsWriteIn,
-		SongTitle:  req.SongTitle,
-		SongArtist: req.SongArtist,
-		SingerName: req.SingerName,
-		KeyChange:  req.KeyChange,
-		Notes:      req.Notes,
+		EventID:              event.ID,
+		SongID:               req.SongID,
+		IsWriteIn:            req.IsWriteIn,
+		SongTitle:            req.SongTitle,
+		SongArtist:           req.SongArtist,
+		SingerName:           req.SingerName,
+		SingerDeviceID:       deviceID,
+		SingerDeviceVerified: deviceVerified,
+		KeyChange:            req.KeyChange,
+		Notes:                req.Notes,
 	})
 	if err != nil {
 		if writeAdmissionPolicyError(w, err) {
@@ -120,6 +123,7 @@ func (h *QueueHandler) CreateEventRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	songReq.SingerDeviceToken = deviceToken
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(songReq)

@@ -663,11 +663,11 @@ func TestContractFixtures_QueueHost200Public200AndPoll204(t *testing.T) {
 	if corsRec.Code != http.StatusNoContent {
 		t.Fatalf("CORS preflight status = %d; want 204", corsRec.Code)
 	}
-	const wantExposed = "X-Queue-Version, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
+	const wantExposed = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
 	if exposed := corsRec.Header().Get("Access-Control-Expose-Headers"); exposed != wantExposed {
 		t.Fatalf("Access-Control-Expose-Headers = %q; want %q", exposed, wantExposed)
 	}
-	const wantAllowed = "Content-Type, Authorization, X-Session-ID, X-Friendly-Name, Idempotency-Key, X-Cancel-Token, X-Edit-Token, X-Singer-Device, X-API-Key, X-Deletion-Token"
+	const wantAllowed = "Content-Type, Authorization, If-None-Match, X-Session-ID, X-Friendly-Name, Idempotency-Key, X-Cancel-Token, X-Edit-Token, X-Singer-Device, X-API-Key, X-Deletion-Token"
 	if allowed := corsRec.Header().Get("Access-Control-Allow-Headers"); allowed != wantAllowed {
 		t.Fatalf("Access-Control-Allow-Headers = %q; want %q", allowed, wantAllowed)
 	}

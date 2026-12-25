@@ -1663,8 +1663,13 @@ paths:
     get:
       tags:
       - Queue
-      summary: Poll live queue (conditional)
-      description: Returns 204 No Content with zero bytes if queue_version == since.
+      summary: Poll live queue (edge-cached or conditional)
+      description: >-
+        Returns the public show queue. Without `since`, responses emit
+        `Cache-Control: public, max-age=2, s-maxage=3` and an `ETag`, supporting
+        CloudFront edge caching and `If-None-Match` (`304 Not Modified`). With
+        `since`, responses emit `Cache-Control: no-store` and return `204 No
+        Content` with zero bytes when `queue_version == since`.
       parameters:
       - name: id
         in: path
@@ -1673,8 +1678,14 @@ paths:
           type: string
       - name: since
         in: query
+        description: Optional queue version for uncached 200/204 conditional polling.
         schema:
           type: integer
+      - name: If-None-Match
+        in: header
+        description: Optional ETag for edge/origin 304 revalidation when `since` is omitted.
+        schema:
+          type: string
       responses:
         '200':
           description: Queue has updates
@@ -1683,6 +1694,18 @@ paths:
               description: Monotonic queue version for this snapshot
               schema:
                 type: integer
+            ETag:
+              description: Entity tag for edge/browser revalidation (present when `since` is omitted)
+              schema:
+                type: string
+            Cache-Control:
+              description: "`public, max-age=2, s-maxage=3` without `since`; `no-store` with `since`"
+              schema:
+                type: string
+            Vary:
+              description: "`Origin` when configured with explicit allowed origins"
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1694,6 +1717,32 @@ paths:
               description: Current queue version
               schema:
                 type: integer
+            Cache-Control:
+              description: Always `no-store`
+              schema:
+                type: string
+        '304':
+          description: Queue unchanged for the supplied `If-None-Match` ETag
+          headers:
+            X-Queue-Version:
+              description: Current queue version
+              schema:
+                type: integer
+            ETag:
+              description: Matching entity tag
+              schema:
+                type: string
+            Cache-Control:
+              description: "`public, max-age=2, s-maxage=3`"
+              schema:
+                type: string
+        '404':
+          description: Event not found
+          headers:
+            Cache-Control:
+              description: Always `no-store`
+              schema:
+                type: string
   /events/{id}/requests:
     get:
       tags:

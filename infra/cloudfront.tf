@@ -11,6 +11,69 @@ data "aws_cloudfront_origin_request_policy" "all_viewer_except_host_header" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
+# Short-lived edge cache for GET /api/v1/events/{id}/queue. Respects origin
+# Cache-Control (min_ttl = 0, default_ttl = 0) so only anonymous, non-since
+# 200/304 responses cache (s-maxage=3), while ?since= polls and errors stay
+# uncached. Keying on Origin preserves per-origin CORS headers while collapsing
+# all same-origin venue viewers onto a single shared cache entry.
+resource "aws_cloudfront_cache_policy" "public_queue" {
+  name        = "micup-${var.environment}-public-queue"
+  comment     = "Short-lived edge cache for public event queue polling; respects origin Cache-Control"
+  min_ttl     = 0
+  default_ttl = 0
+  max_ttl     = 10
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
+
+    cookies_config {
+      cookie_behavior = "none"
+    }
+
+    headers_config {
+      header_behavior = "whitelist"
+      headers {
+        items = ["Origin"]
+      }
+    }
+
+    query_strings_config {
+      query_string_behavior = "whitelist"
+      query_strings {
+        items = ["since"]
+      }
+    }
+  }
+}
+
+# Forwards origin-verification, viewer IP, and CORS preflight headers to the
+# public queue endpoint without forwarding Authorization or cookies.
+resource "aws_cloudfront_origin_request_policy" "public_queue" {
+  name    = "micup-${var.environment}-public-queue"
+  comment = "Forwards X-Origin-Verify, CloudFront-Viewer-Address, and CORS preflight headers for public queue polling"
+
+  cookies_config {
+    cookie_behavior = "none"
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = [
+        "X-Origin-Verify",
+        "CloudFront-Viewer-Address",
+        "Access-Control-Request-Method",
+        "Access-Control-Request-Headers",
+      ]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
 locals {
   # Same values and origin-override behavior as Managed-SecurityHeadersPolicy,
   # plus a Content-Security-Policy. infra/response-headers.test.mjs
@@ -131,6 +194,27 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # Placed before /api/* so public show queue polls collapse at the edge
+  # instead of hitting API Gateway, Lambda, and Aurora DSQL per venue viewer.
+  ordered_cache_behavior {
+    path_pattern           = "/api/v1/events/*/queue"
+    target_origin_id       = local.api_origin_id
+    viewer_protocol_policy = "redirect-to-https"
+
+    allowed_methods = ["GET", "HEAD", "OPTIONS"]
+    cached_methods  = ["GET", "HEAD"]
+    compress        = true
+
+    cache_policy_id            = aws_cloudfront_cache_policy.public_queue.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.public_queue.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security["site"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.api_origin_verify.arn
+    }
+  }
+
   ordered_cache_behavior {
     path_pattern           = "/api/*"
     target_origin_id       = local.api_origin_id
@@ -213,6 +297,16 @@ resource "aws_cloudfront_distribution" "site" {
     function_association {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.spa_rewrite.arn
+    }
+  }
+
+  # Disable default 10s negative caching for 403/5xx errors so transient origin
+  # failures or origin-verify rotations never stick at the edge on cached routes.
+  dynamic "custom_error_response" {
+    for_each = toset(["403", "500", "502", "503", "504"])
+    content {
+      error_code            = tonumber(custom_error_response.value)
+      error_caching_min_ttl = 0
     }
   }
 

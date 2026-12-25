@@ -107,8 +107,8 @@ func requestID(ctx context.Context) string {
 
 const (
 	corsAllowedMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-	corsAllowedHeaders = "Content-Type, Authorization, X-Session-ID, X-Friendly-Name, Idempotency-Key, X-Cancel-Token, X-Edit-Token, X-Singer-Device, X-API-Key, X-Deletion-Token"
-	corsExposeHeaders  = "X-Queue-Version, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
+	corsAllowedHeaders = "Content-Type, Authorization, If-None-Match, X-Session-ID, X-Friendly-Name, Idempotency-Key, X-Cancel-Token, X-Edit-Token, X-Singer-Device, X-API-Key, X-Deletion-Token"
+	corsExposeHeaders  = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
 )
 
 func corsMiddleware(next http.Handler, origins []string) http.Handler {
@@ -135,11 +135,14 @@ func buildOriginSet(origins []string) map[string]struct{} {
 }
 
 func applyCORSHeaders(w http.ResponseWriter, origin string, allowedOrigins map[string]struct{}) bool {
-	if origin != "" {
+	_, wildcard := allowedOrigins["*"]
+	// Emit Vary: Origin even when Origin is absent so browser/shared caches do not
+	// reuse a same-origin (no-ACAO) response for a cross-origin caller.
+	if !wildcard && len(allowedOrigins) > 0 {
 		w.Header().Add("Vary", "Origin")
 	}
 
-	if _, wildcard := allowedOrigins["*"]; wildcard {
+	if wildcard {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 	} else if _, allowed := allowedOrigins[origin]; allowed && origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)

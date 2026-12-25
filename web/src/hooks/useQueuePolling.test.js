@@ -292,3 +292,83 @@ test('QueuePollingController clears loading when setEndpoint(null) happens mid-p
 
     controller.destroy()
 })
+
+test('QueuePollingController with useSince=false omits since, skips duplicate versions, and still updates on change or refresh', async () => {
+    const calls = []
+    const received = []
+    let responses = 0
+    let version = 3
+
+    const fetcher = async (url) => {
+        calls.push(url)
+        return { queue_version: version, queue: [{ id: `v-${version}` }] }
+    }
+
+    const controller = new QueuePollingController({
+        endpoint: '/events/ev-1/queue',
+        interval: 60000,
+        trackVisibility: false,
+        useSince: false,
+        fetcher,
+        onResponse: () => { responses++ },
+        onData: (data) => { received.push(data) },
+    })
+
+    await controller.start()
+    assert.deepEqual(calls, ['/events/ev-1/queue'])
+    assert.equal(received.length, 1)
+    assert.equal(received[0].queue_version, 3)
+
+    // Same version on subsequent poll: still hits bare URL (shared edge cache key),
+    // notifies onResponse, and skips redundant onData re-render.
+    await controller.poll()
+    assert.deepEqual(calls, ['/events/ev-1/queue', '/events/ev-1/queue'])
+    assert.equal(responses, 2)
+    assert.equal(received.length, 1)
+
+    // Version advances: delivers fresh snapshot to onData.
+    version = 4
+    await controller.poll()
+    assert.deepEqual(calls, ['/events/ev-1/queue', '/events/ev-1/queue', '/events/ev-1/queue'])
+    assert.equal(received.length, 2)
+    assert.equal(received[1].queue_version, 4)
+
+    // Out-of-order lower version from another edge PoP must not regress state.
+    version = 3
+    await controller.poll()
+    assert.equal(controller.queueVersion, 4)
+    assert.equal(received.length, 2)
+
+    // Explicit refresh(true, { bypassCache: true }) sends ?since=-1 once and resets version.
+    version = 4
+    await controller.refresh(true, { bypassCache: true })
+    assert.equal(calls.at(-1), '/events/ev-1/queue?since=-1')
+    assert.equal(received.length, 3)
+    assert.equal(received[2].queue_version, 4)
+
+    // Subsequent periodic poll returns to bare shared cache URL.
+    await controller.poll()
+    assert.equal(calls.at(-1), '/events/ev-1/queue')
+
+    controller.destroy()
+})
+
+test('QueuePollingController initialBypassCache uses ?since=-1 only on the initial load', async () => {
+    const calls = []
+    const controller = new QueuePollingController({
+        endpoint: '/events/ev-1/queue',
+        interval: 60000,
+        trackVisibility: false,
+        useSince: false,
+        initialBypassCache: true,
+        fetcher: async (url) => {
+            calls.push(url)
+            return { queue_version: 5, queue: [] }
+        },
+    })
+
+    await controller.start()
+    await controller.poll()
+    assert.deepEqual(calls, ['/events/ev-1/queue?since=-1', '/events/ev-1/queue'])
+    controller.destroy()
+})

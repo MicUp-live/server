@@ -57,8 +57,10 @@ test('no CSP allows eval or inline scripts', () => {
 })
 
 test('every cache behavior uses a MicUp response headers policy', () => {
+  const behaviors = [...cloudfront.matchAll(/^\s*(?:ordered_cache_behavior|default_cache_behavior)\s*\{/gm)]
   const ids = [...cloudfront.matchAll(/response_headers_policy_id\s*=\s*(\S+)/g)].map((m) => m[1])
-  assert.equal(ids.length, 5)
+  assert.equal(ids.length, 6)
+  assert.equal(ids.length, behaviors.length)
   assert.equal(ids.filter((id) => id === 'aws_cloudfront_response_headers_policy.security["swagger"].id').length, 1)
   for (const id of ids) assert.match(id, /^aws_cloudfront_response_headers_policy\.security\["(site|swagger)"\]\.id$/)
   assert.match(cloudfront, /path_pattern\s*=\s*"\/swagger\.html"[\s\S]*?security\["swagger"\]/)

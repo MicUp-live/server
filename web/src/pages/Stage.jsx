@@ -66,6 +66,7 @@ export function Stage({ id }) {
     const { loading } = useQueuePolling({
         endpoint: id ? `/events/${id}/queue` : null,
         interval: STAGE_POLL_INTERVAL_MS,
+        useSince: false,
         onData: handleQueueData,
         onError: (err) => {
             console.warn('Stage poll error', err)

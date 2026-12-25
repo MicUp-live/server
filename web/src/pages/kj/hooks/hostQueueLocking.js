@@ -13,22 +13,20 @@ function formatUUIDv4(bytes) {
 }
 
 /**
- * Generates an RFC 4122 v4 UUID accepted by server `uuid.Parse` in both secure
- * contexts (`crypto.randomUUID`) and non-HTTPS LAN contexts (`getRandomValues`).
+ * Generates a cryptographically random RFC 4122 v4 UUID accepted by server
+ * `uuid.Parse` in both secure contexts (`crypto.randomUUID`) and non-HTTPS LAN
+ * contexts (`crypto.getRandomValues`). Returns '' if Web Crypto is unavailable.
  */
 export function generateIdempotencyKey(cryptoObj = typeof crypto !== 'undefined' ? crypto : null) {
     if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
         return cryptoObj.randomUUID()
     }
-    const bytes = new Uint8Array(16)
     if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16)
         cryptoObj.getRandomValues(bytes)
-    } else {
-        for (let i = 0; i < bytes.length; i++) {
-            bytes[i] = Math.floor(Math.random() * 256)
-        }
+        return formatUUIDv4(bytes)
     }
-    return formatUUIDv4(bytes)
+    return ''
 }
 
 /**
@@ -42,9 +40,10 @@ export function advanceQueueVersionRef(ref, next) {
 
 export function buildFencedMutationOptions(queueVersion, keyFactory = generateIdempotencyKey) {
     const hasVersion = Number.isInteger(queueVersion) && queueVersion >= 0
+    const key = keyFactory()
     return {
         versionField: hasVersion ? { expected_queue_version: queueVersion } : {},
-        headers: { 'Idempotency-Key': keyFactory() },
+        headers: key ? { 'Idempotency-Key': key } : undefined,
         sentVersion: hasVersion ? queueVersion : null,
     }
 }

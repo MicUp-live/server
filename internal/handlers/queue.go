@@ -13,6 +13,7 @@ import (
 
 	"micup.live/server/internal/models"
 	"micup.live/server/internal/queue"
+	"micup.live/server/internal/songbook"
 	"micup.live/server/internal/store"
 )
 
@@ -21,6 +22,7 @@ type QueueHandler struct {
 	Events    store.EventStore
 	Songbooks store.SongbookStore
 	Requests  store.RequestStore
+	Access    store.SongbookAccessStore
 	Secret    []byte
 	QueueSvc  *queue.Service
 }
@@ -412,9 +414,20 @@ func (h *QueueHandler) DeleteRequest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHost := h.isEventHost(r, request.EventID)
+	if isHost && h.Songbooks != nil {
+		if ev, err := h.Events.GetEvent(r.Context(), request.EventID); err == nil && ev != nil {
+			svc := songbook.NewService(h.Songbooks, h.Events)
+			svc.Access = h.Access
+			if _, _, authErr := svc.Authorize(r.Context(), ev.OwnerID, ev.SongbookID, songbook.ActionHostShows); authErr != nil {
+				writeHostAuthorityError(w, authErr)
+				return
+			}
+		}
+	}
 	if err := h.getQueueService().DeleteRequest(r.Context(), queue.DeleteRequestCmd{
 		EventID: request.EventID, RequestID: request.ID,
-		SingerCancel: !h.isEventHost(r, request.EventID),
+		SingerCancel: !isHost,
 	}); err != nil {
 		if errors.Is(err, queue.ErrRequestNotFound) || errors.Is(err, os.ErrNotExist) {
 			http.Error(w, "request not found", http.StatusNotFound)

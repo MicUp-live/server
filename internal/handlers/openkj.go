@@ -187,6 +187,16 @@ func (h *OpenKJHandler) resolveEvent(r *http.Request) (*models.Event, error) {
 	if ev.Status == models.EventStatusEnded {
 		return nil, fmt.Errorf("event has ended")
 	}
+	if h.Songbooks != nil && strings.TrimSpace(ev.SongbookID) != "" {
+		svc := songbook.NewService(h.Songbooks, h.Events)
+		svc.Access = h.Access
+		if _, _, authErr := svc.Authorize(r.Context(), ev.OwnerID, ev.SongbookID, songbook.ActionHostShows); authErr != nil {
+			if errors.Is(authErr, songbook.ErrSongbookNotFound) || errors.Is(authErr, store.ErrPermissionDenied) || errors.Is(authErr, store.ErrSongbookDeleting) {
+				return nil, fmt.Errorf("hosting permission revoked for this songbook")
+			}
+			return nil, fmt.Errorf("verify hosting permission: %w", authErr)
+		}
+	}
 
 	return ev, nil
 }

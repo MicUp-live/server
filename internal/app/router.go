@@ -139,6 +139,7 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 		Events:    dependencies.Events,
 		Songbooks: dependencies.Songbooks,
 		Requests:  dependencies.Requests,
+		Access:    songbookAccess,
 		Secret:    []byte(cfg.AuthSecret),
 		QueueSvc:  queueService,
 	}
@@ -178,6 +179,8 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 
 	// Songbook collaboration access and invitation routes (host session required)
 	mux.HandleFunc("GET /api/v1/songbooks/{id}/access", guards.manageAccess(songbookHandler.GetSongbookAccess))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/events", guards.manageAccess(eventHandler.ListSongbookEvents))
+	mux.HandleFunc("POST /api/v1/songbooks/{id}/events/{eventID}/end", guards.manageAccess(eventHandler.EndSongbookEvent))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations", limits.invite(guards.manageAccess(songbookHandler.CreateSongbookInvitation)))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/invitations/{invitationID}/resend", limits.invite(guards.manageAccess(songbookHandler.ResendSongbookInvitation)))
 	mux.HandleFunc("DELETE /api/v1/songbooks/{id}/invitations/{invitationID}", guards.manageAccess(songbookHandler.CancelSongbookInvitation))
@@ -230,9 +233,9 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 
 	// Host Event Queue Management
 	mux.HandleFunc("GET /api/v1/events/{id}/requests", guards.ownedEvent(handlers.DeveloperScopeRequestsRead, queueHandler.ListEventRequests))
-	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}", guards.ownedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.UpdateEventRequest))
-	mux.HandleFunc("POST /api/v1/events/{id}/requests/{requestID}/defer", guards.ownedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.DeferEventRequest))
-	mux.HandleFunc("POST /api/v1/events/{id}/requests/reorder", guards.ownedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.ReorderEventRequests))
+	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.UpdateEventRequest))
+	mux.HandleFunc("POST /api/v1/events/{id}/requests/{requestID}/defer", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.DeferEventRequest))
+	mux.HandleFunc("POST /api/v1/events/{id}/requests/reorder", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.ReorderEventRequests))
 
 	registerOpenKJRoutes(mux, openkjHandler)
 
@@ -416,6 +419,10 @@ func (g routeGuards) manageAccess(next http.HandlerFunc) http.HandlerFunc {
 
 func (g routeGuards) ownedEvent(scope string, next http.HandlerFunc) http.HandlerFunc {
 	return g.scopedHost(scope, g.event.RequireOwnership(next))
+}
+
+func (g routeGuards) activeHostedEvent(scope string, next http.HandlerFunc) http.HandlerFunc {
+	return g.scopedHost(scope, g.event.RequireOwnership(g.event.RequireHostCanRunEvent(next)))
 }
 
 func defaultInt(value, fallback int) int {

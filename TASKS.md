@@ -15,7 +15,7 @@
 ## Active Priorities
 
 - [x] **BUDGET1 — Roll out the MicUp project budget filter**
-  - Done (2026-12-25): Verified `Project` user-defined cost allocation tag is `Active` in AWS Cost Explorer (`LastUpdatedDate: 2026-12-11`), hardcoded `cost_filter` (`TagKeyValue = ["user:Project$MicUp"]`) in `infra/budget.tf`, and removed `infra/variables.tf` (unused `TF_VAR_budget_project_filter` in `.github/workflows/main.yml` is ignored by OpenTofu and can be removed separately with SSH or `workflow` scope). `tofu validate`, `tofu fmt -check`, and `mise run lint:actions` passed.
+  - Done (2026-12-25): Verified `Project` user-defined cost allocation tag is `Active` in AWS Cost Explorer (`LastUpdatedDate: 2026-12-11`), hardcoded `cost_filter` (`TagKeyValue = ["user:Project$MicUp"]`) in `infra/budget.tf`, removed `infra/variables.tf`, and dropped the unused `TF_VAR_budget_project_filter` env var from `.github/workflows/main.yml`. Deployed to production via `Main`.
 
 ### 0. Code Review Fixes (review of 2026-11-29, main a590c75)
 

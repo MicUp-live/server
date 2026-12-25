@@ -81,7 +81,6 @@ jobs:
       contents: read
       id-token: write
     env:
-      TF_VAR_budget_project_filter: ${{ vars.MICUP_BUDGET_PROJECT_FILTER || 'false' }}
       ALLOW_DESTRUCTIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destructive == 'destroy stateful resources' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

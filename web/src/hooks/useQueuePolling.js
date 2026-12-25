@@ -21,6 +21,8 @@ export class QueuePollingController {
         this.initialBypassCache = Boolean(options.initialBypassCache)
 
         this.queueVersion = null
+        this.catalogRevision = null
+        this._seenCatalogRevisions = new Set()
         this.currentDelay = this.interval
         this.timer = null
         this.isActive = false
@@ -45,6 +47,8 @@ export class QueuePollingController {
             this.endpoint = newEndpoint
             this._generation++
             this.queueVersion = null
+            this.catalogRevision = null
+            this._seenCatalogRevisions.clear()
             this.currentDelay = this.interval
             if (this.isActive) {
                 void this.refresh(true)
@@ -91,6 +95,8 @@ export class QueuePollingController {
         this._generation++
         if (fullSync) {
             this.queueVersion = null
+            this.catalogRevision = null
+            this._seenCatalogRevisions.clear()
         }
         this.currentDelay = this.interval
         const bypassCache = Boolean(options.bypassCache)
@@ -142,12 +148,21 @@ export class QueuePollingController {
         this.onResponse?.(data)
         if (!data) return
         const hasVersion = Number.isInteger(data.queue_version)
-        // Guard against duplicate or out-of-order lower versions across edge PoPs.
-        if (!this.useSince && hasVersion && this.queueVersion !== null && data.queue_version <= this.queueVersion) {
+        const nextCatalogRev = typeof data.catalog_revision === 'string' && data.catalog_revision ? data.catalog_revision : null
+        // Never allow a lagging edge PoP to regress queue_version backwards.
+        if (!this.useSince && hasVersion && this.queueVersion !== null && data.queue_version < this.queueVersion) {
             return
         }
-        if (hasVersion) {
+        const catalogChanged = nextCatalogRev !== null && this._seenCatalogRevisions.size > 0 && !this._seenCatalogRevisions.has(nextCatalogRev)
+        if (!this.useSince && !catalogChanged && hasVersion && this.queueVersion !== null && data.queue_version === this.queueVersion) {
+            return
+        }
+        if (hasVersion && (this.queueVersion === null || data.queue_version > this.queueVersion)) {
             this.queueVersion = data.queue_version
+        }
+        if (nextCatalogRev !== null) {
+            this.catalogRevision = nextCatalogRev
+            this._seenCatalogRevisions.add(nextCatalogRev)
         }
         this.onData?.(data)
     }
@@ -174,6 +189,8 @@ export class QueuePollingController {
         if (pending) {
             if (pending.fullSync) {
                 this.queueVersion = null
+                this.catalogRevision = null
+                this._seenCatalogRevisions.clear()
             }
             if (pending.bypassCache) {
                 this._bypassNextCache = true

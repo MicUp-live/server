@@ -16,6 +16,7 @@ import (
 type eventReplacementPolicy struct {
 	allowKeyChange bool
 	allowWriteIns  bool
+	blockedDevices []string
 }
 
 func lockEventForReplacementTx(ctx context.Context, tx pgx.Tx, eventID string, isWriteIn bool) (eventReplacementPolicy, error) {
@@ -24,18 +25,25 @@ func lockEventForReplacementTx(ctx context.Context, tx pgx.Tx, eventID string, i
 		restarting           bool
 		deleting             bool
 		allowSongReplacement bool
+		blockedJSON          []byte
 		policy               eventReplacementPolicy
 	)
 	err := tx.QueryRow(ctx, `
-		SELECT status, restarting, deleting, COALESCE(allow_song_replacement, FALSE), allow_key_change, allow_write_ins
+		SELECT status, restarting, deleting, COALESCE(allow_song_replacement, FALSE), allow_key_change, allow_write_ins,
+			COALESCE(blocked_singer_devices, '[]'::jsonb)
 		FROM events WHERE id = $1 FOR UPDATE`, eventID,
-	).Scan(&evStatus, &restarting, &deleting, &allowSongReplacement, &policy.allowKeyChange, &policy.allowWriteIns)
+	).Scan(&evStatus, &restarting, &deleting, &allowSongReplacement, &policy.allowKeyChange, &policy.allowWriteIns, &blockedJSON)
 	if err != nil {
 		if isNotFound(err) {
 			return policy, os.ErrNotExist
 		}
 		return policy, fmt.Errorf("load event for song replacement: %w", err)
 	}
+	var rawBlocked []string
+	if err := unmarshalJSON(blockedJSON, &rawBlocked); err != nil {
+		return policy, fmt.Errorf("decode blocked singer devices: %w", err)
+	}
+	policy.blockedDevices = models.NormalizeBlockedSingerDevices(rawBlocked)
 	if deleting {
 		return policy, store.ErrEventDeleting
 	}
@@ -77,6 +85,9 @@ func applySongReplacementTx(ctx context.Context, tx pgx.Tx, eventID, requestID s
 	}
 	if req.Status != models.StatusPending && req.Status != models.StatusAccepted {
 		return nil, 0, store.ErrRequestAlreadyCalled
+	}
+	if (&models.Event{BlockedSingerDevices: policy.blockedDevices}).IsDeviceBlocked(req.SingerDeviceID) {
+		return nil, 0, store.ErrSingerBlocked
 	}
 	songChanged := replacement.SongTitle != req.SongTitle || replacement.SongArtist != req.SongArtist
 	if songChanged && replacement.SongID == "" && !policy.allowWriteIns {

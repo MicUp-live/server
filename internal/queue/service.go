@@ -18,6 +18,7 @@ var (
 	ErrShowPaused          = errors.New("requests are temporarily paused for this show")
 	ErrShowEnded           = errors.New("this show has ended")
 	ErrWriteInsDisabled    = errors.New("write-in requests are not enabled for this show")
+	ErrSingerBlocked       = store.ErrSingerBlocked
 	ErrRequestNotFound     = errors.New("request not found")
 	ErrEventNotFound       = errors.New("event not found")
 	ErrSingerLimitExceeded = store.ErrSingerLimitExceeded
@@ -102,6 +103,9 @@ func (s *Service) submitRequestOnce(ctx context.Context, cmd SubmitRequestCmd) (
 	event, err := s.loadAdmissibleEvent(ctx, cmd.EventID)
 	if err != nil {
 		return nil, err
+	}
+	if event.IsDeviceBlocked(cmd.SingerDeviceID) {
+		return nil, ErrSingerBlocked
 	}
 
 	input, err := validateSubmitInput(cmd, event)

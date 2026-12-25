@@ -17,7 +17,7 @@ data "aws_cloudfront_origin_request_policy" "all_viewer_except_host_header" {
 # uncached. Keying on Origin preserves per-origin CORS headers while collapsing
 # all same-origin venue viewers onto a single shared cache entry.
 resource "aws_cloudfront_cache_policy" "public_queue" {
-  name        = "micup-${var.environment}-public-queue"
+  name        = "micup-${local.environment}-public-queue"
   comment     = "Short-lived edge cache for public event queue polling; respects origin Cache-Control"
   min_ttl     = 0
   default_ttl = 0
@@ -50,7 +50,7 @@ resource "aws_cloudfront_cache_policy" "public_queue" {
 # Forwards origin-verification, viewer IP, and CORS preflight headers to the
 # public queue endpoint without forwarding Authorization or cookies.
 resource "aws_cloudfront_origin_request_policy" "public_queue" {
-  name    = "micup-${var.environment}-public-queue"
+  name    = "micup-${local.environment}-public-queue"
   comment = "Forwards X-Origin-Verify, CloudFront-Viewer-Address, and CORS preflight headers for public queue polling"
 
   cookies_config {
@@ -113,7 +113,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
     site    = local.site_csp
     swagger = local.swagger_csp
   }
-  name    = "micup-${var.environment}-${each.key}-security"
+  name    = "micup-${local.environment}-${each.key}-security"
   comment = "Managed-SecurityHeadersPolicy values plus the ${each.key} Content-Security-Policy"
 
   security_headers_config {
@@ -145,7 +145,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_function" "spa_rewrite" {
-  name    = "micup-${var.environment}-spa-rewrite"
+  name    = "micup-${local.environment}-spa-rewrite"
   runtime = "cloudfront-js-2.0"
   comment = "Canonical redirects (www, /index.html, /why/, /docs), prerendered / and /why, Help Center rewrite, SPA fallback"
   publish = true
@@ -156,12 +156,12 @@ resource "aws_cloudfront_function" "spa_rewrite" {
 # `mise run secrets:push-origin-verify`. OpenTofu manages the store, never its
 # keys, so the secret stays out of state and plans.
 resource "aws_cloudfront_key_value_store" "origin_verify" {
-  name    = "micup-${var.environment}-origin-verify"
+  name    = "micup-${local.environment}-origin-verify"
   comment = "X-Origin-Verify value for API requests (seeded from SSM, not managed by OpenTofu)"
 }
 
 resource "aws_cloudfront_function" "api_origin_verify" {
-  name                         = "micup-${var.environment}-api-origin-verify"
+  name                         = "micup-${local.environment}-api-origin-verify"
   runtime                      = "cloudfront-js-2.0"
   comment                      = "Adds X-Origin-Verify from the KeyValueStore to API requests"
   publish                      = true
@@ -173,8 +173,8 @@ resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"
-  comment             = "MicUp static website & API (${var.environment})"
-  aliases             = ["${var.domain_name}", "www.${var.domain_name}"]
+  comment             = "MicUp static website & API (${local.environment})"
+  aliases             = ["${local.domain_name}", "www.${local.domain_name}"]
 
   origin {
     domain_name              = aws_s3_bucket.app.bucket_regional_domain_name
@@ -323,6 +323,6 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   tags = {
-    Name = "micup-${var.environment}-distribution"
+    Name = "micup-${local.environment}-distribution"
   }
 }

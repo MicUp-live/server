@@ -25,7 +25,7 @@ output "cloudfront_domain_name" {
 
 output "website_url" {
   description = "Primary website URL"
-  value       = "https://${var.domain_name}"
+  value       = "https://${local.domain_name}"
 }
 
 output "api_gateway_endpoint" {

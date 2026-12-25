@@ -88,6 +88,57 @@ func NormalizeSingerWeights(weights map[string]int) map[string]int {
 	return normalized
 }
 
+const (
+	maxBlockedSingerDevices   = 500
+	maxBlockedSingerDeviceLen = 128
+)
+
+// NormalizeBlockedSingerDevices returns a deduplicated, sorted slice of
+// non-empty anonymous singer device IDs bounded in length and count.
+func NormalizeBlockedSingerDevices(devices []string) []string {
+	if len(devices) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(devices))
+	out := make([]string, 0, len(devices))
+	for _, raw := range devices {
+		id := strings.TrimSpace(raw)
+		if id == "" || len(id) > maxBlockedSingerDeviceLen {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+		if len(out) >= maxBlockedSingerDevices {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	sort.Strings(out)
+	return out
+}
+
+// IsDeviceBlocked reports whether deviceID is currently muted for this event.
+func (e *Event) IsDeviceBlocked(deviceID string) bool {
+	if e == nil {
+		return false
+	}
+	id := strings.TrimSpace(deviceID)
+	if id == "" || len(e.BlockedSingerDevices) == 0 {
+		return false
+	}
+	for _, blocked := range e.BlockedSingerDevices {
+		if blocked == id {
+			return true
+		}
+	}
+	return false
+}
+
 // EventStatus defines the live lifecycle of a karaoke show.
 type EventStatus string
 
@@ -127,6 +178,8 @@ type Event struct {
 	AllowSongReplacement bool           `json:"allow_song_replacement,omitempty"` // whether singers can swap their queued song before being called
 	CurrentRound         int            `json:"current_round"`                    // active show rotation round (1, 2, 3...)
 	SingerWeights        map[string]int `json:"singer_weights,omitempty"`         // private host-only priority adjustments [-10, +10], keyed by normalized singer name
+	BlockedSingerDevices []string       `json:"blocked_singer_devices,omitempty"` // private host-only muted singer device IDs for this show
+	CatalogRevision      string         `json:"-"`                                // transient songbook catalog revision for live public queue invalidation
 
 	QueueVersion     int64      `json:"queue_version"`
 	MetadataVersion  int64      `json:"-"` // Fences snapshot writes, including private-key changes without a queue bump.
@@ -218,4 +271,5 @@ type EventUpdate struct {
 	AllowSongReplacement *bool           `json:"allow_song_replacement,omitempty"`
 	CurrentRound         *int            `json:"current_round,omitempty"`
 	SingerWeights        *map[string]int `json:"singer_weights,omitempty"`
+	BlockedSingerDevices *[]string       `json:"blocked_singer_devices,omitempty"`
 }

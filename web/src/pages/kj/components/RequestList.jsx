@@ -153,6 +153,7 @@ export function RequestList({
     onCopySongInfo,
     onEditRequest,
     onOpenWeightsModal,
+    onToggleBlockDevice,
     catalogVersions = null,
     onLaunchShow,
     onSelectEventId,
@@ -204,6 +205,7 @@ export function RequestList({
                 onCopySongInfo={onCopySongInfo}
                 onEditRequest={onEditRequest}
                 onOpenWeightsModal={onOpenWeightsModal}
+                onToggleBlockDevice={onToggleBlockDevice}
                 catalogVersions={catalogVersions}
             />
         </section>

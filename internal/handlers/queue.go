@@ -92,6 +92,10 @@ func (h *QueueHandler) CreateEventRequest(w http.ResponseWriter, r *http.Request
 		if writeAdmissionPolicyError(w, err) {
 			return
 		}
+		if errors.Is(err, queue.ErrSingerBlocked) {
+			writeSingerBlockedError(w, err)
+			return
+		}
 		if errors.Is(err, store.ErrSingerLimitExceeded) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)

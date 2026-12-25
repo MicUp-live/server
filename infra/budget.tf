@@ -2,19 +2,15 @@
 # Sends alerts as monthly spend approaches $5.00.
 
 resource "aws_budgets_budget" "cost_guardrail" {
-  name         = "micup-${var.environment}-cost-guardrail"
+  name         = "micup-${local.environment}-cost-guardrail"
   budget_type  = "COST"
   limit_amount = "5.0"
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
-  dynamic "cost_filter" {
-    for_each = var.budget_project_filter ? [true] : []
-
-    content {
-      name   = "TagKeyValue"
-      values = ["user:Project$MicUp"]
-    }
+  cost_filter {
+    name   = "TagKeyValue"
+    values = ["user:Project$MicUp"]
   }
 
   # Alert when actual spend exceeds 80% ($4.00)

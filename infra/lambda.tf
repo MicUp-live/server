@@ -17,7 +17,7 @@ removed {
 
 # IAM Role for Lambda
 resource "aws_iam_role" "lambda_exec" {
-  name = "micup-${var.environment}-lambda-exec"
+  name = "micup-${local.environment}-lambda-exec"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -33,13 +33,13 @@ resource "aws_iam_role" "lambda_exec" {
   })
 
   tags = {
-    Name = "micup-${var.environment}-lambda-exec"
+    Name = "micup-${local.environment}-lambda-exec"
   }
 }
 
 # IAM Policy for API Lambda (SES, S3 catalogs/imports/reference, SSM secrets, API logs)
 resource "aws_iam_role_policy" "lambda_policy" {
-  name = "micup-${var.environment}-lambda-policy"
+  name = "micup-${local.environment}-lambda-policy"
   role = aws_iam_role.lambda_exec.id
 
   policy = jsonencode({
@@ -95,17 +95,17 @@ resource "aws_iam_role_policy" "lambda_policy" {
 
 # CloudWatch Log Group with 7-day retention (Free Tier safe)
 resource "aws_cloudwatch_log_group" "lambda" {
-  name              = "/aws/lambda/micup-${var.environment}-api"
+  name              = "/aws/lambda/micup-${local.environment}-api"
   retention_in_days = 7
 
   tags = {
-    Name = "micup-${var.environment}-api-logs"
+    Name = "micup-${local.environment}-api-logs"
   }
 }
 
 # The Go ARM64 Lambda Function
 resource "aws_lambda_function" "api" {
-  function_name = "micup-${var.environment}-api"
+  function_name = "micup-${local.environment}-api"
   role          = aws_iam_role.lambda_exec.arn
   handler       = "bootstrap"
   runtime       = "provided.al2023"
@@ -120,17 +120,17 @@ resource "aws_lambda_function" "api" {
   environment {
     variables = merge({
       APP_ENV                  = "production"
-      PUBLIC_BASE_URL          = "https://${var.domain_name}"
-      WEBAUTHN_RP_ID           = var.domain_name
-      WEBAUTHN_ORIGINS         = "https://${var.domain_name},https://www.${var.domain_name}"
+      PUBLIC_BASE_URL          = "https://${local.domain_name}"
+      WEBAUTHN_RP_ID           = local.domain_name
+      WEBAUTHN_ORIGINS         = "https://${local.domain_name},https://www.${local.domain_name}"
       AUTH_SECRET_PARAM        = local.auth_secret_parameter_name
-      CORS_ALLOW_ORIGIN        = "https://${var.domain_name},https://www.${var.domain_name},https://player.${var.domain_name}"
+      CORS_ALLOW_ORIGIN        = "https://${local.domain_name},https://www.${local.domain_name},https://player.${local.domain_name}"
       CATALOG_ASSET_BUCKET     = aws_s3_bucket.app.id
-      DEVELOPER_KEY_SCOPE_MODE = var.developer_key_scope_mode
+      DEVELOPER_KEY_SCOPE_MODE = "enforce"
       ORIGIN_VERIFY_PARAM      = local.origin_verify_parameter_name
-      ORIGIN_VERIFY_MODE       = var.origin_verify_mode
+      ORIGIN_VERIFY_MODE       = "enforce"
       VAPID_PRIVATE_KEY_PARAM  = local.vapid_private_key_parameter_name
-      VAPID_SUBJECT            = "mailto:contact@${var.domain_name}"
+      VAPID_SUBJECT            = "mailto:contact@${local.domain_name}"
       PORT                     = "8080"
     }, local.dsql_lambda_env)
   }
@@ -141,25 +141,25 @@ resource "aws_lambda_function" "api" {
   ]
 
   tags = {
-    Name = "micup-${var.environment}-api"
+    Name = "micup-${local.environment}-api"
   }
 }
 
 # Daily maintenance trigger (expired-row sweep + interrupted account-deletion
 # recovery) routed to the single API Lambda.
 resource "aws_cloudwatch_event_rule" "maintenance" {
-  name                = "micup-${var.environment}-maintenance"
+  name                = "micup-${local.environment}-maintenance"
   description         = "Run daily expired-row sweep and deleting-account recovery on the API Lambda"
   schedule_expression = "rate(1 day)"
 
   tags = {
-    Name = "micup-${var.environment}-maintenance"
+    Name = "micup-${local.environment}-maintenance"
   }
 }
 
 resource "aws_cloudwatch_event_target" "maintenance" {
   rule      = aws_cloudwatch_event_rule.maintenance.name
-  target_id = "micup-${var.environment}-api-maintenance"
+  target_id = "micup-${local.environment}-api-maintenance"
   arn       = aws_lambda_function.api.arn
   input     = jsonencode({ action = "maintenance" })
 }

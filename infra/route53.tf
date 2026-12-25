@@ -1,6 +1,6 @@
 # Create the Route 53 public hosted zone for micup.live
 resource "aws_route53_zone" "primary" {
-  name    = var.domain_name
+  name    = local.domain_name
   comment = "Public hosted zone for MicUp"
 
   tags = {
@@ -11,7 +11,7 @@ resource "aws_route53_zone" "primary" {
 # Apex domain (IPv4)
 resource "aws_route53_record" "apex_a" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = var.domain_name
+  name    = local.domain_name
   type    = "A"
 
   alias {
@@ -24,7 +24,7 @@ resource "aws_route53_record" "apex_a" {
 # Apex domain (IPv6)
 resource "aws_route53_record" "apex_aaaa" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = var.domain_name
+  name    = local.domain_name
   type    = "AAAA"
 
   alias {
@@ -37,7 +37,7 @@ resource "aws_route53_record" "apex_aaaa" {
 # WWW subdomain (IPv4)
 resource "aws_route53_record" "www_a" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = "www.${var.domain_name}"
+  name    = "www.${local.domain_name}"
   type    = "A"
 
   alias {
@@ -50,7 +50,7 @@ resource "aws_route53_record" "www_a" {
 # WWW subdomain (IPv6)
 resource "aws_route53_record" "www_aaaa" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = "www.${var.domain_name}"
+  name    = "www.${local.domain_name}"
   type    = "AAAA"
 
   alias {
@@ -63,7 +63,7 @@ resource "aws_route53_record" "www_aaaa" {
 # ImprovMX Email Forwarding (MX)
 resource "aws_route53_record" "email_mx" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = var.domain_name
+  name    = local.domain_name
   type    = "MX"
   ttl     = 300
   records = [
@@ -75,7 +75,7 @@ resource "aws_route53_record" "email_mx" {
 # ImprovMX & SES SPF record (TXT)
 resource "aws_route53_record" "email_spf" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = var.domain_name
+  name    = local.domain_name
   type    = "TXT"
   ttl     = 300
   records = [
@@ -88,7 +88,7 @@ resource "aws_route53_record" "email_spf" {
 # DMARC record for email deliverability
 resource "aws_route53_record" "email_dmarc" {
   zone_id = aws_route53_zone.primary.zone_id
-  name    = "_dmarc.${var.domain_name}"
+  name    = "_dmarc.${local.domain_name}"
   type    = "TXT"
   ttl     = 300
   records = [

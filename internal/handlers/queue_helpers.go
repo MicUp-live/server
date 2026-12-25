@@ -11,6 +11,9 @@ import (
 const publicQueueCacheControl = "public, max-age=2, s-maxage=3"
 
 func publicQueueETag(event *models.Event) string {
+	if event.CatalogRevision != "" {
+		return fmt.Sprintf(`"%s-%d-%d-%s"`, event.ID, event.QueueVersion, event.MetadataVersion, event.CatalogRevision)
+	}
 	return fmt.Sprintf(`"%s-%d-%d"`, event.ID, event.QueueVersion, event.MetadataVersion)
 }
 
@@ -52,6 +55,9 @@ func buildPublicQueuePayload(event *models.Event, items []models.PublicQueueItem
 	}
 	if event.AllowSongReplacement {
 		payload["allow_song_replacement"] = true
+	}
+	if event.CatalogRevision != "" {
+		payload["catalog_revision"] = event.CatalogRevision
 	}
 	return payload
 }

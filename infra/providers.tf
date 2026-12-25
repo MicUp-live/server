@@ -1,11 +1,17 @@
+locals {
+  aws_region  = "us-east-2"
+  environment = "production"
+  domain_name = "micup.live"
+}
+
 provider "aws" {
-  region              = var.aws_region
+  region              = local.aws_region
   allowed_account_ids = ["223662764170"]
 
   default_tags {
     tags = {
       Project     = "MicUp"
-      Environment = var.environment
+      Environment = local.environment
       ManagedBy   = "OpenTofu"
     }
   }
@@ -20,7 +26,7 @@ provider "aws" {
   default_tags {
     tags = {
       Project     = "MicUp"
-      Environment = var.environment
+      Environment = local.environment
       ManagedBy   = "OpenTofu"
     }
   }

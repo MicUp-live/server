@@ -25,6 +25,7 @@ export function useHostQueueMutations({
     const [savingSettings, setSavingSettings] = useState(false)
     const [savingWeights, setSavingWeights] = useState(false)
     const deferringIdsRef = useRef(new Set())
+    const blockingDevicesRef = useRef(false)
 
     const runFenced = useCallback((run) => executeFencedMutation({
         run,
@@ -394,6 +395,40 @@ export function useHostQueueMutations({
         }
     }, [])
 
+    const toggleBlockSingerDevice = useCallback(async (request) => {
+        const deviceId = request?.singer_device_id?.trim()
+        if (!currentEvent || !deviceId || blockingDevicesRef.current) return
+        blockingDevicesRef.current = true
+        const existing = Array.isArray(currentEvent.blocked_singer_devices) ? currentEvent.blocked_singer_devices : []
+        const isBlocked = existing.includes(deviceId)
+        const nextBlocked = isBlocked ? existing.filter(id => id !== deviceId) : [...existing, deviceId]
+        try {
+            const updated = await api.patch(`/events/${currentEvent.id}`, { blocked_singer_devices: nextBlocked })
+            setEvents(prev => prev.map(e => e.id === currentEvent.id ? updated : e))
+            showToast(isBlocked ? `Unmuted ${request.singer_name}'s device` : `Muted ${request.singer_name}'s device for this show`)
+            refreshQueue?.(false)
+        } catch {
+            showToast('Failed to update muted devices', 'error')
+        } finally {
+            blockingDevicesRef.current = false
+        }
+    }, [currentEvent, setEvents, refreshQueue])
+
+    const unmuteAllDevices = useCallback(async () => {
+        if (!currentEvent || blockingDevicesRef.current) return
+        blockingDevicesRef.current = true
+        try {
+            const updated = await api.patch(`/events/${currentEvent.id}`, { blocked_singer_devices: [] })
+            setEvents(prev => prev.map(e => e.id === currentEvent.id ? updated : e))
+            showToast('Unmuted all devices for this show')
+            refreshQueue?.(false)
+        } catch {
+            showToast('Failed to unmute devices', 'error')
+        } finally {
+            blockingDevicesRef.current = false
+        }
+    }, [currentEvent, setEvents, refreshQueue])
+
     return {
         copiedId,
         decliningInProgress,
@@ -421,5 +456,7 @@ export function useHostQueueMutations({
         advanceRound,
         copySongInfo,
         copySingerLink,
+        toggleBlockSingerDevice,
+        unmuteAllDevices,
     }
 }

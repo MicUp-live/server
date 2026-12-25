@@ -296,7 +296,8 @@ func isKnownDeveloperScope(scope string) bool {
 	}
 }
 
-// normalizeScopes de-duplicates requested scopes, defaulting to the standard read/write set,
+// normalizeScopes de-duplicates requested scopes, defaulting to least-privilege
+// show/queue scopes (never granting catalogs:write or events:write by default),
 // and returns the first unrecognized scope string if any is present.
 func normalizeScopes(scopes []string) ([]string, string) {
 	seen := make(map[string]struct{})
@@ -316,7 +317,7 @@ func normalizeScopes(scopes []string) ([]string, string) {
 		result = append(result, scope)
 	}
 	if len(result) == 0 {
-		return []string{DeveloperScopeEventsRead, DeveloperScopeEventsWrite, DeveloperScopeRequestsRead, DeveloperScopeRequestsWrite, DeveloperScopeCatalogsWrite}, ""
+		return []string{DeveloperScopeEventsRead, DeveloperScopeRequestsRead, DeveloperScopeRequestsWrite}, ""
 	}
 	return result, ""
 }

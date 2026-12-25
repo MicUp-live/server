@@ -58,6 +58,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
     const [loadingInfo, setLoadingInfo] = useState(true)
     const [infoError, setInfoError] = useState('')
     const [retryCount, setRetryCount] = useState(0)
+    const [catalogReloadCount, setCatalogReloadCount] = useState(0)
 
     const [viewMode, setViewMode] = useState('songs') // 'songs' | 'artists' | 'favorites'
     const [favSongs, setFavSongs] = useState(() => getFavoriteSongs())
@@ -74,6 +75,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
 
     const buzzedRequestsRef = useRef(new Set())
     const prevEventStatusRef = useRef({ id: null, status: null })
+    const lastCatalogRevRef = useRef({ id: null, rev: null })
 
     // Announce live show status transitions (pause, resume, end, restart) once
     useEffect(() => {
@@ -182,6 +184,13 @@ export function PublicBook({ id, code, eventId, eventMode }) {
             }
             setEvent(prev => mergeEventQueueUpdate(prev, data))
         }
+        if (event?.id && data.catalog_revision) {
+            const prevRev = lastCatalogRevRef.current
+            if (prevRev.id === event.id && prevRev.rev && prevRev.rev !== data.catalog_revision) {
+                setCatalogReloadCount(c => c + 1)
+            }
+            lastCatalogRevRef.current = { id: event.id, rev: data.catalog_revision }
+        }
 
         const targetKey = event?.id
         if (!targetKey) return
@@ -249,7 +258,7 @@ export function PublicBook({ id, code, eventId, eventMode }) {
         favSongs,
         favArtists,
         viewMode,
-        retryCount,
+        retryCount: retryCount + catalogReloadCount,
     })
 
     const handleToggleSongFavorite = (e, song) => {

@@ -47,6 +47,7 @@ export function ShowSettingsModal({
     savingSettings = false,
     onRotateOpenKJKey,
     rotatingKey = false,
+    onUnmuteAllDevices,
     onEndShow,
     onDeleteEvent,
     deletingEvent = false,
@@ -271,6 +272,30 @@ export function ShowSettingsModal({
                         onChange={pin => setSettingsForm(prev => ({ ...prev, kiosk_pin: pin }))}
                         hasExistingPin={!!currentEvent.kiosk_pin}
                     />
+
+                    {Array.isArray(currentEvent.blocked_singer_devices) && currentEvent.blocked_singer_devices.length > 0 && (
+                        <div class="kj-dialog-panel kj-modal-row">
+                            <div>
+                                <div class="kj-dialog-panel__title">
+                                    <Icon name="ban" size={15} />
+                                    Muted Singer Devices ({currentEvent.blocked_singer_devices.length})
+                                </div>
+                                <p class="kj-dialog-panel__sub kj-dialog-panel__sub--flush">
+                                    Muted devices cannot submit new requests or replace songs for this show.
+                                </p>
+                            </div>
+                            {onUnmuteAllDevices && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={onUnmuteAllDevices}
+                                >
+                                    Unmute all
+                                </Button>
+                            )}
+                        </div>
+                    )}
 
                     <div class="kj-dialog-panel">
                         <label class="kj-dialog-check-row">

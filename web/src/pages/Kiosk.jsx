@@ -86,6 +86,9 @@ export function Kiosk({ id, code }) {
         onEventStatusChange: (nextStatus) => setEvent(prev => prev ? { ...prev, status: nextStatus } : prev),
     })
 
+    const [catalogReloadCount, setCatalogReloadCount] = useState(0)
+    const lastCatalogRevRef = useRef({ id: null, rev: null })
+
     useEffect(() => () => { workerRef.current?.terminate(); workerRef.current = null }, [])
 
     useQueuePolling({
@@ -97,6 +100,13 @@ export function Kiosk({ id, code }) {
         onData: (data) => {
             if (!data) return
             setEvent(prev => mergeEventQueueUpdate(prev, data))
+            if (event?.id && data.catalog_revision) {
+                const prevRev = lastCatalogRevRef.current
+                if (prevRev.id === event.id && prevRev.rev && prevRev.rev !== data.catalog_revision) {
+                    setCatalogReloadCount(c => c + 1)
+                }
+                lastCatalogRevRef.current = { id: event.id, rev: data.catalog_revision }
+            }
         },
     })
 
@@ -141,7 +151,7 @@ export function Kiosk({ id, code }) {
     useEffect(() => {
         if (!event?.id || (!event?.songbook_id && !event?.public_songbook_id)) return
         let cancelled = false
-        setLoading(true)
+        if (catalogReloadCount === 0) setLoading(true)
         setStaticManifest(null)
         setAllSongs([])
         setWorkerArtists([])
@@ -206,7 +216,7 @@ export function Kiosk({ id, code }) {
 
         void loadCatalog()
         return () => { cancelled = true }
-    }, [event?.id, event?.songbook_id])
+    }, [event?.id, event?.songbook_id, catalogReloadCount])
 
     // Load letter songs from the search worker when letter changes in songs view
     useEffect(() => {

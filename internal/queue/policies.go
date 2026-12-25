@@ -44,6 +44,8 @@ func mapReplaceSongError(err error) error {
 		return ErrShowEnded
 	case errors.Is(err, store.ErrWriteInsDisabled):
 		return ErrWriteInsDisabled
+	case errors.Is(err, store.ErrSingerBlocked):
+		return ErrSingerBlocked
 	case errors.Is(err, store.ErrSongReplacementDisabled):
 		return ErrSongReplacementDisabled
 	case errors.Is(err, store.ErrRequestAlreadyCalled):

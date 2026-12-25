@@ -77,9 +77,10 @@ func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChan
 			return err
 		}
 		var previous *time.Time
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(
+		if err := tx.QueryRow(ctx, `SELECT GREATEST(
 			(SELECT updated_at FROM catalog_changes WHERE songbook_id = $1 AND song_id = $2),
-			(SELECT MAX(updated_at) FROM catalog_changes WHERE songbook_id = $1)
+			(SELECT MAX(updated_at) FROM catalog_changes WHERE songbook_id = $1),
+			(SELECT updated_at FROM songbooks WHERE id = $1)
 		)`, change.SongbookID, catalogWriteClock).Scan(&previous); err != nil {
 			return fmt.Errorf("read catalog override revision: %w", err)
 		}
@@ -105,7 +106,14 @@ func (s *Store) PutCatalogChange(ctx context.Context, change *models.CatalogChan
 		if err != nil {
 			return fmt.Errorf("put catalog change: %w", err)
 		}
-		return writeCatalogMarker(ctx, tx, change.SongbookID, catalogWriteClock, writtenAt)
+		if err := writeCatalogMarker(ctx, tx, change.SongbookID, catalogWriteClock, writtenAt); err != nil {
+			return err
+		}
+		// Advance songbooks.updated_at so live show catalog_revision reflects mid-show song edits.
+		if _, err := tx.Exec(ctx, `UPDATE songbooks SET updated_at = $1 WHERE id = $2`, writtenAt, change.SongbookID); err != nil {
+			return fmt.Errorf("touch songbook updated_at: %w", err)
+		}
+		return nil
 	})
 	if err == nil {
 		change.UpdatedAt = writtenAt

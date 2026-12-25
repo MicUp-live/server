@@ -4,18 +4,21 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
 	"micup.live/server/internal/models"
 )
 
+const maxEventURLBytes = 2048
+
 // GenerateJoinCode generates a random 4-letter join code excluding confusing characters.
 func GenerateJoinCode() string {
 	const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ" // Exclude I, O to avoid confusion
 	bytes := make([]byte, 4)
 	if _, err := rand.Read(bytes); err != nil {
-		return "KARA"
+		panic(fmt.Errorf("generate join code: crypto/rand failed: %w", err))
 	}
 	for i, b := range bytes {
 		bytes[i] = chars[int(b)%len(chars)]
@@ -28,7 +31,7 @@ func GenerateKioskPIN() string {
 	const digits = "0123456789"
 	b := make([]byte, 4)
 	if _, err := rand.Read(b); err != nil {
-		return "1234"
+		panic(fmt.Errorf("generate kiosk PIN: crypto/rand failed: %w", err))
 	}
 	for i := range b {
 		b[i] = digits[int(b[i])%len(digits)]
@@ -55,6 +58,26 @@ func isValidJoinCode(code string) bool {
 	return true
 }
 
+func validateOptionalHTTPSURL(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if len(trimmed) > maxEventURLBytes {
+		return fmt.Errorf("tip_url must be at most %d characters: %w", maxEventURLBytes, os.ErrInvalid)
+	}
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] < 0x20 || trimmed[i] == 0x7f {
+			return fmt.Errorf("tip_url must be a valid https URL: %w", os.ErrInvalid)
+		}
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" || parsed.User != nil {
+		return fmt.Errorf("tip_url must be a valid https URL: %w", os.ErrInvalid)
+	}
+	return nil
+}
+
 func validateEventUpdate(update models.EventUpdate) error {
 	if update.Name != nil && strings.TrimSpace(*update.Name) == "" {
 		return fmt.Errorf("event name is required: %w", os.ErrInvalid)
@@ -63,6 +86,11 @@ func validateEventUpdate(update models.EventUpdate) error {
 		code := strings.ToUpper(strings.TrimSpace(*update.JoinCode))
 		if !isValidJoinCode(code) {
 			return fmt.Errorf("join code must be 1 to 16 letters or digits: %w", os.ErrInvalid)
+		}
+	}
+	if update.TipURL != nil {
+		if err := validateOptionalHTTPSURL(*update.TipURL); err != nil {
+			return err
 		}
 	}
 	if update.SingerWeights != nil {

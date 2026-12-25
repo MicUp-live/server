@@ -122,9 +122,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Done (2026-12-24): Replaced the per-row `completed` loop in `internal/handlers/openkj.go` (`ClearRequests`) with atomic single-transaction `ClearActiveRequests` (`internal/store/postgres/clear_requests.go`, `queue.Service.ClearActiveRequests`), archiving `pending`/`accepted`/`up_next` requests in the current session without setting `completed_at` and bumping `queue_version` in the same transaction.
   - Evidence: `TestOpenKJClearRequests_ArchivesAtomicallyWithoutCompleted_M5_Postgres` (`internal/app/queue_validation_openkj_test.go`), `mise run check`.
 
-- [ ] **M6 — Import manifest size cap coverage (Medium)**
-  - Progress (single-Lambda refactor): `CreateImportUpload` (`internal/handlers/songbook.go:383-386`) now rejects `size > catalog.MaxImportManifestBytes` (50 MiB) with HTTP `400`, and `fetchSourceManifest` (`internal/catalog/inline_executor.go:256-282`) bounds reads with `io.LimitReader(obj.Body, maxBytes+1)`, failing oversize jobs cleanly and deleting the S3 object. Evidence: `TestInlineExecutor_RunImport_OversizedManifestFailsJobAndDeletesObject` (`internal/catalog/inline_executor_test.go:373`).
-  - Remaining: add a handler/router test verifying oversize `POST /api/v1/songbooks/{id}/import-uploads` returns `400`, and optionally enforce `catalog.MaxImportManifestBytes` in `catalog.Service.CreateImportUpload` (`internal/catalog/service.go:473`) as defense in depth.
+- [x] **M6 — Import manifest size cap coverage (Medium)**
+  - Done (2026-12-24): `CreateImportUpload` in both `internal/handlers/songbook.go` and `internal/catalog/service.go` rejects `size > catalog.MaxImportManifestBytes` (50 MiB) with HTTP `400` / `ErrInvalidUploadRequest`, and `fetchSourceManifest` (`internal/catalog/inline_executor.go`) bounds reads with `io.LimitReader(obj.Body, maxBytes+1)`, failing oversize jobs cleanly and deleting the S3 object.
+  - Evidence: `TestInlineExecutor_RunImport_OversizedManifestFailsJobAndDeletesObject` (`internal/catalog/inline_executor_test.go`), `TestRouterHardening_M6ImportCapAndL1Validation_Postgres` (`internal/app/hardening_test.go`), `mise run check`.
 
 - [ ] **M7 — Player ↔ MicUp.live integration gaps (Medium, mostly in `micup-player`)**
   - Problem:
@@ -144,15 +144,15 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Verify: `rg -i 'catalog-worker|import-worker|import-reconciler|catalog-gc|SQS|letter shard' docs ARCHITECTURE.md README.md` returns only intentional historical notes; `git diff --check` passes.
 
 - [ ] **L1 — Low-severity hardening (grouped) (Low)**
-  - Developer keys: keys with no `ScopeVersion` or no scopes pass every scope check, even in enforce mode (`internal/handlers/developer.go:232-235`). The app default is `report` if the env var is unset (`internal/config/config.go:119`). Unknown scope strings are accepted.
+  - Developer keys: ~~The app default is `report` if the env var is unset~~ and ~~Unknown scope strings are accepted~~ fixed 2026-12-24 (`internal/config/config.go` and `internal/handlers/developer.go` now default to `enforce` and reject unknown scope strings with `400`). Legacy `ScopeVersion == 0` keys remain grandfathered until retired.
   - Kiosk PIN: 4 digits, stored in plaintext (`HashKioskPIN` is unused). Since R3 it has its own `kiosk-pin` bucket (10/min per event).
-  - `tip_url`/`avatar_url` aren't validated (`internal/event/helpers.go:47`, `internal/handlers/auth.go:231`). `avatar_url` goes into `<img src>`. Require https.
+  - ~~`tip_url`/`avatar_url` aren't validated.~~ Done 2026-12-24: `validateOptionalHTTPSURL` in `internal/event/helpers.go` (enforced on create + update) and `validOptionalHTTPSURL` in `internal/handlers/auth_profile.go` require `https://` with non-empty host, no userinfo/control chars, and <= 2048 bytes (empty allowed to clear).
   - ~~`imports/*` S3 objects are readable via CloudFront's default behavior.~~ Done 2026-12-11: `DenyCloudFrontPrivatePrefix` denies `imports/*` too; `infra/bucket-policy.test.mjs` (`mise run test:edge`) guards it.
   - Token secrets: ~~hardcoded fallback cancel-token secret~~ and ~~key reuse~~ fixed in R5: each token family signs with its own HKDF-SHA256 subkey (`internal/tokenkey`), and a missing secret fails closed (no fallback). The secret is in plaintext in Lambda env and OpenTofu state. Progress (2026-12-11): v1.33.0 reads it from SSM `/micup/production/auth-secret` (seeded, `source=ssm`). Phase 2A (`chore/remove-legacy-auth-secret`) removes the Lambda env var, the fallback, and `random_password.auth_secret` from state (`removed`, `destroy = false`). Remaining: apply the hardened plan role in `aws-accounts`, add the PR `tofu plan` (Phase 2B), rotate once because old state versions hold the old value (RUNBOOK "SSM cutover").
   - Enumeration: login timing and register 409 reveal which emails have accounts.
-  - Bad-random fallbacks: `"KARA"` and `"1234"` (`internal/event/helpers.go:17,30`) should fail closed instead.
-  - Toolchain: bump the go 1.26.0 pin in `.mise.toml` to the latest 1.26.x (govulncheck GO-2026-6859).
-  - Verify: each fix has a focused unit test. Re-run `govulncheck ./...`.
+  - ~~Bad-random fallbacks: `"KARA"` and `"1234"` (`internal/event/helpers.go:17,30`) should fail closed instead.~~ Done 2026-12-24: `GenerateJoinCode` and `GenerateKioskPIN` panic on `crypto/rand.Read` failure instead of returning static fallbacks.
+  - ~~Toolchain: bump the go 1.26.0 pin in `.mise.toml` to the latest 1.26.x (govulncheck GO-2026-6859).~~ Done (`.mise.toml` pinned to `1.26.12`, `govulncheck` clean).
+  - Evidence: `TestRouterHardening_M6ImportCapAndL1Validation_Postgres` (`internal/app/hardening_test.go`), `TestLoadEnvironmentUsesDevelopmentDefaults` (`internal/config/config_test.go`), `mise run check`.
 
 - [ ] **INV1 — Needs investigation (suspected, not confirmed)**
   - ~~Fair Priority rank-gap fallback~~ Confirmed and fixed in R4 (`TestCreateRequestAtVersionClosedRankGapRanksNewRequest`).

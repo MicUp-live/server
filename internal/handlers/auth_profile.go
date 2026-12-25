@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -56,6 +57,10 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusBadRequest, "Please enter a valid email address.")
 		return
 	}
+	if req.AvatarURL != nil && !validOptionalHTTPSURL(*req.AvatarURL) {
+		writeAuthError(w, http.StatusBadRequest, "Avatar URL must be a valid https URL.")
+		return
+	}
 
 	updatedUser := *user
 	emailChanged := applyProfileUpdates(&updatedUser, user.Email, req)
@@ -82,6 +87,24 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 func validProfileEmail(email string) bool {
 	at := strings.Index(email, "@")
 	return at > 0 && at < len(email)-1 && !strings.ContainsAny(email, " \t\r\n")
+}
+
+// validOptionalHTTPSURL accepts an empty string (clears the field) or an https URL with a hostname.
+func validOptionalHTTPSURL(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return true
+	}
+	if len(trimmed) > 2048 {
+		return false
+	}
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] < 0x20 || trimmed[i] == 0x7f {
+			return false
+		}
+	}
+	parsed, err := url.Parse(trimmed)
+	return err == nil && strings.EqualFold(parsed.Scheme, "https") && parsed.Hostname() != "" && parsed.User == nil
 }
 
 func applyProfileUpdates(updated *models.User, currentEmail string, req updateProfileRequest) bool {

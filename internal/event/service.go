@@ -89,6 +89,9 @@ func (s *Service) CreateEvent(ctx context.Context, ownerID string, req models.Ev
 	if name == "" {
 		name = "Karaoke Night"
 	}
+	if err := validateOptionalHTTPSURL(req.TipURL); err != nil {
+		return nil, err
+	}
 
 	_, fencedCtx, err := s.authorizeHosting(ctx, ownerID, req.SongbookID)
 	if err != nil {

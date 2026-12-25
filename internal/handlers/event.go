@@ -79,6 +79,10 @@ func (h *EventHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		if writeEventHostingError(w, err) {
 			return
 		}
+		if errors.Is(err, os.ErrInvalid) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		if errors.Is(err, os.ErrExist) {
 			http.Error(w, "join code is already in use", http.StatusConflict)
 			return

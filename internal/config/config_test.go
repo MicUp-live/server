@@ -51,23 +51,23 @@ func TestLoadEnvironmentUsesDevelopmentDefaults(t *testing.T) {
 	if cfg.EmailTransport != "log" {
 		t.Fatalf("development email transport = %q; want log", cfg.EmailTransport)
 	}
-	if cfg.DeveloperKeyScopeMode != DeveloperKeyScopeReport {
-		t.Fatalf("developer key scope mode = %q; want report", cfg.DeveloperKeyScopeMode)
+	if cfg.DeveloperKeyScopeMode != DeveloperKeyScopeEnforce {
+		t.Fatalf("developer key scope mode = %q; want enforce", cfg.DeveloperKeyScopeMode)
 	}
 }
 
 func TestLoadEnvironmentParsesDeveloperKeyScopeMode(t *testing.T) {
 	t.Setenv("APP_ENV", Development)
 	t.Setenv("AUTH_SECRET", testAuthSecret)
-	t.Setenv("DEVELOPER_KEY_SCOPE_MODE", DeveloperKeyScopeEnforce)
+	t.Setenv("DEVELOPER_KEY_SCOPE_MODE", DeveloperKeyScopeReport)
 	setTestPostgresEnv(t)
 
 	cfg, err := LoadEnvironment()
 	if err != nil {
 		t.Fatalf("load configuration: %v", err)
 	}
-	if cfg.DeveloperKeyScopeMode != DeveloperKeyScopeEnforce {
-		t.Fatalf("developer key scope mode = %q; want enforce", cfg.DeveloperKeyScopeMode)
+	if cfg.DeveloperKeyScopeMode != DeveloperKeyScopeReport {
+		t.Fatalf("developer key scope mode = %q; want report", cfg.DeveloperKeyScopeMode)
 	}
 	t.Setenv("DEVELOPER_KEY_SCOPE_MODE", "invalid")
 	if _, err := LoadEnvironment(); err == nil {

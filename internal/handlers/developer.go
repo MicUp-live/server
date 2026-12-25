@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -55,14 +56,14 @@ type createKeyRequest struct {
 type DeveloperHandler struct {
 	store     store.DeveloperKeyStore
 	authStore store.AuthStore
-	// ScopeMode is report by default for a safe staged rollout. Set it to
-	// enforce after existing integrations have been inventoried or migrated.
+	// ScopeMode is enforce by default. Set it to report only when auditing
+	// legacy integrations without rejecting requests.
 	ScopeMode string
 }
 
 // NewDeveloperHandler wires the developer token store and auth store.
 func NewDeveloperHandler(keyStore store.DeveloperKeyStore, authStore store.AuthStore) *DeveloperHandler {
-	return &DeveloperHandler{store: keyStore, authStore: authStore, ScopeMode: DeveloperKeyScopeReport}
+	return &DeveloperHandler{store: keyStore, authStore: authStore, ScopeMode: DeveloperKeyScopeEnforce}
 }
 
 // CreateKey issues a new scoped key and returns the raw secret exactly once.
@@ -78,7 +79,11 @@ func (h *DeveloperHandler) CreateKey(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "name is required", http.StatusBadRequest)
 		return
 	}
-	scopes := normalizeScopes(req.Scopes)
+	scopes, unknown := normalizeScopes(req.Scopes)
+	if unknown != "" {
+		http.Error(w, fmt.Sprintf("unknown scope: %q", unknown), http.StatusBadRequest)
+		return
+	}
 
 	rawKey, err := newRawKey()
 	if err != nil {
@@ -213,10 +218,7 @@ func (h *DeveloperHandler) RequireScope(scope string, next http.HandlerFunc) htt
 			return
 		}
 		mode := h.ScopeMode
-		if mode == "" {
-			mode = DeveloperKeyScopeReport
-		}
-		if mode == DeveloperKeyScopeEnforce {
+		if mode != DeveloperKeyScopeReport {
 			writeDeveloperJSON(w, http.StatusForbidden, map[string]string{
 				"error":          "insufficient_scope",
 				"detail":         "developer key does not include the required scope",
@@ -281,14 +283,31 @@ func ref(rawKey string) string {
 	return developerKeyPrefix + p
 }
 
-// normalizeScopes de-duplicates requested scopes, defaulting to a read/write set.
-func normalizeScopes(scopes []string) []string {
+func isKnownDeveloperScope(scope string) bool {
+	switch scope {
+	case DeveloperScopeEventsRead,
+		DeveloperScopeEventsWrite,
+		DeveloperScopeRequestsRead,
+		DeveloperScopeRequestsWrite,
+		DeveloperScopeCatalogsWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// normalizeScopes de-duplicates requested scopes, defaulting to the standard read/write set,
+// and returns the first unrecognized scope string if any is present.
+func normalizeScopes(scopes []string) ([]string, string) {
 	seen := make(map[string]struct{})
 	result := make([]string, 0, len(scopes))
 	for _, scope := range scopes {
 		scope = strings.TrimSpace(scope)
 		if scope == "" {
 			continue
+		}
+		if !isKnownDeveloperScope(scope) {
+			return nil, scope
 		}
 		if _, ok := seen[scope]; ok {
 			continue
@@ -297,9 +316,9 @@ func normalizeScopes(scopes []string) []string {
 		result = append(result, scope)
 	}
 	if len(result) == 0 {
-		return []string{DeveloperScopeEventsRead, DeveloperScopeEventsWrite, DeveloperScopeRequestsRead, DeveloperScopeRequestsWrite, DeveloperScopeCatalogsWrite}
+		return []string{DeveloperScopeEventsRead, DeveloperScopeEventsWrite, DeveloperScopeRequestsRead, DeveloperScopeRequestsWrite, DeveloperScopeCatalogsWrite}, ""
 	}
-	return result
+	return result, ""
 }
 
 func writeDeveloperJSON(w http.ResponseWriter, status int, value interface{}) {

@@ -168,7 +168,7 @@ func loadBaseEnvironment() Config {
 		cfg.Port = "8080"
 	}
 	if cfg.DeveloperKeyScopeMode == "" {
-		cfg.DeveloperKeyScopeMode = DeveloperKeyScopeReport
+		cfg.DeveloperKeyScopeMode = DeveloperKeyScopeEnforce
 	}
 	if cfg.OriginVerifyMode == "" {
 		cfg.OriginVerifyMode = OriginVerifyReport

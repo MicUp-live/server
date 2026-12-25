@@ -470,7 +470,7 @@ func (s *Service) CreateImportUpload(ctx context.Context, songbookID string, tot
 	if s.ImportJobs == nil || s.ManifestWriter == nil {
 		return nil, "", ErrServiceUnavailable
 	}
-	if totalSongs < 1 || size < 1 {
+	if totalSongs < 1 || size < 1 || size > MaxImportManifestBytes {
 		return nil, "", ErrInvalidUploadRequest
 	}
 	jobID := uuid.NewString()

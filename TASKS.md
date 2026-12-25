@@ -131,11 +131,9 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Fix: sync reorders (with version). Accept an optional, clamped `performed_at` on completion. Recommend PATs scoped to `requests:read/write`, or add per-event Player tokens. Show a clear "token expired" state.
   - Verify: player tests for reorder sync and `performed_at`. Server tests that a PAT created without scopes isn't granted `catalogs:write`, and that `performed_at` is clamped.
 
-- [ ] **M8 — Docs that agents treat as sources of truth are stale (Medium)**
-  - Problem: `docs/CONTRACTS.md` still references retired SQS queues, separate worker Lambdas (`cmd/catalog-worker`, `cmd/import-worker`, `cmd/import-reconciler`, `cmd/catalog-gc`), and S3 letter shards after the single-API-Lambda collapse (`2ceca72`, `c0f829f`). (Earlier DynamoDB doc drift was swept on 2026-11-29 and `cmd/import-worker` was removed.)
-  - Impact: coding agents following `AGENTS.md` reason from obsolete topology and nonexistent binaries.
-  - Fix: reconcile `docs/CONTRACTS.md` (especially C06–C08) and any remaining references with `catalog.InlineExecutor`, the single API Lambda maintenance trigger, and search-worker letter browsing.
-  - Verify: `rg -i 'catalog-worker|import-worker|import-reconciler|catalog-gc|SQS|letter shard' docs ARCHITECTURE.md README.md` returns only intentional historical notes; `git diff --check` passes.
+- [x] **M8 — Docs that agents treat as sources of truth are stale (Medium)**
+  - Done (2026-12-24): Reconciled `docs/CONTRACTS.md` (C06, C07, C08, and SC1) and `docs/CI_CD.md` with the single-API-Lambda topology (`catalog.InlineExecutor`, daily EventBridge `app.RunMaintenance`, MiniSearch A–Z browsing with no S3 letter shards, and H4 co-host revocation/owner controls), removing references to retired `cmd/catalog-worker`, `cmd/import-worker`, `cmd/import-reconciler`, and `cmd/catalog-gc` binaries.
+  - Evidence: `rg -i 'catalog-worker|import-worker|import-reconciler|catalog-gc|SQS|letter shard' docs ARCHITECTURE.md README.md` (remaining hits are intentional historical/IAM-policy notes only) and `git diff --check`.
 
 - [ ] **L1 — Low-severity hardening (grouped) (Low)**
   - Developer keys: ~~The app default is `report` if the env var is unset~~ and ~~Unknown scope strings are accepted~~ fixed 2026-12-24 (`internal/config/config.go` and `internal/handlers/developer.go` now default to `enforce` and reject unknown scope strings with `400`). Legacy `ScopeVersion == 0` keys remain grandfathered until retired.

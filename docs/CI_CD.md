@@ -54,7 +54,7 @@ The first five jobs run in parallel with read-only `contents` permission, and
 | `Plan infrastructure` | After `Build`, same-repository PRs only: read-only `tofu plan -lock=false` with the hardened plan role, then `deploy:guard`, with plan counts in the job summary | no |
 
 Security scans run only on pull requests; `Main` does not repeat them.
-The Go tests need PostgreSQL but not LocalStack (verified with S3/SQS
+The Go tests need PostgreSQL but not LocalStack (verified with S3
 endpoints pointed at a closed port), so CI starts only the `postgres` service.
 
 ### Plan infrastructure

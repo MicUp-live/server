@@ -508,7 +508,7 @@
           "Authentication"
         ],
         "summary": "Confirm password reset and set new password",
-        "description": "A reset link expires after one hour. A successful reset atomically replaces\nthe password and invalidates all previously issued reset links and bearer\naccess/refresh sessions for the account. Existing passkeys, developer keys,\nand OpenKJ credentials remain separate authorities. Concurrent or repeated\nuse of an invalidated link returns 400. A storage failure returns 500;\nretry may succeed if the first attempt did not commit. After an ambiguous\nresponse, a consumed link returns 400; sign in with the new password or\nrequest a fresh link. The refresh cookie is cleared on success.\n",
+        "description": "A reset link expires after one hour. A successful reset atomically replaces\nthe password, marks the email verified, and invalidates all previously issued\nreset links and bearer access/refresh sessions for the account. If the account\nwas unverified before reset, all passkeys, WebAuthn ceremonies, and developer\nAPI keys are unconditionally revoked in the same transaction to defeat\npre-account hijacking. Verified accounts keep passkeys and API keys unless\n`revoke_passkeys` or `revoke_api_keys` is set to true. OpenKJ per-show keys\nremain separate authorities. Concurrent or repeated use of an invalidated link\nreturns 400. A storage failure returns 500; retry may succeed if the first\nattempt did not commit. After an ambiguous response, a consumed link returns\n400; sign in with the new password or request a fresh link. The refresh cookie\nis cleared on success.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -3989,6 +3989,16 @@
             "type": "string",
             "minLength": 8,
             "example": "newpassword123"
+          },
+          "revoke_passkeys": {
+            "type": "boolean",
+            "description": "Optional. On verified accounts, remove all registered passkeys and active WebAuthn ceremonies (always applied on unverified accounts).",
+            "default": false
+          },
+          "revoke_api_keys": {
+            "type": "boolean",
+            "description": "Optional. On verified accounts, revoke all active developer API keys (always applied on unverified accounts).",
+            "default": false
           }
         }
       },

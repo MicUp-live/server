@@ -43,9 +43,15 @@ var ErrEventDeleting error = EventDeletingError{}
 
 // PasswordResetCommit replaces the password and advances authority atomically.
 // Missing epochs on legacy records are equivalent to the empty epoch.
+// When the account was unverified before reset, completing the reset proves
+// email ownership (setting email_verified=true) and unconditionally revokes
+// passkeys and developer keys to defeat pre-account hijacking. Verified
+// accounts may also opt in via RevokePasskeys and RevokeDeveloperKeys.
 type PasswordResetCommit struct {
 	UserID, Email, ExpectedAuthEpoch, AuthEpoch, PasswordHash string
 	ExpiresAt                                                 time.Time
+	RevokePasskeys                                            bool
+	RevokeDeveloperKeys                                       bool
 }
 
 // CredentialChange replaces a user's email and/or password and advances

@@ -613,6 +613,22 @@
     text-decoration: underline;
 }
 
+.auth-checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-4);
+}
+
+.auth-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
 .header-verify-badge {
     font-size: var(--text-xs);
     padding: 1px 6px;

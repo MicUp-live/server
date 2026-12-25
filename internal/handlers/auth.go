@@ -271,8 +271,10 @@ type passwordResetRequest struct {
 }
 
 type passwordResetConfirmRequest struct {
-	Token    string `json:"token"`
-	Password string `json:"password"`
+	Token          string `json:"token"`
+	Password       string `json:"password"`
+	RevokePasskeys bool   `json:"revoke_passkeys"`
+	RevokeAPIKeys  bool   `json:"revoke_api_keys"`
 }
 
 // RequestPasswordReset sends a password reset link to the specified email if an account exists.
@@ -320,7 +322,10 @@ func (h *AuthHandler) ConfirmPasswordReset(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := h.PasswordReset.ConfirmPasswordReset(r.Context(), token, req.Password); err != nil {
+	if err := h.PasswordReset.ConfirmPasswordResetWithOptions(r.Context(), token, req.Password, auth.PasswordResetOptions{
+		RevokePasskeys:      req.RevokePasskeys,
+		RevokeDeveloperKeys: req.RevokeAPIKeys,
+	}); err != nil {
 		if errors.Is(err, store.ErrInvalidPasswordReset) {
 			writeAuthError(w, http.StatusBadRequest, "invalid or expired reset link")
 		} else if errors.Is(err, auth.ErrShortPassword) || errors.Is(err, auth.ErrLongPassword) {

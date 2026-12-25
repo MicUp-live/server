@@ -110,10 +110,24 @@ func (s *Service) RequestPasswordReset(ctx context.Context, address, baseURL str
 		fmt.Sprintf("%s/reset-password?token=%s", baseURL, token))
 }
 
+// PasswordResetOptions controls optional revocation of separate account
+// credentials on a verified account during password reset. Unverified accounts
+// always revoke passkeys and developer keys on reset.
+type PasswordResetOptions struct {
+	RevokePasskeys      bool
+	RevokeDeveloperKeys bool
+}
+
 // ConfirmPasswordReset consumes all links for the prior epoch and revokes prior
 // bearer sessions in the same conditional user update as password replacement.
 // A conflict is terminal: retrying an obsolete authorization cannot be safe.
 func (s *Service) ConfirmPasswordReset(ctx context.Context, token, password string) error {
+	return s.ConfirmPasswordResetWithOptions(ctx, token, password, PasswordResetOptions{})
+}
+
+// ConfirmPasswordResetWithOptions performs ConfirmPasswordReset with optional
+// passkey and developer-key revocation for verified accounts.
+func (s *Service) ConfirmPasswordResetWithOptions(ctx context.Context, token, password string, opts PasswordResetOptions) error {
 	if err := ValidatePassword(password); err != nil {
 		return err
 	}
@@ -132,10 +146,16 @@ func (s *Service) ConfirmPasswordReset(ctx context.Context, token, password stri
 	if claims.ExpiresAt <= s.now().Unix() {
 		return store.ErrInvalidPasswordReset
 	}
-	return s.store.ResetPassword(ctx, store.PasswordResetCommit{UserID: claims.UserID,
-		Email: claims.Email, ExpectedAuthEpoch: claims.AuthEpoch,
-		AuthEpoch: base64.RawURLEncoding.EncodeToString(epoch), PasswordHash: string(hash),
-		ExpiresAt: time.Unix(claims.ExpiresAt, 0)})
+	return s.store.ResetPassword(ctx, store.PasswordResetCommit{
+		UserID:              claims.UserID,
+		Email:               claims.Email,
+		ExpectedAuthEpoch:   claims.AuthEpoch,
+		AuthEpoch:           base64.RawURLEncoding.EncodeToString(epoch),
+		PasswordHash:        string(hash),
+		ExpiresAt:           time.Unix(claims.ExpiresAt, 0),
+		RevokePasskeys:      opts.RevokePasskeys,
+		RevokeDeveloperKeys: opts.RevokeDeveloperKeys,
+	})
 }
 
 func (s *Service) parseResetToken(token string) (*resetClaims, error) {

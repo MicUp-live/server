@@ -95,6 +95,10 @@ func classifyUserMutationFailure(ctx context.Context, tx pgx.Tx, userID, op, fal
 
 // ResetPassword consumes reset authority, changes the password, and invalidates
 // all previous bearer sessions in one conditional update of the user record.
+// Completing a reset proves email ownership: if the account was unverified,
+// email_verified becomes true and all passkeys, WebAuthn ceremonies, and
+// developer keys are revoked in the same transaction. Verified accounts revoke
+// passkeys and/or developer keys when explicitly requested.
 func (s *Store) ResetPassword(ctx context.Context, reset store.PasswordResetCommit) error {
 	now := s.currentTime()
 	normEmail := normalizedEmail(reset.Email)
@@ -106,17 +110,49 @@ func (s *Store) ResetPassword(ctx context.Context, reset store.PasswordResetComm
 
 	return s.withTx(ctx, func(tx pgx.Tx) error {
 		txNow := s.currentTime()
-		tag, err := tx.Exec(ctx,
-			`UPDATE users SET password_hash = $1, auth_epoch = $2, updated_at = $3
-			 WHERE id = $4 AND email = $5 AND deleting = FALSE AND auth_epoch = $6 AND $7 > $8`,
-			reset.PasswordHash, reset.AuthEpoch, txNow,
+		var emailVerified bool
+		err := tx.QueryRow(ctx,
+			`SELECT email_verified FROM users
+			 WHERE id = $1 AND email = $2 AND deleting = FALSE AND auth_epoch = $3 AND $4 > $5
+			 FOR UPDATE`,
 			reset.UserID, normEmail, reset.ExpectedAuthEpoch, reset.ExpiresAt.UTC(), txNow,
+		).Scan(&emailVerified)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return store.ErrInvalidPasswordReset
+		}
+		if err != nil {
+			return fmt.Errorf("reset password lock user: %w", err)
+		}
+
+		tag, err := tx.Exec(ctx,
+			`UPDATE users SET password_hash = $1, auth_epoch = $2, email_verified = TRUE, updated_at = $3
+			 WHERE id = $4 AND email = $5 AND deleting = FALSE AND auth_epoch = $6`,
+			reset.PasswordHash, reset.AuthEpoch, txNow,
+			reset.UserID, normEmail, reset.ExpectedAuthEpoch,
 		)
 		if err != nil {
 			return fmt.Errorf("reset password: %w", err)
 		}
 		if tag.RowsAffected() == 0 {
 			return store.ErrInvalidPasswordReset
+		}
+
+		if !emailVerified || reset.RevokePasskeys {
+			if _, err := tx.Exec(ctx, `DELETE FROM passkey_credentials WHERE user_id = $1`, reset.UserID); err != nil {
+				return fmt.Errorf("reset password revoke passkeys: %w", err)
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM webauthn_sessions WHERE user_id = $1`, reset.UserID); err != nil {
+				return fmt.Errorf("reset password revoke webauthn sessions: %w", err)
+			}
+		}
+		if !emailVerified || reset.RevokeDeveloperKeys {
+			if _, err := tx.Exec(ctx,
+				`UPDATE developer_keys SET revoked = TRUE, revoked_at = $1
+				 WHERE owner_id = $2 AND revoked = FALSE`,
+				txNow, reset.UserID,
+			); err != nil {
+				return fmt.Errorf("reset password revoke developer keys: %w", err)
+			}
 		}
 		return nil
 	})

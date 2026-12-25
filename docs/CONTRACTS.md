@@ -79,14 +79,21 @@ See [tokenkey tests](../internal/tokenkey/tokenkey_test.go),
 [queue token tests](../internal/queue/tokens_test.go), and
 [auth token tests](../internal/handlers/auth_tokens_test.go).
 Password-reset authorization is consumed with password replacement in one
-conditional user update. Success invalidates earlier reset links and bearer
-access/refresh sessions, including tokens without an epoch on legacy accounts.
-Passkeys and integration credentials retain their separate authority. Replay
-returns 400; storage failure returns 500. The PostgreSQL commit is `ResetPassword`
-(one `UPDATE users … WHERE id, email, auth_epoch match AND deleting = FALSE`).
+single-transaction `ResetPassword` commit (`SELECT email_verified … FOR UPDATE`,
+conditional `UPDATE users SET password_hash, auth_epoch, email_verified = TRUE`
+where `id`, `email`, `auth_epoch` match and `deleting = FALSE`). Success marks
+the email verified and invalidates earlier reset links and bearer access/refresh
+sessions, including tokens without an epoch on legacy accounts. If the account
+was unverified before reset, all `passkey_credentials`, `webauthn_sessions`, and
+`developer_keys` are unconditionally revoked in the same transaction to defeat
+pre-account hijacking. Verified accounts keep passkeys and developer API keys
+unless `revoke_passkeys` or `revoke_api_keys` is requested; OpenKJ per-show keys
+retain their separate authority. Replay returns 400; storage failure returns 500.
 See M10, `TestAuthLifecycleAndDeletion` in [PostgreSQL store tests](../internal/store/postgres/postgres_test.go),
-and `TestRouterAuthVerificationPasswordResetAndPasskeys_Postgres` in
-[auth and passkey router contract tests](../internal/app/auth_contract_test.go).
+`TestRouterAuthVerificationPasswordResetAndPasskeys_Postgres` in
+[auth and passkey router contract tests](../internal/app/auth_contract_test.go),
+and `TestRouterPasswordResetRevokesCredentials_M3_Postgres` in
+[M3 password reset revocation tests](../internal/app/auth_m3_reset_test.go).
 
 Account deletion (`DELETE /api/v1/auth/me`) immediately fences the account in
 `deleting = true` with an assign-once allocated `deletion_epoch`, captures `deletion_auth_epoch`,

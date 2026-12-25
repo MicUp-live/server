@@ -102,13 +102,11 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Done (2026-12-24): Added `web/src/pages/kj/hooks/hostQueueLocking.js` (`executeFencedMutation`) and wired `expected_queue_version` (from `queueVersionRef` in `LiveQueue.jsx`) plus `Idempotency-Key` across all host queue `PATCH`, `POST .../reorder`, and `POST .../defer` calls in `useHostQueueMutations.js`. Chained mutations advance the local version on success; `409 queue_version_conflict` updates the local version, triggers a full queue refresh, and notifies the host without clobbering concurrent changes.
   - Evidence: `web/src/pages/kj/hooks/hostQueueLocking.test.js` (version + idempotency headers, chained version advance, `409` conflict handling), existing server stale-reorder/PATCH `409` tests in `internal/app/queue_contract_test.go`, `mise run check`, `mise run web:build`.
 
-- [ ] **M3 — Account-security gaps (Medium)**
-  - Problem: `PATCH /auth/me` changes email and password with no current-password check and doesn't rotate `auth_epoch`, so other sessions and 30-day refresh tokens survive. Developer keys and passkeys survive a password reset. Email is claimable without verification (password or passkey registration), which allows pre-account hijacking.
-  - Evidence: `internal/handlers/auth.go:190-280`, `internal/store/postgres/auth.go:151-155`, `internal/handlers/passkey.go:160-185`.
-  - Impact: a stolen session can lock out the owner, and an attacker's passkey on a pre-registered email persists after the real owner's reset.
-  - Fix: require re-auth (password or passkey) for email and password changes and bump `auth_epoch`. On reset, offer to revoke passkeys and PATs. Require email verification before host features, or wipe credentials when a reset proves ownership of an unverified account.
-  - Verify: tests that a password change invalidates other refresh tokens, that a change without re-auth returns 401/403, and that an unverified account's foreign passkey is removed on reset.
-  - Progress (R5): email and password changes require `current_password` or a passkey `reauth_token` (403 `reauth_required`) and rotate `auth_epoch` atomically (`ChangeUserCredentials`), revoking other access and refresh tokens while re-issuing the caller's session. Password reset already rotated the epoch (verified in `reset_keys_test.go`). Remaining: revoke passkeys/PATs on reset; verified email before host features, or wipe an unverified account's credentials when a reset proves ownership.
+- [x] **M3 — Account-security gaps (Medium)**
+  - Done (R5 + 2026-12-24):
+    - Email and password changes on `PATCH /api/v1/auth/me` require `current_password` or a passkey `reauth_token` (403 `reauth_required`) and rotate `auth_epoch` atomically (`ChangeUserCredentials`), revoking other access and refresh tokens while re-issuing the caller's session.
+    - Completing `POST /api/v1/auth/reset-password` proves email ownership (`email_verified = TRUE` in the same transaction) and unconditionally wipes all `passkey_credentials`, `webauthn_sessions`, and `developer_keys` when the account was unverified, defeating pre-account hijacking. Verified accounts can also opt in via `revoke_passkeys` and `revoke_api_keys` (supported in API, OpenAPI, and `ResetPassword.jsx`).
+  - Evidence: `TestRouterAuthSessionsProfileAndPasswords_Postgres`, `TestRouterPasswordResetRevokesCredentials_M3_Postgres` (`internal/app/auth_m3_reset_test.go`), `internal/auth/reset_keys_test.go`, `mise run check`, `mise run openapi:check`.
 
 - [ ] **M4 — Singer identity is just a free-text name (Medium)**
   - Progress (R4): singer cancel is refused once a request is `up_next` (409) or terminal (404), enforced in the UPDATE. Per-device singer IDs remain open.

@@ -13,6 +13,8 @@ export function ResetPassword() {
     const [token, setToken] = useState(tokenFromLink)
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
+    const [revokePasskeys, setRevokePasskeys] = useState(false)
+    const [revokeApiKeys, setRevokeApiKeys] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState('')
     const [success, setSuccess] = useState(false)
@@ -39,6 +41,8 @@ export function ResetPassword() {
             await api.post('/auth/reset-password', {
                 token: token.trim(),
                 password: password,
+                revoke_passkeys: revokePasskeys,
+                revoke_api_keys: revokeApiKeys,
             })
             setSuccess(true)
         } catch (err) {
@@ -123,6 +127,25 @@ export function ResetPassword() {
                             onInput={(e) => setConfirmPassword(e.target.value)}
                             required
                         />
+
+                        <div class="auth-checkbox-group">
+                            <label class="auth-checkbox-label">
+                                <input
+                                    type="checkbox"
+                                    checked={revokePasskeys}
+                                    onChange={(e) => setRevokePasskeys(e.currentTarget.checked)}
+                                />
+                                <span>Also remove all passkeys on this account</span>
+                            </label>
+                            <label class="auth-checkbox-label">
+                                <input
+                                    type="checkbox"
+                                    checked={revokeApiKeys}
+                                    onChange={(e) => setRevokeApiKeys(e.currentTarget.checked)}
+                                />
+                                <span>Also revoke all developer API keys</span>
+                            </label>
+                        </div>
 
                         <Button type="submit" variant="primary" size="lg" block disabled={submitting}>
                             {submitting ? 'Resetting password...' : 'Reset Password'}

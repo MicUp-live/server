@@ -55,10 +55,12 @@ function RowMenu({
     isUpNext,
     isFairPriority,
     singerWeight,
+    isDeviceBlocked,
     copiedId,
     onCopySongInfo,
     onEditRequest,
     onOpenWeightsModal,
+    onToggleBlockDevice,
     onUpdateStatus,
     onDeleteRequest,
 }) {
@@ -99,6 +101,16 @@ function RowMenu({
                     {isFairPriority && onOpenWeightsModal && (
                         <MenuItem icon="users" onClick={() => { close(); onOpenWeightsModal(req.singer_name) }}>
                             Private singer weight ({weightText})
+                        </MenuItem>
+                    )}
+                    {req.singer_device_id && onToggleBlockDevice && (
+                        <MenuItem
+                            icon="ban"
+                            tone={isDeviceBlocked ? undefined : 'danger'}
+                            onClick={() => { close(); onToggleBlockDevice(req) }}
+                            title={isDeviceBlocked ? 'Allow this device to submit requests again' : 'Block this device from submitting or editing requests for this show'}
+                        >
+                            {isDeviceBlocked ? 'Unmute singer device' : 'Mute singer device'}
                         </MenuItem>
                     )}
                     <hr class="kj-action-divider" />
@@ -182,11 +194,17 @@ export function RequestCard({
     onCopySongInfo,
     onEditRequest,
     onOpenWeightsModal,
+    onToggleBlockDevice,
     catalogVersions = null,
 }) {
     const isUpNext = req.status === 'up_next'
     const isFairPriority = currentEvent?.rotation_mode === 'fair_priority'
     const singerWeight = getSingerWeight(req, currentEvent)
+    const isDeviceBlocked = Boolean(
+        req.singer_device_id &&
+        Array.isArray(currentEvent?.blocked_singer_devices) &&
+        currentEvent.blocked_singer_devices.includes(req.singer_device_id)
+    )
     const { canMoveUp, canMoveDown } = getMoveBounds(req, index, group, activeRequests)
     const status = getRowStatus(req, tab, activeRequests)
 
@@ -241,10 +259,12 @@ export function RequestCard({
                     isUpNext={isUpNext}
                     isFairPriority={isFairPriority}
                     singerWeight={singerWeight}
+                    isDeviceBlocked={isDeviceBlocked}
                     copiedId={copiedId}
                     onCopySongInfo={onCopySongInfo || (() => {})}
                     onEditRequest={onEditRequest}
                     onOpenWeightsModal={onOpenWeightsModal}
+                    onToggleBlockDevice={onToggleBlockDevice}
                     onUpdateStatus={onUpdateStatus}
                     onDeleteRequest={onDeleteRequest || (() => {})}
                 />

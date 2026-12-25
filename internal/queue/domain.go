@@ -37,10 +37,36 @@ func completionTime(req *models.SongRequest) time.Time {
 	return req.CreatedAt
 }
 
-func syncCompletedAt(req *models.SongRequest, oldStatus models.RequestStatus, now time.Time) {
+const maxPerformedAtLookback = 24 * time.Hour
+
+// clampPerformedAt bounds an optional client-supplied offline completion timestamp
+// to [min(max(createdAt, now-24h), now), now] so clock skew or stale payloads
+// cannot forge future or ancient completions in Fair Priority rotation.
+func clampPerformedAt(performedAt *time.Time, createdAt, now time.Time) time.Time {
+	if performedAt == nil || performedAt.IsZero() {
+		return now
+	}
+	ts := performedAt.UTC()
+	floor := now.Add(-maxPerformedAtLookback)
+	if !createdAt.IsZero() && createdAt.UTC().After(floor) {
+		floor = createdAt.UTC()
+	}
+	if floor.After(now) {
+		floor = now
+	}
+	if ts.Before(floor) {
+		return floor
+	}
+	if ts.After(now) {
+		return now
+	}
+	return ts
+}
+
+func syncCompletedAt(req *models.SongRequest, oldStatus models.RequestStatus, now time.Time, performedAt *time.Time) {
 	if req.Status == models.StatusCompleted {
 		if oldStatus != models.StatusCompleted {
-			completedAt := now
+			completedAt := clampPerformedAt(performedAt, req.CreatedAt, now)
 			req.CompletedAt = &completedAt
 		} else if req.CompletedAt == nil || req.CompletedAt.IsZero() {
 			fallback := completionTime(req)

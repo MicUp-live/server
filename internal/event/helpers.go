@@ -116,6 +116,9 @@ func applyEventSettingsUpdate(event *models.Event, update models.EventUpdate) {
 	if update.SingerWeights != nil {
 		event.SingerWeights = models.NormalizeSingerWeights(*update.SingerWeights)
 	}
+	if update.BlockedSingerDevices != nil {
+		event.BlockedSingerDevices = models.NormalizeBlockedSingerDevices(*update.BlockedSingerDevices)
+	}
 	applySubmissionDelayUpdate(event, update.SubmissionDelay)
 	applyMaxActiveUpdate(event, update.MaxActivePerSinger)
 	applyBoolIfPresent(&event.AutoAccept, update.AutoAccept)

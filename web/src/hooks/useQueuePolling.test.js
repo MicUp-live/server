@@ -372,3 +372,47 @@ test('QueuePollingController initialBypassCache uses ?since=-1 only on the initi
     assert.deepEqual(calls, ['/events/ev-1/queue?since=-1', '/events/ev-1/queue'])
     controller.destroy()
 })
+
+test('QueuePollingController delivers onData when catalog_revision changes even if queue_version is unchanged', async () => {
+    const received = []
+    let catalogRevision = 'ver1:1:100'
+
+    const controller = new QueuePollingController({
+        endpoint: '/events/ev-1/queue',
+        interval: 60000,
+        trackVisibility: false,
+        useSince: false,
+        fetcher: async () => ({ queue_version: 5, catalog_revision: catalogRevision, queue: [] }),
+        onData: (data) => received.push(data),
+    })
+
+    await controller.start()
+    assert.equal(received.length, 1)
+
+    // Same queue_version and same catalog_revision -> skipped
+    await controller.poll()
+    assert.equal(received.length, 1)
+
+    // Host adds a song mid-show -> catalog_revision changes while queue_version stays 5
+    catalogRevision = 'ver1:1:200'
+    await controller.poll()
+    assert.equal(received.length, 2)
+    assert.equal(received[1].catalog_revision, 'ver1:1:200')
+
+    // Subsequent poll at the same new revision -> skipped again
+    await controller.poll()
+    assert.equal(received.length, 2)
+
+    // Lagging edge PoP returning an older already-seen catalog_revision does not ping-pong reload
+    catalogRevision = 'ver1:1:100'
+    await controller.poll()
+    assert.equal(received.length, 2)
+
+    // Lagging edge PoP returning a lower queue_version AND a different catalog_revision is dropped
+    controller.fetcher = async () => ({ queue_version: 4, catalog_revision: 'ver1:1:999', queue: [] })
+    await controller.poll()
+    assert.equal(controller.queueVersion, 5)
+    assert.equal(received.length, 2)
+
+    controller.destroy()
+})

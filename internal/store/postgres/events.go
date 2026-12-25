@@ -15,12 +15,23 @@ import (
 	"micup.live/server/internal/store"
 )
 
-const eventSelectColumns = `id, owner_id, songbook_id, detached_songbook_name, venue_name, name, join_code,
-	status, recurring, tip_url, announcement, kiosk_pin, rotation_mode, current_round,
-	auto_accept, submission_delay, max_active_per_singer, allow_key_change, allow_write_ins,
-	COALESCE(allow_song_replacement, FALSE), singer_weights, queue_version, metadata_version, restarting, detaching,
-	pending_detach_expires_at, deleting, openkj_key, created_at, updated_at, ended_at, expires_at,
-	COALESCE(current_session_id, '')`
+const eventSelectColumns = `e.id, e.owner_id, e.songbook_id, e.detached_songbook_name, e.venue_name, e.name, e.join_code,
+	e.status, e.recurring, e.tip_url, e.announcement, e.kiosk_pin, e.rotation_mode, e.current_round,
+	e.auto_accept, e.submission_delay, e.max_active_per_singer, e.allow_key_change, e.allow_write_ins,
+	COALESCE(e.allow_song_replacement, FALSE), e.singer_weights, COALESCE(e.blocked_singer_devices, '[]'::jsonb),
+	e.queue_version, e.metadata_version, e.restarting, e.detaching,
+	e.pending_detach_expires_at, e.deleting, e.openkj_key, e.created_at, e.updated_at, e.ended_at, e.expires_at,
+	COALESCE(e.current_session_id, ''),
+	COALESCE(s.catalog_version_id, ''), COALESCE(s.catalog_generation, 0), s.updated_at`
+
+const eventSelectFrom = ` FROM events e LEFT JOIN songbooks s ON s.id = e.songbook_id`
+
+func formatCatalogRevision(songbookID, catalogVersionID string, catalogGeneration int64, songbookUpdatedAt *time.Time) string {
+	if songbookID == "" || songbookUpdatedAt == nil || songbookUpdatedAt.IsZero() {
+		return ""
+	}
+	return fmt.Sprintf("%s:%d:%d", catalogVersionID, catalogGeneration, songbookUpdatedAt.UTC().UnixNano())
+}
 
 func scanEvent(row pgx.Row) (*models.Event, error) {
 	var (
@@ -28,17 +39,21 @@ func scanEvent(row pgx.Row) (*models.Event, error) {
 		songbookID       *string
 		status           string
 		weightsJSON      []byte
+		blockedJSON      []byte
 		pendingDetachExp *time.Time
 		endedAt          *time.Time
 		expiresAt        *time.Time
+		catVersionID     string
+		catGeneration    int64
+		sbUpdatedAt      *time.Time
 	)
 	err := row.Scan(
 		&ev.ID, &ev.OwnerID, &songbookID, &ev.DetachedSongbookName, &ev.VenueName, &ev.Name, &ev.JoinCode,
 		&status, &ev.Recurring, &ev.TipURL, &ev.Announcement, &ev.KioskPIN, &ev.RotationMode, &ev.CurrentRound,
 		&ev.AutoAccept, &ev.SubmissionDelay, &ev.MaxActivePerSinger, &ev.AllowKeyChange, &ev.AllowWriteIns,
-		&ev.AllowSongReplacement, &weightsJSON, &ev.QueueVersion, &ev.MetadataVersion, &ev.Restarting, &ev.Detaching,
+		&ev.AllowSongReplacement, &weightsJSON, &blockedJSON, &ev.QueueVersion, &ev.MetadataVersion, &ev.Restarting, &ev.Detaching,
 		&pendingDetachExp, &ev.Deleting, &ev.OpenKJKey, &ev.CreatedAt, &ev.UpdatedAt, &endedAt, &expiresAt,
-		&ev.SessionID,
+		&ev.SessionID, &catVersionID, &catGeneration, &sbUpdatedAt,
 	)
 	if err != nil {
 		if isNotFound(err) {
@@ -63,6 +78,12 @@ func scanEvent(row pgx.Row) (*models.Event, error) {
 		return nil, fmt.Errorf("decode event singer weights: %w", err)
 	}
 	ev.SingerWeights = models.NormalizeSingerWeights(rawWeights)
+	var rawBlocked []string
+	if err := unmarshalJSON(blockedJSON, &rawBlocked); err != nil {
+		return nil, fmt.Errorf("decode event blocked singer devices: %w", err)
+	}
+	ev.BlockedSingerDevices = models.NormalizeBlockedSingerDevices(rawBlocked)
+	ev.CatalogRevision = formatCatalogRevision(ev.SongbookID, catVersionID, catGeneration, sbUpdatedAt)
 	ev.PendingDetachTTL = timePtrToUnix(pendingDetachExp)
 	ev.TTL = timePtrToUnix(expiresAt)
 	ev.CreatedAt = ev.CreatedAt.UTC()
@@ -95,7 +116,7 @@ func (s *Store) queryEvents(ctx context.Context, query string, args ...any) ([]*
 }
 
 func (s *Store) getEventWhere(ctx context.Context, where string, arg any) (*models.Event, error) {
-	ev, err := scanEvent(s.pool.QueryRow(ctx, `SELECT `+eventSelectColumns+` FROM events WHERE `+where, arg))
+	ev, err := scanEvent(s.pool.QueryRow(ctx, `SELECT `+eventSelectColumns+eventSelectFrom+` WHERE `+where, arg))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, os.ErrNotExist
@@ -119,6 +140,8 @@ type createEventParams struct {
 	joinCode        string
 	weights         map[string]int
 	weightsJSON     []byte
+	blocked         []string
+	blockedJSON     []byte
 }
 
 func prepareCreateEventParams(ev *models.Event, now time.Time) (createEventParams, error) {
@@ -161,6 +184,15 @@ func prepareCreateEventParams(ev *models.Event, now time.Time) (createEventParam
 	if err != nil {
 		return createEventParams{}, fmt.Errorf("create event: marshal singer weights: %w", err)
 	}
+	blocked := models.NormalizeBlockedSingerDevices(ev.BlockedSingerDevices)
+	blockedToMarshal := blocked
+	if blockedToMarshal == nil {
+		blockedToMarshal = []string{}
+	}
+	blockedJSON, err := marshalJSON(blockedToMarshal)
+	if err != nil {
+		return createEventParams{}, fmt.Errorf("create event: marshal blocked singer devices: %w", err)
+	}
 	return createEventParams{
 		id:              id,
 		created:         created,
@@ -175,6 +207,8 @@ func prepareCreateEventParams(ev *models.Event, now time.Time) (createEventParam
 		joinCode:        strings.ToUpper(strings.TrimSpace(ev.JoinCode)),
 		weights:         weights,
 		weightsJSON:     weightsJSON,
+		blocked:         blocked,
+		blockedJSON:     blockedJSON,
 	}, nil
 }
 
@@ -215,16 +249,16 @@ func insertEventTx(ctx context.Context, tx pgx.Tx, ev *models.Event, p createEve
 			id, owner_id, songbook_id, detached_songbook_name, venue_name, name, join_code,
 			status, recurring, tip_url, announcement, kiosk_pin, rotation_mode, current_round,
 			auto_accept, submission_delay, max_active_per_singer, allow_key_change, allow_write_ins,
-			allow_song_replacement, singer_weights, queue_version, metadata_version, restarting, detaching,
+			allow_song_replacement, singer_weights, blocked_singer_devices, queue_version, metadata_version, restarting, detaching,
 			pending_detach_expires_at, deleting, openkj_key, created_at, updated_at, ended_at, expires_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-			$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32
+			$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33
 		)`,
 		p.id, ev.OwnerID, nullString(ev.SongbookID), strings.TrimSpace(ev.DetachedSongbookName), ev.VenueName, ev.Name, p.joinCode,
 		string(p.status), ev.Recurring, ev.TipURL, ev.Announcement, ev.KioskPIN, p.rotationMode, p.currentRound,
 		ev.AutoAccept, p.submissionDelay, p.maxActive, ev.AllowKeyChange, ev.AllowWriteIns,
-		ev.AllowSongReplacement, p.weightsJSON, p.queueVersion, ev.MetadataVersion, ev.Restarting, ev.Detaching,
+		ev.AllowSongReplacement, p.weightsJSON, p.blockedJSON, p.queueVersion, ev.MetadataVersion, ev.Restarting, ev.Detaching,
 		unixToNullTime(ev.PendingDetachTTL), ev.Deleting, p.openKJKey, p.created, p.updated, nullTimePtr(ev.EndedAt), unixToNullTime(ev.TTL),
 	)
 	if err != nil {
@@ -246,6 +280,7 @@ func applyCreatedEventParams(ev *models.Event, p createEventParams) {
 	ev.OpenKJKey = p.openKJKey
 	ev.JoinCode = p.joinCode
 	ev.SingerWeights = p.weights
+	ev.BlockedSingerDevices = p.blocked
 }
 
 // CreateEvent persists a new karaoke event with atomic owner and host-fence checks.
@@ -275,7 +310,7 @@ func (s *Store) GetEvent(ctx context.Context, id string) (*models.Event, error) 
 	if id == "" {
 		return nil, os.ErrNotExist
 	}
-	ev, err := s.getEventWhere(ctx, `id = $1`, id)
+	ev, err := s.getEventWhere(ctx, `e.id = $1`, id)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("get event %s: %w", id, err)
 	}
@@ -288,7 +323,7 @@ func (s *Store) GetEventByJoinCode(ctx context.Context, joinCode string) (*model
 	if code == "" {
 		return nil, os.ErrNotExist
 	}
-	ev, err := s.getEventWhere(ctx, `join_code = $1 LIMIT 1`, code)
+	ev, err := s.getEventWhere(ctx, `e.join_code = $1 LIMIT 1`, code)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("get event by code %s: %w", code, err)
 	}
@@ -297,7 +332,7 @@ func (s *Store) GetEventByJoinCode(ctx context.Context, joinCode string) (*model
 
 // ListEventsByOwner returns all events owned by ownerID ordered newest first.
 func (s *Store) ListEventsByOwner(ctx context.Context, ownerID string) ([]*models.Event, error) {
-	events, err := s.queryEvents(ctx, `SELECT `+eventSelectColumns+` FROM events WHERE owner_id = $1 ORDER BY created_at DESC`, ownerID)
+	events, err := s.queryEvents(ctx, `SELECT `+eventSelectColumns+eventSelectFrom+` WHERE e.owner_id = $1 ORDER BY e.created_at DESC`, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("list events by owner %s: %w", ownerID, err)
 	}
@@ -311,9 +346,9 @@ func (s *Store) ListEventsBySongbook(ctx context.Context, songbookID string) ([]
 		err    error
 	)
 	if songbookID == "" {
-		events, err = s.queryEvents(ctx, `SELECT `+eventSelectColumns+` FROM events WHERE songbook_id IS NULL ORDER BY created_at DESC`)
+		events, err = s.queryEvents(ctx, `SELECT `+eventSelectColumns+eventSelectFrom+` WHERE e.songbook_id IS NULL ORDER BY e.created_at DESC`)
 	} else {
-		events, err = s.queryEvents(ctx, `SELECT `+eventSelectColumns+` FROM events WHERE songbook_id = $1 ORDER BY created_at DESC`, songbookID)
+		events, err = s.queryEvents(ctx, `SELECT `+eventSelectColumns+eventSelectFrom+` WHERE e.songbook_id = $1 ORDER BY e.created_at DESC`, songbookID)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list events for songbook %s: %w", songbookID, err)
@@ -365,6 +400,14 @@ func updateEventSnapshotTx(ctx context.Context, tx pgx.Tx, ev *models.Event, bum
 	if err != nil {
 		return 0, 0, time.Time{}, fmt.Errorf("marshal singer weights: %w", err)
 	}
+	blocked := models.NormalizeBlockedSingerDevices(ev.BlockedSingerDevices)
+	if blocked == nil {
+		blocked = []string{}
+	}
+	blockedJSON, err := marshalJSON(blocked)
+	if err != nil {
+		return 0, 0, time.Time{}, fmt.Errorf("marshal blocked singer devices: %w", err)
+	}
 	var qvInc int64
 	if bumpVersion {
 		qvInc = 1
@@ -380,15 +423,15 @@ func updateEventSnapshotTx(ctx context.Context, tx pgx.Tx, ev *models.Event, bum
 			auto_accept = $12, submission_delay = $13, max_active_per_singer = $14, allow_key_change = $15,
 			allow_write_ins = $16, allow_song_replacement = $17, openkj_key = $18, updated_at = $19,
 			expires_at = $20, ended_at = $21, detached_songbook_name = $22, singer_weights = $23,
-			metadata_version = metadata_version + 1, queue_version = queue_version + $24
-		WHERE id = $25 AND restarting = FALSE AND detaching = FALSE AND deleting = FALSE
-			AND queue_version = $26 AND metadata_version = $27
+			blocked_singer_devices = $24, metadata_version = metadata_version + 1, queue_version = queue_version + $25
+		WHERE id = $26 AND restarting = FALSE AND detaching = FALSE AND deleting = FALSE
+			AND queue_version = $27 AND metadata_version = $28
 		RETURNING queue_version, metadata_version, updated_at`,
 		ev.Name, ev.VenueName, joinCode, nullString(ev.SongbookID), string(ev.Status), ev.Recurring,
 		ev.TipURL, ev.Announcement, ev.KioskPIN, ev.RotationMode, currentRound,
 		ev.AutoAccept, ev.SubmissionDelay, maxActive, ev.AllowKeyChange,
 		ev.AllowWriteIns, ev.AllowSongReplacement, ev.OpenKJKey, now,
-		unixToNullTime(ev.TTL), nullTimePtr(ev.EndedAt), strings.TrimSpace(ev.DetachedSongbookName), weightsJSON, qvInc,
+		unixToNullTime(ev.TTL), nullTimePtr(ev.EndedAt), strings.TrimSpace(ev.DetachedSongbookName), weightsJSON, blockedJSON, qvInc,
 		ev.ID, ev.QueueVersion, ev.MetadataVersion,
 	).Scan(&newQV, &newMV, &updatedAt)
 	if err != nil {

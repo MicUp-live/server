@@ -318,6 +318,7 @@ function SelectedShowQueue({
                     onCopySongInfo={mutations.copySongInfo}
                     onEditRequest={(req) => setEditModalTarget(req)}
                     onOpenWeightsModal={(singer = '') => setWeightsModal({ open: true, singer })}
+                    onToggleBlockDevice={mutations.toggleBlockSingerDevice}
                     catalogVersions={catalogVersions}
                     onAdvanceRound={() => mutations.advanceRound(currentRound)}
                     onLaunchShow={onOpenCreateModal}
@@ -335,6 +336,7 @@ function SelectedShowQueue({
                 savingSettings={mutations.savingSettings}
                 onRotateOpenKJKey={mutations.rotateOpenKJKey}
                 rotatingKey={mutations.rotatingKey}
+                onUnmuteAllDevices={mutations.unmuteAllDevices}
                 onEndShow={() => mutations.updateEventStatus('ended')}
                 onDeleteEvent={async () => {
                     const ok = await mutations.deleteEvent()

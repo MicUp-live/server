@@ -87,10 +87,21 @@ func writeRequestAlreadyCalled(w http.ResponseWriter, message string) {
 	})
 }
 
+func writeSingerBlockedError(w http.ResponseWriter, err error) {
+	msg := err.Error()
+	writePolicyJSON(w, http.StatusForbidden, map[string]string{
+		"error":   "singer_blocked",
+		"message": msg,
+		"detail":  msg,
+	})
+}
+
 func writeReplaceSongError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, queue.ErrUnauthorized):
 		http.Error(w, "unauthorized: valid edit token required", http.StatusForbidden)
+	case errors.Is(err, queue.ErrSingerBlocked):
+		writeSingerBlockedError(w, err)
 	case errors.Is(err, queue.ErrRequestNotFound):
 		http.Error(w, "request not found", http.StatusNotFound)
 	case errors.Is(err, queue.ErrEventNotFound):

@@ -76,6 +76,7 @@ func (h *EventHandler) ListSongbookEvents(w http.ResponseWriter, r *http.Request
 			copyEv.OpenKJKey = ""
 			copyEv.KioskPIN = ""
 			copyEv.SingerWeights = nil
+			copyEv.BlockedSingerDevices = nil
 		}
 		sanitized = append(sanitized, &copyEv)
 	}
@@ -121,6 +122,7 @@ func (h *EventHandler) EndSongbookEvent(w http.ResponseWriter, r *http.Request) 
 		copyEv.OpenKJKey = ""
 		copyEv.KioskPIN = ""
 		copyEv.SingerWeights = nil
+		copyEv.BlockedSingerDevices = nil
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(&copyEv)

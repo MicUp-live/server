@@ -203,13 +203,11 @@ func TestRouterDeveloperKeyLifecycleAndScopeModes_Postgres(t *testing.T) {
 	}
 	wantDefaults := map[string]bool{
 		handlers.DeveloperScopeEventsRead:    true,
-		handlers.DeveloperScopeEventsWrite:   true,
 		handlers.DeveloperScopeRequestsRead:  true,
 		handlers.DeveloperScopeRequestsWrite: true,
-		handlers.DeveloperScopeCatalogsWrite: true,
 	}
 	if len(created.Scopes) != len(wantDefaults) {
-		t.Fatalf("omitted scopes defaulted to %v; want 5 scopes", created.Scopes)
+		t.Fatalf("omitted scopes defaulted to %v; want %d least-privilege scopes", created.Scopes, len(wantDefaults))
 	}
 	for _, s := range created.Scopes {
 		if !wantDefaults[s] {

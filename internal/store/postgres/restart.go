@@ -293,7 +293,7 @@ func (s *Store) detachEventOnce(ctx context.Context, eventID, songbookID, trimme
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
 		conflict = false
 		result = nil
-		row := tx.QueryRow(ctx, `SELECT `+eventSelectColumns+` FROM events WHERE id = $1`, eventID)
+		row := tx.QueryRow(ctx, `SELECT `+eventSelectColumns+eventSelectFrom+` WHERE e.id = $1`, eventID)
 		ev, err := scanEvent(row)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil

@@ -76,8 +76,9 @@ type SongRequest struct {
 	// was admitted in; "" is the legacy pre-session history.
 	SessionID string `json:"-"`
 	// SingerDeviceID is the opaque anonymous per-device identifier (M4) stored
-	// internally for request limits and fairness; never serialized in responses.
-	SingerDeviceID string `json:"-"`
+	// internally for request limits, fairness, and host device muting.
+	// Never exposed on PublicQueueItem.
+	SingerDeviceID string `json:"singer_device_id,omitempty"`
 	// SingerDeviceVerified is a transient admission hint indicating the caller
 	// presented a valid signed X-Singer-Device token on this request.
 	SingerDeviceVerified bool `json:"-"`
@@ -149,5 +150,6 @@ type RequestUpdate struct {
 	DeclineReason        *string        `json:"decline_reason,omitempty"`
 	PlayedDisc           *string        `json:"played_disc,omitempty"`
 	PlayedBrand          *string        `json:"played_brand,omitempty"`
+	PerformedAt          *time.Time     `json:"performed_at,omitempty"`
 	ExpectedQueueVersion *int64         `json:"expected_queue_version,omitempty"`
 }

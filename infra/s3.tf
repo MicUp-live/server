@@ -5,14 +5,14 @@ resource "random_id" "bucket_suffix" {
 
 # S3 bucket for static Preact web application assets
 resource "aws_s3_bucket" "app" {
-  bucket = "micup-app-${var.environment}-${random_id.bucket_suffix.hex}"
+  bucket = "micup-app-${local.environment}-${random_id.bucket_suffix.hex}"
 }
 
 resource "aws_s3_bucket_cors_configuration" "app" {
   bucket = aws_s3_bucket.app.id
   cors_rule {
     allowed_methods = ["GET", "HEAD", "PUT"]
-    allowed_origins = ["https://${var.domain_name}", "https://www.${var.domain_name}"]
+    allowed_origins = ["https://${local.domain_name}", "https://www.${local.domain_name}"]
     allowed_headers = ["Content-Type", "Content-Length", "x-amz-checksum-sha256"]
     expose_headers  = ["ETag", "Content-Length", "Content-Type", "Content-Disposition"]
     max_age_seconds = 900
@@ -74,7 +74,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "app" {
 
 # CloudFront Origin Access Control (OAC)
 resource "aws_cloudfront_origin_access_control" "oac" {
-  name                              = "micup-app-${var.environment}-oac"
+  name                              = "micup-app-${local.environment}-oac"
   description                       = "Origin Access Control for MicUp static website"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"

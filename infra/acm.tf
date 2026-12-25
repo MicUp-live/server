@@ -1,8 +1,8 @@
 # Request ACM certificate in us-east-1 for CloudFront
 resource "aws_acm_certificate" "cert" {
   provider                  = aws.us-east-1
-  domain_name               = var.domain_name
-  subject_alternative_names = var.include_subdomains ? ["www.${var.domain_name}", "*.${var.domain_name}"] : ["www.${var.domain_name}"]
+  domain_name               = local.domain_name
+  subject_alternative_names = ["www.${local.domain_name}", "*.${local.domain_name}"]
   validation_method         = "DNS"
 
   lifecycle {

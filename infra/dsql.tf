@@ -6,16 +6,16 @@ moved {
 }
 
 resource "aws_dsql_cluster" "main" {
-  deletion_protection_enabled = var.dsql_deletion_protection
+  deletion_protection_enabled = true
 
   tags = {
-    Name        = "micup-${var.environment}-dsql"
-    Environment = var.environment
+    Name        = "micup-${local.environment}-dsql"
+    Environment = local.environment
   }
 }
 
 locals {
-  dsql_endpoint    = "${aws_dsql_cluster.main.identifier}.dsql.${var.aws_region}.on.aws"
+  dsql_endpoint    = "${aws_dsql_cluster.main.identifier}.dsql.${local.aws_region}.on.aws"
   dsql_cluster_arn = aws_dsql_cluster.main.arn
 
   dsql_lambda_env = {
@@ -31,7 +31,7 @@ locals {
 resource "aws_iam_role_policy" "dsql_connect" {
   for_each = local.dsql_lambda_roles
 
-  name = "micup-${var.environment}-${each.key}-dsql-connect"
+  name = "micup-${local.environment}-${each.key}-dsql-connect"
   role = each.value
 
   policy = jsonencode({

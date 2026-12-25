@@ -355,7 +355,7 @@ func applyRequestFieldUpdates(req *models.SongRequest, update models.RequestUpda
 		req.PlayedBrand = truncateUTF8(strings.TrimSpace(*update.PlayedBrand), 80)
 	}
 	now := time.Now().UTC()
-	syncCompletedAt(req, oldStatus, now)
+	syncCompletedAt(req, oldStatus, now, update.PerformedAt)
 	req.UpdatedAt = now
 }
 

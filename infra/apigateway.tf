@@ -2,13 +2,13 @@
 # Lightweight, ultra-low-latency HTTP API with default route throttling.
 
 resource "aws_apigatewayv2_api" "http" {
-  name          = "micup-${var.environment}-http-api"
+  name          = "micup-${local.environment}-http-api"
   protocol_type = "HTTP"
 
-  description = "MicUp.live serverless backend API (${var.environment})"
+  description = "MicUp.live serverless backend API (${local.environment})"
 
   tags = {
-    Name = "micup-${var.environment}-http-api"
+    Name = "micup-${local.environment}-http-api"
   }
 }
 
@@ -49,7 +49,7 @@ resource "aws_apigatewayv2_stage" "default" {
   }
 
   tags = {
-    Name = "micup-${var.environment}-api-default-stage"
+    Name = "micup-${local.environment}-api-default-stage"
   }
 }
 

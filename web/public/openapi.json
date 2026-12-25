@@ -2976,6 +2976,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "403": {
+            "description": "Write-in requests disabled or singer device muted by the host (`singer_blocked`)"
+          },
           "409": {
             "description": "Max active limit reached, show paused, or admission changed during retries"
           }
@@ -3225,7 +3228,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "403": {
-            "description": "Missing/invalid edit token, song replacement disabled, or write-ins disabled"
+            "description": "Missing/invalid edit token, song replacement disabled, write-ins disabled, or singer device muted by the host (`singer_blocked`)"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -4661,6 +4664,13 @@
               "bob": -4
             }
           },
+          "blocked_singer_devices": {
+            "type": "array",
+            "description": "Private host-only list of muted anonymous singer device IDs for this show. Never exposed on public endpoints.",
+            "items": {
+              "type": "string"
+            }
+          },
           "kiosk_pin": {
             "type": "string",
             "example": "1234"
@@ -4829,6 +4839,13 @@
               "minimum": -10,
               "maximum": 10
             }
+          },
+          "blocked_singer_devices": {
+            "type": "array",
+            "description": "Private host-only list of muted anonymous singer device IDs for this show.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -4934,6 +4951,11 @@
             "nullable": true,
             "description": "Signed anonymous per-device singer token returned on request creation; echo in X-Singer-Device on subsequent submissions.",
             "example": "eyJkIjoiLi4uIiwicCI6InNpbmdlci1kZXZpY2UifQ.sig"
+          },
+          "singer_device_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque anonymous per-device identifier visible to hosts for per-show device muting; omitted on public queue items."
           },
           "created_at": {
             "type": "string",
@@ -5096,6 +5118,10 @@
             "type": "integer",
             "example": 43
           },
+          "catalog_revision": {
+            "type": "string",
+            "description": "Opaque songbook catalog revision token; changes when the host adds, edits, or publishes songs so open public songbooks/kiosks can auto-refresh."
+          },
           "queue": {
             "type": "array",
             "items": {
@@ -5195,6 +5221,11 @@
           "played_brand": {
             "type": "string",
             "example": "Sound Choice"
+          },
+          "performed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional offline completion timestamp when transitioning status to completed; clamped server-side to [max(created_at, now-24h), now]."
           },
           "expected_queue_version": {
             "type": "integer",
@@ -5314,7 +5345,7 @@
                 "catalogs:write"
               ]
             },
-            "description": "Optional route scopes; omitted or empty defaults to the full host integration set.",
+            "description": "Optional route scopes; omitted or empty defaults to least-privilege show scopes (`events:read`, `requests:read`, `requests:write`).",
             "example": [
               "events:read",
               "requests:write"

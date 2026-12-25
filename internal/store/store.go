@@ -339,6 +339,9 @@ var ErrEventEnded = errors.New("event has ended")
 // ErrSongReplacementDisabled means the event does not allow singer-initiated song replacement.
 var ErrSongReplacementDisabled = errors.New("song replacement is not enabled for this event")
 
+// ErrSingerBlocked means the singer's anonymous device is muted for this event.
+var ErrSingerBlocked = errors.New("your device has been muted by the host for this show")
+
 // ErrWriteInsDisabled means the event does not allow write-in songs.
 var ErrWriteInsDisabled = errors.New("write-in requests are not enabled for this event")
 

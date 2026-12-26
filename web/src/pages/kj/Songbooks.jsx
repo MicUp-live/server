@@ -202,7 +202,12 @@ export function Songbooks() {
 
     if (assistant) return (
         <div class="container assistant-import-shell">
-            <AssistantImport songbookId={assistant.id} onComplete={() => { setAssistant(null); void load() }} onCancel={() => setAssistant(null)} />
+            <AssistantImport
+                songbookId={assistant.id}
+                initialMode={assistant.initialMode || 'folder'}
+                onComplete={() => { setAssistant(null); void load() }}
+                onCancel={() => setAssistant(null)}
+            />
         </div>
     )
 
@@ -212,6 +217,11 @@ export function Songbooks() {
                 songbook={managing}
                 onClose={() => { setManaging(null); void load() }}
                 onSongsChanged={load}
+                onSyncHoster={() => {
+                    const target = managing
+                    setManaging(null)
+                    setAssistant({ ...target, initialMode: 'hoster' })
+                }}
             />
         )
     }

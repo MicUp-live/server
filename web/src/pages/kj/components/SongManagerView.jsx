@@ -9,10 +9,12 @@ import { Button } from '../../../components/ui/Button.jsx'
 import { Icon } from '../../../components/ui/Icon.jsx'
 import './QueueDialogs.css'
 import { fetchAllSongsForSongbook, generateSongbookCSV, downloadCSV } from '../../../utils/songbookExport.js'
+import { formatImportJobSummary } from '../../../components/developerKeyPresets.js'
 import { EditSongModal } from './EditSongModal.jsx'
 
-export function SongManagerView({ songbook, onClose, onSongsChanged }) {
+export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoster }) {
     const [songs, setSongs] = useState([])
+    const [latestJob, setLatestJob] = useState(null)
     const [songsLoading, setSongsLoading] = useState(false)
     const [songForm, setSongForm] = useState({ artist: '', title: '', disc: '', source: '', genre: '', video_url: '' })
     const [songFilter, setSongFilter] = useState('')
@@ -81,13 +83,21 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
     }
 
     useEffect(() => {
+        let cancelled = false
         initialLoadDone.current = false
         setSongs([])
+        setLatestJob(null)
         setSelectedSongIds(new Set())
         editSongSeq.current += 1
         setEditingSong(null)
-        if (songbook) loadSongs(songbook)
+        if (songbook) {
+            loadSongs(songbook)
+            api.get(`/songbooks/${songbook.id}/import-jobs/latest`)
+                .then((job) => { if (!cancelled) setLatestJob(job || null) })
+                .catch(() => { if (!cancelled) setLatestJob(null) })
+        }
         return () => {
+            cancelled = true
             songLoadSequence.current += 1
             editSongSeq.current += 1
         }
@@ -264,6 +274,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
     })
 
     const isAllSelected = filteredSongs.length > 0 && selectedSongIds.size === filteredSongs.length
+    const latestSync = formatImportJobSummary(latestJob)
 
     return (
         <div class="container kj-song-manager-shell">
@@ -273,6 +284,18 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                     <span class="kj-sm-count">
                         {songs.length} {songs.length === 1 ? 'song' : 'songs'}
                     </span>
+                    {onSyncHoster && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={onSyncHoster}
+                            title="Sync this songbook with MicUp Hoster desktop"
+                        >
+                            <Icon name="refresh" size={14} />
+                            Sync via MicUp Hoster
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         variant="secondary"
@@ -303,6 +326,17 @@ export function SongManagerView({ songbook, onClose, onSongsChanged }) {
                 <span class="kj-sm-header__sub">
                     Manage individual catalog tracks, edit metadata, or perform bulk deletions.
                 </span>
+                {latestSync && (
+                    <div class="kj-sm-header__sub" role="status">
+                        <strong>Last sync:</strong> {latestSync.label} ({latestSync.processedSongs}/{latestSync.totalSongs} songs)
+                        {latestSync.isoTime && (
+                            <>
+                                {' · '}
+                                <time dateTime={latestSync.isoTime}>{latestSync.formattedTime}</time>
+                            </>
+                        )}
+                    </div>
+                )}
             </div>
 
             {error && <ErrorBanner message={error} />}

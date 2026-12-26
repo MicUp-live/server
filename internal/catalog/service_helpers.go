@@ -94,29 +94,44 @@ func mergeAndFilterSongs(songs []*models.Song, changes []*models.CatalogChange, 
 	sort.SliceStable(songs, func(i, j int) bool {
 		left := strings.ToLower(songs[i].Artist + "\x00" + songs[i].Title)
 		right := strings.ToLower(songs[j].Artist + "\x00" + songs[j].Title)
-		return left < right
+		if left != right {
+			return left < right
+		}
+		return songs[i].ID < songs[j].ID
 	})
 	return songs
 }
 
-func sanitizeAndPaginateSongs(songs []*models.Song, offset, pageSize int) []*models.Song {
-	for _, sng := range songs {
-		sng.Data = nil
-		sng.SearchText = ""
-		sng.Fingerprint = ""
-		sng.Location = ""
-		sng.SongbookID = ""
-		sng.CreatedAt = time.Time{}
-		sng.UpdatedAt = time.Time{}
+func sanitizeAndPaginateSongs(songs []*models.Song, offset, pageSize int) ([]*models.Song, int) {
+	if offset < 0 {
+		offset = 0
 	}
 	if offset >= len(songs) {
-		return nil
+		return []*models.Song{}, 0
 	}
-	end := offset + pageSize
-	if end > len(songs) {
-		end = len(songs)
+	end := len(songs)
+	if pageSize > 0 && offset+pageSize < end {
+		end = offset + pageSize
 	}
-	return songs[offset:end]
+	page := make([]*models.Song, 0, end-offset)
+	for _, sng := range songs[offset:end] {
+		if sng == nil {
+			continue
+		}
+		cp := *sng
+		cp.Data = nil
+		cp.SearchText = ""
+		cp.Fingerprint = ""
+		cp.SongbookID = ""
+		cp.CreatedAt = time.Time{}
+		cp.UpdatedAt = time.Time{}
+		page = append(page, &cp)
+	}
+	nextOffset := 0
+	if end < len(songs) {
+		nextOffset = end
+	}
+	return page, nextOffset
 }
 
 func (s *Service) resolveSongbookViaEvent(ctx context.Context, identifier, eventRef string) *models.Songbook {

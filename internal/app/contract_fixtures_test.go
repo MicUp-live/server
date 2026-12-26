@@ -663,7 +663,7 @@ func TestContractFixtures_QueueHost200Public200AndPoll204(t *testing.T) {
 	if corsRec.Code != http.StatusNoContent {
 		t.Fatalf("CORS preflight status = %d; want 204", corsRec.Code)
 	}
-	const wantExposed = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
+	const wantExposed = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token, X-Total-Count, X-Next-Offset, X-Next-Cursor"
 	if exposed := corsRec.Header().Get("Access-Control-Expose-Headers"); exposed != wantExposed {
 		t.Fatalf("Access-Control-Expose-Headers = %q; want %q", exposed, wantExposed)
 	}

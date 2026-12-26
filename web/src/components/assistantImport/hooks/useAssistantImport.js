@@ -13,8 +13,8 @@ import {
 
 export const RESULTS_PAGE_SIZE = 100
 
-export function useAssistantImport({ songbookId, onComplete }) {
-    const [importMode, setImportMode] = useState('folder') // 'folder' | 'spreadsheet'
+export function useAssistantImport({ songbookId, onComplete, initialMode = 'folder' }) {
+    const [importMode, setImportMode] = useState(initialMode) // 'folder' | 'spreadsheet' | 'hoster'
     const [scanning, setScanning] = useState(false)
     const [parsing, setParsing] = useState(false)
     const [files, setFiles] = useState([])
@@ -27,6 +27,7 @@ export function useAssistantImport({ songbookId, onComplete }) {
     const [pattern, setPattern] = useState('auto')
     const [totalSongs, setTotalSongs] = useState(0)
     const [existingJob, setExistingJob] = useState(null)
+    const [latestJob, setLatestJob] = useState(null)
 
     // Canonical Reference Audit state
     const refWorkerRef = useRef(null)
@@ -54,9 +55,15 @@ export function useAssistantImport({ songbookId, onComplete }) {
     }, [songbookId])
 
     useEffect(() => {
+        let cancelled = false
+        setLatestJob(null)
+        setExistingJob(null)
         api.get(`/songbooks/${songbookId}/import-jobs/latest`).then(job => {
-            if (job && (job.status === 'queued' || job.status === 'processing')) setExistingJob(job)
+            if (cancelled || !job) return
+            setLatestJob(job)
+            if (job.status === 'queued' || job.status === 'processing') setExistingJob(job)
         }).catch(() => {})
+        return () => { cancelled = true }
     }, [songbookId])
 
     useEffect(() => () => { parseSequence.current += 1 }, [])
@@ -529,6 +536,7 @@ export function useAssistantImport({ songbookId, onComplete }) {
         handlePatternChange,
         totalSongs,
         existingJob,
+        latestJob,
         auditing,
         auditSummary,
         auditResults,

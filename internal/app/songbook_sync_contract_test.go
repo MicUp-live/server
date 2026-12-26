@@ -243,6 +243,30 @@ func (s *syncContractStore) ListActivePrivateLocations(_ context.Context) (map[s
 	return out, nil
 }
 
+func (s *syncContractStore) ReadCatalogSnapshot(_ context.Context, songbookID string) (store.CatalogSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sb, ok := s.books[songbookID]
+	if !ok {
+		return store.CatalogSnapshot{}, os.ErrNotExist
+	}
+	return store.CatalogSnapshot{
+		VersionID:        sb.CatalogVersionID,
+		PrivateLocations: s.privateLocs[songbookID],
+		Changes:          append([]*models.CatalogChange(nil), s.changes[songbookID]...),
+	}, nil
+}
+
+func (s *syncContractStore) PurgeRetiredCatalogChanges(_ context.Context, _ string) error {
+	return nil
+}
+
+func (s *syncContractStore) HasCatalogWork(_ context.Context, songbookID string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.changes[songbookID]) > 0, nil
+}
+
 func (s *syncContractStore) ListCatalogChanges(_ context.Context, songbookID string) ([]*models.CatalogChange, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -430,7 +454,7 @@ func TestContractFixtures_SongbookSyncPushPullAndPagination(t *testing.T) {
 		Builder: catalog.Builder{
 			Catalogs: syncStore,
 			Assets:   syncContractAssetStore{bucket: bucket},
-			Options:  catalog.Options{SchemaVersion: 1},
+			Options:  catalog.Options{SchemaVersion: 2},
 		},
 	}
 	exec, err := catalog.NewInlineExecutor(runner, "contract-bucket", bucket)
@@ -632,7 +656,58 @@ func TestContractFixtures_SongbookSyncPushPullAndPagination(t *testing.T) {
 		t.Fatalf("past-end offset = (%d, %q); want (200, \"[]\")", emptyRec.Code, emptyRec.Body.String())
 	}
 
-	// 7. Verify scope denials (403 insufficient_scope).
+	// 7. Verify invalid pagination query parameters return 400 Bad Request.
+	for _, badQuery := range []string{"offset=abc", "offset=-1", "cursor=bad", "cursor=-2", "limit=0", "limit=-5", "limit=abc"} {
+		t.Run("invalid_query_"+badQuery, func(t *testing.T) {
+			rec := executeContractRequest(t, router, contractRequestSpec{
+				Method:  http.MethodGet,
+				Path:    "/api/v1/songbooks/sb_contract_01/songs?" + badQuery,
+				Headers: map[string]string{"Authorization": "Bearer mk_live_contract_catalogs_read"},
+			})
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("query %q status = %d, body = %q; want 400", badQuery, rec.Code, rec.Body.String())
+			}
+		})
+	}
+
+	// 8. Verify all=true returns 413 when catalog exceeds MaxListSongsLimit.
+	t.Run("all_true_exceeding_max_limit_returns_413", func(t *testing.T) {
+		oversized := make([]*models.CatalogChange, 0, catalog.MaxListSongsLimit+1)
+		for i := 0; i <= catalog.MaxListSongsLimit; i++ {
+			id := "s-" + string(rune('a'+(i%26))) + "-" + time.Duration(i).String()
+			oversized = append(oversized, &models.CatalogChange{
+				SongbookID: "sb_contract_01",
+				SongID:     id,
+				Song: &models.Song{
+					ID:          id,
+					SongbookID:  "sb_contract_01",
+					Artist:      "Artist",
+					Title:       "Title",
+					IsAvailable: true,
+				},
+			})
+		}
+		syncStore.mu.Lock()
+		prevChanges := syncStore.changes["sb_contract_01"]
+		syncStore.changes["sb_contract_01"] = oversized
+		syncStore.mu.Unlock()
+		defer func() {
+			syncStore.mu.Lock()
+			syncStore.changes["sb_contract_01"] = prevChanges
+			syncStore.mu.Unlock()
+		}()
+
+		rec := executeContractRequest(t, router, contractRequestSpec{
+			Method:  http.MethodGet,
+			Path:    "/api/v1/songbooks/sb_contract_01/songs?all=true",
+			Headers: map[string]string{"Authorization": "Bearer mk_live_contract_catalogs_read"},
+		})
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("all=true oversized status = %d, body = %q; want 413", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 9. Verify scope denials (403 insufficient_scope).
 	for _, tc := range fixture.ScopeDenials {
 		t.Run(tc.Name, func(t *testing.T) {
 			rec := executeContractRequest(t, router, tc.Request)

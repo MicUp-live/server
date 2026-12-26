@@ -91,7 +91,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
         editSongSeq.current += 1
         setEditingSong(null)
         if (songbook) {
-            loadSongs(songbook)
+            void loadSongs(songbook)
             api.get(`/songbooks/${songbook.id}/import-jobs/latest`)
                 .then((job) => { if (!cancelled) setLatestJob(job || null) })
                 .catch(() => { if (!cancelled) setLatestJob(null) })
@@ -327,7 +327,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                     Manage individual catalog tracks, edit metadata, or perform bulk deletions.
                 </span>
                 {latestSync && (
-                    <div class="kj-sm-header__sub" role="status">
+                    <output class="kj-sm-header__sub">
                         <strong>Last sync:</strong> {latestSync.label} ({latestSync.processedSongs}/{latestSync.totalSongs} songs)
                         {latestSync.isoTime && (
                             <>
@@ -335,7 +335,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                                 <time dateTime={latestSync.isoTime}>{latestSync.formattedTime}</time>
                             </>
                         )}
-                    </div>
+                    </output>
                 )}
             </div>
 

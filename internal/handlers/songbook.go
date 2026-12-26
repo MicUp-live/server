@@ -202,8 +202,24 @@ func (h *SongbookHandler) ListSongs(w http.ResponseWriter, r *http.Request) {
 	if offsetRaw == "" {
 		offsetRaw = q.Get("cursor")
 	}
-	offset, _ := strconv.Atoi(offsetRaw)
-	limit, _ := strconv.Atoi(q.Get("limit"))
+	offset := 0
+	if offsetRaw != "" {
+		parsed, err := strconv.Atoi(offsetRaw)
+		if err != nil || parsed < 0 {
+			http.Error(w, "offset/cursor must be a non-negative integer", http.StatusBadRequest)
+			return
+		}
+		offset = parsed
+	}
+	limit := 0
+	if limitRaw := q.Get("limit"); limitRaw != "" {
+		parsed, err := strconv.Atoi(limitRaw)
+		if err != nil || parsed <= 0 {
+			http.Error(w, "limit must be a positive integer", http.StatusBadRequest)
+			return
+		}
+		limit = parsed
+	}
 	allRaw := q.Get("all")
 	exportAll := allRaw == "true" || allRaw == "1"
 
@@ -214,6 +230,10 @@ func (h *SongbookHandler) ListSongs(w http.ResponseWriter, r *http.Request) {
 		All:    exportAll,
 	})
 	if err != nil {
+		if errors.Is(err, catalog.ErrExportTooLarge) {
+			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

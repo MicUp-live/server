@@ -200,7 +200,7 @@ export function DeveloperKeysModal({ isOpen, onClose, initialPreset = 'hoster', 
                 {/* Preset Picker */}
                 <fieldset class="acct-fieldset">
                     <legend class="acct-legend">Quick Presets</legend>
-                    <div class="acct-preset-list" role="group" aria-label="Token scope presets">
+                    <div class="acct-preset-list">
                         {PAT_PRESETS.map((preset) => {
                             const active = selectedPreset === preset.id
                             return (
@@ -227,7 +227,7 @@ export function DeveloperKeysModal({ isOpen, onClose, initialPreset = 'hoster', 
                     </div>
                     {onOpenSongbookSync ? (
                         <Button type="button" variant="secondary" size="sm" onClick={onOpenSongbookSync}>
-                            Open Songbook Sync
+                            Back to Songbook Sync
                         </Button>
                     ) : (
                         <a href="/kj/songbooks" class="acct-link" onClick={onClose}>
@@ -300,7 +300,7 @@ export function DeveloperKeysModal({ isOpen, onClose, initialPreset = 'hoster', 
 
                 {/* One-time Raw Key Alert Banner */}
                 {createdKey && createdKey.raw_key && (
-                    <div class="acct-banner-box" role="status" aria-live="polite">
+                    <div class="acct-banner-box" aria-live="polite">
                         <div class="acct-banner-box__head">
                             <span class="acct-banner-box__title">
                                 <Icon name="alert" size={16} />

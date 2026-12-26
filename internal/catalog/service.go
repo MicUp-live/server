@@ -30,6 +30,7 @@ var (
 	ErrUnauthorized         = errors.New("unauthorized")
 	ErrMissingFingerprint   = errors.New("every song requires a fingerprint")
 	ErrInvalidUploadRequest = errors.New("total_songs and size are required")
+	ErrExportTooLarge       = errors.New("catalog exceeds maximum single-response export limit; paginate with limit and cursor")
 )
 
 // CatalogSongReader reads catalog tracks from compiled static storage.
@@ -223,6 +224,9 @@ func (s *Service) ListSongsPage(ctx context.Context, songbookID string, opts Lis
 
 	total := len(all)
 	if opts.All {
+		if total > MaxListSongsLimit {
+			return ListSongsResult{}, ErrExportTooLarge
+		}
 		pageSize = total
 	}
 	page, nextOffset := sanitizeAndPaginateSongs(all, opts.Offset, pageSize)

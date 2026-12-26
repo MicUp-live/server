@@ -151,32 +151,86 @@ func (s *Service) CreateSong(ctx context.Context, songbookID string, req models.
 	return song, nil
 }
 
+const (
+	// DefaultListSongsLimit is the default page size for GET /songbooks/{id}/songs.
+	DefaultListSongsLimit = 5000
+	// MaxListSongsLimit caps explicit page sizes to keep responses well under API Gateway/Lambda limits.
+	MaxListSongsLimit = 10000
+)
+
+// ListSongsOptions configures filtering and pagination for host catalog reads.
+type ListSongsOptions struct {
+	Query  string
+	Offset int
+	Limit  int
+	All    bool
+}
+
+// ListSongsResult holds a page of host-visible songs and pagination metadata.
+type ListSongsResult struct {
+	Songs      []*models.Song
+	Total      int
+	NextOffset int
+}
+
 // ListSongs retrieves tracks from the active static catalog version with pending overrides applied.
 func (s *Service) ListSongs(ctx context.Context, songbookID, query string, offset int) ([]*models.Song, error) {
-	const pageSize = 5000
-	if offset < 0 {
-		offset = 0
+	res, err := s.ListSongsPage(ctx, songbookID, ListSongsOptions{
+		Query:  query,
+		Offset: offset,
+		Limit:  DefaultListSongsLimit,
+	})
+	if err != nil {
+		return nil, err
 	}
+	return res.Songs, nil
+}
+
+// ListSongsPage retrieves host-visible tracks (preserving private location paths)
+// with pagination metadata or full-catalog export when opts.All is true.
+func (s *Service) ListSongsPage(ctx context.Context, songbookID string, opts ListSongsOptions) (ListSongsResult, error) {
+	if opts.Offset < 0 {
+		opts.Offset = 0
+	}
+	pageSize := opts.Limit
+	if pageSize <= 0 {
+		pageSize = DefaultListSongsLimit
+	} else if pageSize > MaxListSongsLimit {
+		pageSize = MaxListSongsLimit
+	}
+
+	var all []*models.Song
 	if snapshots := s.snapshotStore(); snapshots != nil {
 		snapshot, err := snapshots.ReadCatalogSnapshot(ctx, songbookID)
 		if err != nil {
-			return nil, err
+			return ListSongsResult{}, err
 		}
 		songs, err := s.readSnapshotSongs(ctx, songbookID, snapshot)
 		if err != nil {
-			return nil, err
+			return ListSongsResult{}, err
 		}
-		return sanitizeAndPaginateSongs(mergeAndFilterSongs(songs, snapshot.Changes, query), offset, pageSize), nil
+		all = mergeAndFilterSongs(songs, snapshot.Changes, opts.Query)
+	} else {
+		songs, err := s.loadStaticSongsForList(ctx, songbookID, opts.Query)
+		if err != nil {
+			return ListSongsResult{}, err
+		}
+		all, err = s.applyAndFilterCatalogChanges(ctx, songbookID, opts.Query, songs)
+		if err != nil {
+			return ListSongsResult{}, err
+		}
 	}
-	songs, err := s.loadStaticSongsForList(ctx, songbookID, query)
-	if err != nil {
-		return nil, err
+
+	total := len(all)
+	if opts.All {
+		pageSize = total
 	}
-	songs, err = s.applyAndFilterCatalogChanges(ctx, songbookID, query, songs)
-	if err != nil {
-		return nil, err
-	}
-	return sanitizeAndPaginateSongs(songs, offset, pageSize), nil
+	page, nextOffset := sanitizeAndPaginateSongs(all, opts.Offset, pageSize)
+	return ListSongsResult{
+		Songs:      page,
+		Total:      total,
+		NextOffset: nextOffset,
+	}, nil
 }
 
 // UpdateSong updates a song override within a songbook.

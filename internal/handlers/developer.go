@@ -39,6 +39,8 @@ const (
 	DeveloperScopeRequestsRead = "requests:read"
 	// DeveloperScopeRequestsWrite authorizes queue mutations.
 	DeveloperScopeRequestsWrite = "requests:write"
+	// DeveloperScopeCatalogsRead authorizes songbook and catalog reads (including host-private locations).
+	DeveloperScopeCatalogsRead = "catalogs:read"
 	// DeveloperScopeCatalogsWrite authorizes catalog and import operations.
 	DeveloperScopeCatalogsWrite = "catalogs:write"
 )
@@ -240,7 +242,11 @@ func hasDeveloperScope(key *models.DeveloperKey, required string) bool {
 		return true
 	}
 	for _, scope := range key.Scopes {
-		if strings.TrimSpace(scope) == required {
+		trimmed := strings.TrimSpace(scope)
+		if trimmed == required {
+			return true
+		}
+		if required == DeveloperScopeCatalogsRead && trimmed == DeveloperScopeCatalogsWrite {
 			return true
 		}
 	}
@@ -289,6 +295,7 @@ func isKnownDeveloperScope(scope string) bool {
 		DeveloperScopeEventsWrite,
 		DeveloperScopeRequestsRead,
 		DeveloperScopeRequestsWrite,
+		DeveloperScopeCatalogsRead,
 		DeveloperScopeCatalogsWrite:
 		return true
 	default:

@@ -1,0 +1,317 @@
+{
+  "contract_id": "C08",
+  "description": "MicUp Hoster desktop songbook push/pull sync workflow: presigned import-uploads, S3 manifest (omitting is_available), complete, import-jobs/{id} & latest status, and paginated/full GET /songs preserving host-private location fields under catalogs:read and catalogs:write PAT scopes",
+  "songbook_id": "sb_contract_01",
+  "import_upload": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/songbooks/sb_contract_01/import-uploads",
+      "required_scope": "catalogs:write",
+      "headers": {
+        "Authorization": "Bearer mk_live_contract_hoster_full",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "total_songs": 3,
+        "size": 640,
+        "prune_missing": false
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expected_job_fields": {
+        "songbook_id": "sb_contract_01",
+        "status": "pending",
+        "total_songs": 3,
+        "processed_songs": 0,
+        "prune_missing": false
+      },
+      "sample_body": {
+        "job": {
+          "id": "job_contract_sync_01",
+          "songbook_id": "sb_contract_01",
+          "status": "pending",
+          "total_songs": 3,
+          "processed_songs": 0,
+          "prune_missing": false,
+          "generation": 1,
+          "created_at": "2026-12-26T18:00:00Z",
+          "updated_at": "2026-12-26T18:00:00Z"
+        },
+        "upload_url": "https://uploads.micup.test/imports/job_contract_sync_01.json?sig=contract"
+      }
+    }
+  },
+  "manifest": {
+    "prune_missing": false,
+    "songs": [
+      {
+        "artist": "Queen",
+        "title": "Bohemian Rhapsody",
+        "genre": "Rock",
+        "disc": "SC8100-01",
+        "source": "Sound Choice",
+        "location": "D:\\Karaoke\\Rock\\SC8100-01 - Queen - Bohemian Rhapsody.zip"
+      },
+      {
+        "artist": "Adele",
+        "title": "Rolling in the Deep",
+        "genre": "Pop",
+        "disc": "CB60444-02",
+        "source": "Chartbuster",
+        "location": "D:\\Karaoke\\Pop\\CB60444-02 - Adele - Rolling in the Deep.zip"
+      },
+      {
+        "artist": "Journey",
+        "title": "Don't Stop Believin'",
+        "genre": "Rock",
+        "disc": "DK012-09",
+        "source": "DK Karaoke",
+        "location": "D:\\Karaoke\\Rock\\DK012-09 - Journey - Don't Stop Believin'.zip"
+      }
+    ]
+  },
+  "complete_upload": {
+    "request": {
+      "method": "POST",
+      "path_template": "/api/v1/songbooks/sb_contract_01/import-jobs/{jobID}/complete",
+      "required_scope": "catalogs:write",
+      "headers": {
+        "Authorization": "Bearer mk_live_contract_hoster_full",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "prune_missing": false
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expected_fields": {
+        "songbook_id": "sb_contract_01",
+        "status": "completed",
+        "total_songs": 3,
+        "processed_songs": 3,
+        "prune_missing": false
+      },
+      "sample_body": {
+        "id": "job_contract_sync_01",
+        "songbook_id": "sb_contract_01",
+        "status": "completed",
+        "total_songs": 3,
+        "processed_songs": 3,
+        "prune_missing": false,
+        "generation": 1,
+        "catalog_version_id": "cv_contract_sync_01",
+        "created_at": "2026-12-26T18:00:00Z",
+        "updated_at": "2026-12-26T18:00:02Z",
+        "completed_at": "2026-12-26T18:00:02Z"
+      }
+    }
+  },
+  "get_import_job": {
+    "request": {
+      "method": "GET",
+      "path_template": "/api/v1/songbooks/sb_contract_01/import-jobs/{jobID}",
+      "required_scope": "catalogs:read",
+      "headers": {
+        "Authorization": "Bearer mk_live_contract_catalogs_read"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expected_fields": {
+        "songbook_id": "sb_contract_01",
+        "status": "completed",
+        "total_songs": 3,
+        "processed_songs": 3
+      }
+    }
+  },
+  "get_latest_import_job": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/songbooks/sb_contract_01/import-jobs/latest",
+      "required_scope": "catalogs:read",
+      "headers": {
+        "Authorization": "Bearer mk_live_contract_catalogs_read"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expected_fields": {
+        "songbook_id": "sb_contract_01",
+        "status": "completed",
+        "total_songs": 3,
+        "processed_songs": 3
+      }
+    }
+  },
+  "list_songs_pages": [
+    {
+      "name": "page_1_with_catalogs_read_preserves_locations_and_next_cursor",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/songbooks/sb_contract_01/songs?limit=2&offset=0",
+        "required_scope": "catalogs:read",
+        "headers": {
+          "Authorization": "Bearer mk_live_contract_catalogs_read"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Total-Count": "3",
+          "X-Next-Offset": "2",
+          "X-Next-Cursor": "2"
+        },
+        "expected_songs": [
+          {
+            "artist": "Adele",
+            "title": "Rolling in the Deep",
+            "genre": "Pop",
+            "disc": "CB60444-02",
+            "source": "Chartbuster",
+            "location": "D:\\Karaoke\\Pop\\CB60444-02 - Adele - Rolling in the Deep.zip",
+            "is_available": true
+          },
+          {
+            "artist": "Journey",
+            "title": "Don't Stop Believin'",
+            "genre": "Rock",
+            "disc": "DK012-09",
+            "source": "DK Karaoke",
+            "location": "D:\\Karaoke\\Rock\\DK012-09 - Journey - Don't Stop Believin'.zip",
+            "is_available": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "page_2_via_cursor_returns_tail_without_next_cursor",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/songbooks/sb_contract_01/songs?limit=2&cursor=2",
+        "required_scope": "catalogs:read",
+        "headers": {
+          "Authorization": "Bearer mk_live_contract_catalogs_read"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Total-Count": "3"
+        },
+        "absent_headers": [
+          "X-Next-Offset",
+          "X-Next-Cursor"
+        ],
+        "expected_songs": [
+          {
+            "artist": "Queen",
+            "title": "Bohemian Rhapsody",
+            "genre": "Rock",
+            "disc": "SC8100-01",
+            "source": "Sound Choice",
+            "location": "D:\\Karaoke\\Rock\\SC8100-01 - Queen - Bohemian Rhapsody.zip",
+            "is_available": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "full_export_with_catalogs_write_returns_all_songs",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/songbooks/sb_contract_01/songs?all=true",
+        "required_scope": "catalogs:read",
+        "headers": {
+          "Authorization": "Bearer mk_live_contract_catalogs_write_only"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Total-Count": "3"
+        },
+        "absent_headers": [
+          "X-Next-Offset",
+          "X-Next-Cursor"
+        ],
+        "expected_count": 3
+      }
+    }
+  ],
+  "scope_denials": [
+    {
+      "name": "list_songs_without_catalogs_read_returns_403",
+      "granted_scopes": [
+        "events:read",
+        "requests:read",
+        "requests:write"
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/songbooks/sb_contract_01/songs",
+        "headers": {
+          "Authorization": "Bearer mk_live_contract_default_only"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "insufficient_scope",
+          "detail": "developer key does not include the required scope",
+          "required_scope": "catalogs:read"
+        }
+      }
+    },
+    {
+      "name": "import_upload_with_only_catalogs_read_returns_403",
+      "granted_scopes": [
+        "catalogs:read"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/songbooks/sb_contract_01/import-uploads",
+        "headers": {
+          "Authorization": "Bearer mk_live_contract_catalogs_read",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "total_songs": 1,
+          "size": 128,
+          "prune_missing": false
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "error": "insufficient_scope",
+          "detail": "developer key does not include the required scope",
+          "required_scope": "catalogs:write"
+        }
+      }
+    }
+  ]
+}

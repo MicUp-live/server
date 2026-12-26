@@ -172,8 +172,8 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	}
 
 	mux.HandleFunc("POST /api/v1/songbooks", guards.scopedHost(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CreateSongbook))
-	mux.HandleFunc("GET /api/v1/songbooks", guards.scopedHost(handlers.DeveloperScopeCatalogsWrite, songbookHandler.ListSongbooks))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}", guards.discoverBook(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetSongbook))
+	mux.HandleFunc("GET /api/v1/songbooks", guards.scopedHost(handlers.DeveloperScopeCatalogsRead, songbookHandler.ListSongbooks))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}", guards.discoverBook(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetSongbook))
 	mux.HandleFunc("PATCH /api/v1/songbooks/{id}", guards.manageBook(handlers.DeveloperScopeCatalogsWrite, songbookHandler.UpdateSongbook))
 	mux.HandleFunc("DELETE /api/v1/songbooks/{id}", guards.manageBook(handlers.DeveloperScopeCatalogsWrite, songbookHandler.DeleteSongbook))
 
@@ -190,12 +190,12 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	mux.HandleFunc("POST /api/v1/songbook-invitations/accept", limits.invite(authHandler.RequireAuth(songbookHandler.AcceptSongbookInvitation)))
 
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/songs", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CreateSong))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/songs", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.ListSongs))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/managed-manifest", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetManagedManifest))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/catalog-overrides", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetCatalogOverrides))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/songs", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.ListSongs))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/managed-manifest", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetManagedManifest))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/catalog-overrides", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetCatalogOverrides))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/songs/batch-delete", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.BatchDeleteSongs))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/songs/clear", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.ClearSongs))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/songs/{songID}", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetSong))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/songs/{songID}", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetSong))
 	mux.HandleFunc("PATCH /api/v1/songbooks/{id}/songs/{songID}", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.UpdateSong))
 	mux.HandleFunc("DELETE /api/v1/songbooks/{id}/songs/{songID}", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.DeleteSong))
 	mux.HandleFunc("GET /api/v1/songbooks/{id}/public-manifest", songbookHandler.GetPublicManifest)
@@ -203,8 +203,8 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/import-jobs", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CreateImportJob))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/import-uploads", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CreateImportUpload))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/import-jobs/{jobID}/complete", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.CompleteImportUpload))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/import-jobs/{jobID}", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetImportJob))
-	mux.HandleFunc("GET /api/v1/songbooks/{id}/import-jobs/latest", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.GetLatestImportJob))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/import-jobs/{jobID}", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetImportJob))
+	mux.HandleFunc("GET /api/v1/songbooks/{id}/import-jobs/latest", guards.editCatalog(handlers.DeveloperScopeCatalogsRead, songbookHandler.GetLatestImportJob))
 	mux.HandleFunc("POST /api/v1/songbooks/{id}/parse-files", guards.editCatalog(handlers.DeveloperScopeCatalogsWrite, songbookHandler.ParseFiles))
 
 	// Events Management (Host)

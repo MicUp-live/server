@@ -196,17 +196,36 @@ func (h *SongbookHandler) ListSongs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := r.URL.Query().Get("q")
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	q := r.URL.Query()
+	query := q.Get("q")
+	offsetRaw := q.Get("offset")
+	if offsetRaw == "" {
+		offsetRaw = q.Get("cursor")
+	}
+	offset, _ := strconv.Atoi(offsetRaw)
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	allRaw := q.Get("all")
+	exportAll := allRaw == "true" || allRaw == "1"
 
-	songs, err := h.getCatalogService().ListSongs(r.Context(), songbookID, query, offset)
+	res, err := h.getCatalogService().ListSongsPage(r.Context(), songbookID, catalog.ListSongsOptions{
+		Query:  query,
+		Offset: offset,
+		Limit:  limit,
+		All:    exportAll,
+	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(songs)
+	w.Header().Set("X-Total-Count", strconv.Itoa(res.Total))
+	if res.NextOffset > 0 {
+		next := strconv.Itoa(res.NextOffset)
+		w.Header().Set("X-Next-Offset", next)
+		w.Header().Set("X-Next-Cursor", next)
+	}
+	_ = json.NewEncoder(w).Encode(res.Songs)
 }
 
 // UpdateSong updates a song within an owned songbook.

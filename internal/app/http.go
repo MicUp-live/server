@@ -108,7 +108,7 @@ func requestID(ctx context.Context) string {
 const (
 	corsAllowedMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 	corsAllowedHeaders = "Content-Type, Authorization, If-None-Match, X-Session-ID, X-Friendly-Name, Idempotency-Key, X-Cancel-Token, X-Edit-Token, X-Singer-Device, X-API-Key, X-Deletion-Token"
-	corsExposeHeaders  = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token"
+	corsExposeHeaders  = "X-Queue-Version, ETag, Content-Disposition, RateLimit-Limit, RateLimit-Remaining, Retry-After, X-Deletion-Token, X-Total-Count, X-Next-Offset, X-Next-Cursor"
 )
 
 func corsMiddleware(next http.Handler, origins []string) http.Handler {

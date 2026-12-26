@@ -120,6 +120,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
 
 - [ ] **M7 — Player ↔ MicUp.live integration gaps (Medium, remaining work in `micup-player`)**
   - Server-side done (2026-12-25): `normalizeScopes` (`internal/handlers/developer.go`) now defaults empty/omitted PAT scopes to least-privilege `events:read`, `requests:read`, `requests:write` (never granting `catalogs:write` or `events:write` by default); `PATCH /api/v1/events/{id}/requests/{requestID}` now accepts an optional `performed_at` timestamp when transitioning to `completed`, clamped to `[max(created_at, now-24h), now]` (`internal/queue/domain.go`). Verified in `TestRouterLooseEnds_CatalogRevisionM7AndDeviceMute_Postgres`.
+  - Hoster desktop done (2026-12-26): `../hoster` now implements the client-side `M7` offline `performed_at`, `played_disc`/`played_brand` playback stamping, and external `video_url` handoff contracts. Server + web UX tightened with `catalogs:read` scope, 1-click "Connect MicUp Hoster (Desktop)" PAT preset, host-private `location` + pagination (`limit`/`offset`/`cursor`/`all`, `X-Total-Count`/`X-Next-Offset`/`X-Next-Cursor`) on `GET /api/v1/songbooks/{id}/songs`, omitted `is_available` defaulting in presigned import manifests, and latest import job status visibility in the Songbook UI.
   - Remaining external work (`micup-player`): sync offline "Keep local order" reorders with `expected_queue_version`, pass `performed_at` on offline completion sync, recommend scoped PATs instead of 15m host access tokens, and show a clear "token expired" state on 401.
 
 - [x] **M8 — Docs that agents treat as sources of truth are stale (Medium)**
@@ -192,9 +193,8 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
 - [ ] **Bot Submission Heuristics**
   - Add subtle client-side challenge/honeypot fields to public song request submissions to curb automated spam without degrading singer UX.
 
-- [ ] **P2 — Cross-Repository Contract Fixtures (`micup-hoster`)**
-  - Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) and router/PostgreSQL contract tests (`internal/app/contract_fixtures_test.go`) are complete and passing.
-  - Remaining external work: consume `testdata/contracts/*.json` in Rust `micup-client` (`micup-hoster` repository) and verify its cargo test suite.
+- [x] **P2 — Cross-Repository Contract Fixtures (`micup-hoster`)**
+  - Done (2026-12-26): Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) and router/PostgreSQL contract tests (`internal/app/contract_fixtures_test.go`, `internal/app/songbook_sync_contract_test.go`) are passing. `../hoster` now consumes all 8 core `testdata/contracts/*.json` fixtures in its Rust `hoster-core` test suite, and `testdata/contracts/songbook_sync.json` has been added covering presigned `import-uploads`, `complete`, `import-jobs/{id}`, `import-jobs/latest`, and paginated `songs` with host-private `location` fields.
 
 - [ ] **External: `micup-store` (`micup-hoster`) & YouTube Player Handoff (`micup-player`)**
   - External repository work tracked for cross-client coordination; not a blocker on server maintenance.

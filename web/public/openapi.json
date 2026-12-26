@@ -1547,7 +1547,8 @@
         "tags": [
           "Songs"
         ],
-        "summary": "List songs in songbook",
+        "summary": "List songs in songbook (host-private locations included)",
+        "description": "Returns host-visible tracks including private `location` file paths for authorized host sessions and `catalogs:read` or `catalogs:write` PATs. Paginates by `offset`/`cursor` and `limit` (default 5000, max 10000) or exports all tracks when `all=true`.",
         "security": [
           {
             "BearerAuth": []
@@ -1571,11 +1572,66 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Zero-based pagination offset (alias `cursor`).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Pagination cursor returned in `X-Next-Cursor`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (default 5000, max 10000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "description": "When `true`, returns all matching songs without page truncation (for large libraries >10k tracks, prefer `limit` + `cursor` pagination).",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "List of songs",
+            "headers": {
+              "X-Total-Count": {
+                "description": "Total number of matching songs in the songbook.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Next-Offset": {
+                "description": "Next offset to request when additional pages remain (omitted on final page).",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Opaque cursor for the next page (omitted on final page).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -5298,6 +5354,7 @@
                 "events:write",
                 "requests:read",
                 "requests:write",
+                "catalogs:read",
                 "catalogs:write"
               ]
             },
@@ -5342,6 +5399,7 @@
                 "events:write",
                 "requests:read",
                 "requests:write",
+                "catalogs:read",
                 "catalogs:write"
               ]
             },
@@ -5409,6 +5467,7 @@
               "events:write",
               "requests:read",
               "requests:write",
+              "catalogs:read",
               "catalogs:write"
             ],
             "example": "requests:write"

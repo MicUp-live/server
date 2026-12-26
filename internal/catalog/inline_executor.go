@@ -34,6 +34,16 @@ type manifestObjectAPI interface {
 	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 }
 
+type sourceManifestSong struct {
+	models.Song
+	IsAvailable *bool `json:"is_available,omitempty"`
+}
+
+type rawSourceManifest struct {
+	Songs        []*sourceManifestSong `json:"songs"`
+	PruneMissing *bool                 `json:"prune_missing,omitempty"`
+}
+
 type sourceManifest struct {
 	Songs        []*models.Song `json:"songs"`
 	PruneMissing *bool          `json:"prune_missing,omitempty"`
@@ -273,9 +283,28 @@ func (e *InlineExecutor) fetchSourceManifest(ctx context.Context, ref manifestRe
 	if int64(len(body)) > maxBytes {
 		return nil, true, e.rejectSourceManifest(ctx, ref, oversizedManifestReason, fmt.Errorf("manifest exceeds %d bytes", maxBytes))
 	}
-	var manifest sourceManifest
-	if err := json.Unmarshal(body, &manifest); err != nil {
+	var raw rawSourceManifest
+	if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, true, e.rejectSourceManifest(ctx, ref, malformedManifestReason, err)
+	}
+	songs := make([]*models.Song, 0, len(raw.Songs))
+	for _, entry := range raw.Songs {
+		if entry == nil {
+			continue
+		}
+		song := entry.Song
+		// Presigned manifest uploaders (e.g. MicUp Hoster) omit is_available;
+		// default omitted entries to available while preserving explicit false.
+		if entry.IsAvailable == nil {
+			song.IsAvailable = true
+		} else {
+			song.IsAvailable = *entry.IsAvailable
+		}
+		songs = append(songs, &song)
+	}
+	manifest := sourceManifest{
+		Songs:        songs,
+		PruneMissing: raw.PruneMissing,
 	}
 	NormalizeManifestSongs(manifest.Songs, ref.songbookID)
 	return &manifest, false, nil

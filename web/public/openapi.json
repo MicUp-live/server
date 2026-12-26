@@ -1603,7 +1603,7 @@
           {
             "name": "all",
             "in": "query",
-            "description": "When `true`, returns all matching songs without page truncation (for large libraries >10k tracks, prefer `limit` + `cursor` pagination).",
+            "description": "When `true`, returns all matching songs in one response up to 10,000 tracks. Returns `413` when the songbook exceeds 10,000 tracks; paginate with `limit` + `cursor` instead.",
             "schema": {
               "type": "boolean"
             }
@@ -1642,6 +1642,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid pagination query parameters (`offset`/`cursor` must be a non-negative integer; `limit` must be a positive integer)."
+          },
+          "413": {
+            "description": "Songbook exceeds 10,000-track single-response limit for `all=true`; paginate with `limit` and `cursor`."
           }
         }
       },

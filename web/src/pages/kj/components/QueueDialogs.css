@@ -639,6 +639,7 @@
 }
 
 .kj-sm-header__sub {
+    display: block;
     font-size: var(--text-xs);
     color: var(--color-text-muted);
 }

@@ -64,30 +64,27 @@ export function AssistantImport({ songbookId, initialMode = 'folder', onComplete
             </div>
 
             {existingJob ? (
-                <div class="card assistant-job-banner" role="status" aria-live="polite">
+                <output class="card assistant-job-banner" aria-live="polite">
                     <strong>Import already in progress</strong>
-                    <div class="assistant-job-meta">
+                    <span class="assistant-job-meta">
                         {existingJob.status === 'queued' ? 'Waiting for worker…' : 'Processing in the background…'} {existingJob.processed_songs || 0} / {existingJob.total_songs} songs
-                    </div>
-                </div>
+                    </span>
+                </output>
             ) : latestSummary && (
-                <div
-                    class={`card assistant-job-banner assistant-job-banner--${latestSummary.tone}`}
-                    role="status"
-                >
-                    <div class="assistant-job-banner__row">
+                <output class={`card assistant-job-banner assistant-job-banner--${latestSummary.tone}`}>
+                    <span class="assistant-job-banner__row">
                         <strong>Last sync: {latestSummary.label}</strong>
                         {latestSummary.isoTime && (
                             <time class="assistant-job-time" dateTime={latestSummary.isoTime}>
                                 {latestSummary.formattedTime}
                             </time>
                         )}
-                    </div>
-                    <div class="assistant-job-meta">
+                    </span>
+                    <span class="assistant-job-meta">
                         {latestSummary.processedSongs} / {latestSummary.totalSongs} songs
                         {latestSummary.error ? ` — ${latestSummary.error}` : ''}
-                    </div>
-                </div>
+                    </span>
+                </output>
             )}
 
             {!results && !scanning && !parsing && (

@@ -194,7 +194,7 @@ Confirmed findings from a read-only review of the server and the `micup-player` 
   - Add subtle client-side challenge/honeypot fields to public song request submissions to curb automated spam without degrading singer UX.
 
 - [x] **P2 — Cross-Repository Contract Fixtures (`micup-hoster`)**
-  - Done (2026-12-26): Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) and router/PostgreSQL contract tests (`internal/app/contract_fixtures_test.go`, `internal/app/songbook_sync_contract_test.go`) are passing. `../hoster` now consumes all 8 core `testdata/contracts/*.json` fixtures in its Rust `hoster-core` test suite, and `testdata/contracts/songbook_sync.json` has been added covering presigned `import-uploads`, `complete`, `import-jobs/{id}`, `import-jobs/latest`, and paginated `songs` with host-private `location` fields.
+  - Done (2026-12-26): Server-side canonical JSON fixtures in [testdata/contracts/](testdata/contracts/README.md) are verified by router/PostgreSQL contract tests (`internal/app/contract_fixtures_test.go`) and in-memory router/inline-executor/`ReadCatalogSnapshot` contract tests (`internal/app/songbook_sync_contract_test.go`). `../hoster` now consumes all 8 core `testdata/contracts/*.json` fixtures in its Rust `hoster-core` test suite, and `testdata/contracts/songbook_sync.json` has been added covering presigned `import-uploads`, `complete`, `import-jobs/{id}`, `import-jobs/latest`, and paginated `songs` with host-private `location` fields.
 
 - [ ] **External: `micup-store` (`micup-hoster`) & YouTube Player Handoff (`micup-player`)**
   - External repository work tracked for cross-client coordination; not a blocker on server maintenance.

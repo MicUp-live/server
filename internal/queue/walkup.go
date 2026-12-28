@@ -41,10 +41,13 @@ func (s *Service) AddHostWalkup(ctx context.Context, eventID, ownerID, key strin
 	if event == nil || event.OwnerID != ownerID {
 		return nil, ErrEventNotFound
 	}
-	if event.Status == models.EventStatusEnded {
-		return nil, ErrShowEnded
-	}
-	if event.QueueVersion != expected {
+	if event.Status == models.EventStatusEnded || event.QueueVersion != expected {
+		if result, found, err := s.Requests.GetIdempotencyResult(ctx, key, ownerID, route, eventID, hash); found || err != nil {
+			return result, err
+		}
+		if event.Status == models.EventStatusEnded {
+			return nil, ErrShowEnded
+		}
 		return nil, &store.QueueVersionConflictError{Expected: expected, Current: event.QueueVersion}
 	}
 

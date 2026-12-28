@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,7 +11,23 @@ import (
 	"micup.live/server/internal/config"
 	"micup.live/server/internal/handlers"
 	"micup.live/server/internal/models"
+	"micup.live/server/internal/store"
 )
+
+type walkupReplayStore struct {
+	store.RequestStore
+	afterMiss func()
+}
+
+func (s *walkupReplayStore) GetIdempotencyResult(ctx context.Context, key, ownerID, route, entityID, hash string) (*store.QueueMutationResult, bool, error) {
+	result, found, err := s.RequestStore.GetIdempotencyResult(ctx, key, ownerID, route, entityID, hash)
+	if err == nil && !found && s.afterMiss != nil {
+		hook := s.afterMiss
+		s.afterMiss = nil
+		hook()
+	}
+	return result, found, err
+}
 
 func TestHostWalkupAuthorityFencingAndReplay_Postgres(t *testing.T) {
 	ctx, pg := openIsolatedContractPostgresStore(t)
@@ -51,11 +68,13 @@ func TestHostWalkupAuthorityFencingAndReplay_Postgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	router, err := NewRouter(config.Config{
+	cfg := config.Config{
 		Environment:           config.Development,
 		AuthSecret:            "walkup-test-signing-string-with-more-than-32-characters",
 		DeveloperKeyScopeMode: handlers.DeveloperKeyScopeEnforce,
-	}, Dependencies{Auth: pg, DeveloperKeys: pg, Events: pg, Songbooks: pg, Requests: pg})
+	}
+	deps := Dependencies{Auth: pg, DeveloperKeys: pg, Events: pg, Songbooks: pg, Requests: pg}
+	router, err := NewRouter(cfg, deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,5 +124,34 @@ func TestHostWalkupAuthorityFencingAndReplay_Postgres(t *testing.T) {
 		if want := fmt.Sprintf("protected_%d", i+1); requests[i].ID != want {
 			t.Fatalf("stage position %d: got %s, want %s", i+1, requests[i].ID, want)
 		}
+	}
+
+	spec.Headers["Idempotency-Key"] = "e6b06776-10be-4be3-a708-cf4681c395f8"
+	var concurrent map[string]interface{}
+	if err := json.Unmarshal(spec.Body, &concurrent); err != nil {
+		t.Fatal(err)
+	}
+	concurrent["request_id"] = "885b37f4-a9e3-4502-8344-4b531afd1555"
+	concurrent["expected_queue_version"] = 8
+	spec.Body, err = json.Marshal(concurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var winner []byte
+	deps.Requests = &walkupReplayStore{RequestStore: pg, afterMiss: func() {
+		committed := executeContractRequest(t, router, spec)
+		if committed.Code != http.StatusCreated {
+			t.Fatalf("interleaved create returned %d: %s", committed.Code, committed.Body.String())
+		}
+		winner = committed.Body.Bytes()
+	}}
+	interleaved, err := NewRouter(cfg, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := executeContractRequest(t, interleaved, spec)
+	if later.Code != http.StatusCreated || later.Header().Get("X-Queue-Version") != "9" ||
+		!bytes.Equal(later.Body.Bytes(), winner) {
+		t.Fatalf("interleaved replay returned %d: %s", later.Code, later.Body.String())
 	}
 }

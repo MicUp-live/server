@@ -1,0 +1,32 @@
+{
+  "description": "The event owner can add an accepted walk-up using a stable idempotency key and a queue-version fence",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/events/evt_walkup/requests/walkups",
+    "required_scope": "requests:write",
+    "headers": {
+      "Idempotency-Key": "75708443-0f82-4137-b53d-7f093d99f68b"
+    },
+    "body": {
+      "request_id": "f38d3b49-4430-4f47-af18-39824835d7b3",
+      "singer_name": "Walk-up Singer",
+      "song_title": "Local Selection",
+      "song_artist": "Fixture Artist",
+      "key_change": -2,
+      "expected_queue_version": 7
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": { "X-Queue-Version": "8" },
+    "expected_fields": {
+      "id": "f38d3b49-4430-4f47-af18-39824835d7b3",
+      "status": "accepted",
+      "singer_name": "Walk-up Singer",
+      "song_title": "Local Selection",
+      "song_artist": "Fixture Artist",
+      "key_change": -2,
+      "is_write_in": true
+    }
+  }
+}

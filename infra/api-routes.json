@@ -76,6 +76,7 @@
   "POST /api/v1/events/{id}/pause",
   "POST /api/v1/events/{id}/requests",
   "POST /api/v1/events/{id}/requests/reorder",
+  "POST /api/v1/events/{id}/requests/walkups",
   "POST /api/v1/events/{id}/requests/{requestID}/defer",
   "POST /api/v1/events/{id}/restart",
   "POST /api/v1/events/{id}/resume",

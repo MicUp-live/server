@@ -376,6 +376,7 @@ type ExpiredRowSweeper interface {
 type RequestStore interface {
 	CreateRequest(ctx context.Context, req *models.SongRequest) error
 	CreateRequestAtVersion(ctx context.Context, req *models.SongRequest, maxActivePerSinger int, reorderIDs []string, expectedVersion int64) error
+	CreateHostWalkup(ctx context.Context, req *models.SongRequest, reorderIDs []string, expectedVersion int64, maxActivePerSinger int, key, ownerID, route, requestHash string) (*QueueMutationResult, error)
 	GetRequest(ctx context.Context, id string) (*models.SongRequest, error)
 	ListRequestsByEvent(ctx context.Context, eventID string) ([]*models.SongRequest, error)
 	UpdateRequest(ctx context.Context, req *models.SongRequest) error

@@ -236,6 +236,7 @@ func NewRouter(cfg config.Config, dependencies Dependencies) (http.Handler, erro
 	mux.HandleFunc("PATCH /api/v1/events/{id}/requests/{requestID}", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.UpdateEventRequest))
 	mux.HandleFunc("POST /api/v1/events/{id}/requests/{requestID}/defer", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.DeferEventRequest))
 	mux.HandleFunc("POST /api/v1/events/{id}/requests/reorder", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.ReorderEventRequests))
+	mux.HandleFunc("POST /api/v1/events/{id}/requests/walkups", guards.activeHostedEvent(handlers.DeveloperScopeRequestsWrite, queueHandler.CreateHostWalkup))
 
 	registerOpenKJRoutes(mux, openkjHandler)
 

@@ -163,6 +163,8 @@ operation-specific transaction limits with an arbitrary larger batch size.
 
 ## C04 — Synchronization and retry identity
 
+- Admit host walk-ups through the event-owner route with `requests:write`. Require `expected_queue_version` and `Idempotency-Key`. Apply authoritative placement, including stage protection. Accept local selections missing from the event catalog as host write-ins. Persist the request, ordered positions, version, and replay response atomically.
+
 An event queue mutation and its externally visible version commit together,
 including supported compatibility mutations and deletion. Event-scoped status
 and reorder APIs support optional `expected_queue_version` and `Idempotency-Key`;

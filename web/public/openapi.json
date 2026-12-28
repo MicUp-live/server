@@ -3047,6 +3047,120 @@
         }
       }
     },
+    "/events/{id}/requests/walkups": {
+      "post": {
+        "tags": [
+          "Queue"
+        ],
+        "summary": "Add a walk-up singer to the live rotation (Host)",
+        "description": "Apply server-authoritative placement. A replay returns the original request and queue version.",
+        "security": [
+          {
+            "DeveloperKeyAuth": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "singer_name",
+                  "song_title",
+                  "expected_queue_version"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable UUIDv4 assigned by the host client."
+                  },
+                  "singer_name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "song_title": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "song_artist": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "song_id": {
+                    "type": "string"
+                  },
+                  "key_change": {
+                    "type": "integer",
+                    "minimum": -6,
+                    "maximum": 6
+                  },
+                  "expected_queue_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Accepted walk-up request",
+            "headers": {
+              "X-Queue-Version": {
+                "description": "Version committed with the request",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Request"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/InsufficientScope"
+          },
+          "409": {
+            "$ref": "#/components/responses/QueueMutationConflict"
+          },
+          "410": {
+            "description": "The show has ended."
+          }
+        }
+      }
+    },
     "/events/{id}/requests/{rid}": {
       "get": {
         "tags": [

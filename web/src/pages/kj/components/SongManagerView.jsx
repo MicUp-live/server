@@ -18,6 +18,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
     const [songsLoading, setSongsLoading] = useState(false)
     const [songForm, setSongForm] = useState({ artist: '', title: '', disc: '', source: '', genre: '', video_url: '' })
     const [songFilter, setSongFilter] = useState('')
+    const [visibilityFilter, setVisibilityFilter] = useState('all')
     const [editingSong, setEditingSong] = useState(null)
     const [selectedSongIds, setSelectedSongIds] = useState(new Set())
     const [isDeletingBatch, setIsDeletingBatch] = useState(false)
@@ -41,6 +42,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
             source: song.source || '',
             genre: song.genre || '',
             video_url: song.video_url || '',
+            is_available: song.is_available !== false,
             location: initialLocation,
             locationLoading: !initialLocation && Boolean(songbook?.id && song.song_id),
             locationError: false,
@@ -87,6 +89,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
         initialLoadDone.current = false
         setSongs([])
         setLatestJob(null)
+        setVisibilityFilter('all')
         setSelectedSongIds(new Set())
         editSongSeq.current += 1
         setEditingSong(null)
@@ -160,6 +163,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                 source: editingSong.source?.trim() || '',
                 genre: editingSong.genre?.trim() || '',
                 video_url: editingSong.video_url?.trim() || '',
+                is_available: editingSong.is_available !== false,
             })
             setEditingSong(null)
             await loadSongs(songbook)
@@ -171,6 +175,21 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                 setEditingSong(null)
                 await loadSongs(songbook)
             }
+        }
+    }
+
+    const toggleSongVisibility = async (song) => {
+        const nextVisible = song.is_available === false
+        try {
+            await api.patch(`/songbooks/${songbook.id}/songs/${song.song_id}`, {
+                is_available: nextVisible,
+            })
+            await loadSongs(songbook)
+            onSongsChanged?.()
+            showToast(nextVisible ? 'Song shown to singers' : 'Song hidden from singers')
+        } catch (err) {
+            setError(err.message || 'Failed to update song visibility')
+            if (err.status === 404 || err.status === 409) await loadSongs(songbook)
         }
     }
 
@@ -253,10 +272,26 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
         }
     }
 
+    const hiddenCount = useMemo(
+        () => songs.filter(s => s.is_available === false).length,
+        [songs]
+    )
+
+    useEffect(() => {
+        if (hiddenCount === 0 && visibilityFilter !== 'all') {
+            setVisibilityFilter('all')
+        }
+    }, [hiddenCount, visibilityFilter])
+
     const filteredSongs = useMemo(() => {
-        if (!songFilter.trim()) return songs
+        const byVisibility = visibilityFilter === 'hidden'
+            ? songs.filter(s => s.is_available === false)
+            : visibilityFilter === 'visible'
+                ? songs.filter(s => s.is_available !== false)
+                : songs
+        if (!songFilter.trim()) return byVisibility
         const q = songFilter.toLowerCase()
-        return songs.filter(s =>
+        return byVisibility.filter(s =>
             (s.artist || '').toLowerCase().includes(q) ||
             (s.title || '').toLowerCase().includes(q) ||
             (s.label || '').toLowerCase().includes(q) ||
@@ -264,7 +299,7 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
             (s.source || '').toLowerCase().includes(q) ||
             (s.genre || '').toLowerCase().includes(q)
         )
-    }, [songs, songFilter])
+    }, [songs, songFilter, visibilityFilter])
 
     const rowVirtualizer = useVirtualizer({
         count: filteredSongs.length,
@@ -397,6 +432,18 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                             placeholder="Search by title, artist, disc code, or genre..."
                         />
                     </div>
+                    {hiddenCount > 0 && (
+                        <select
+                            class="kj-dialog-input kj-dialog-input--surface"
+                            aria-label="Filter by song visibility"
+                            value={visibilityFilter}
+                            onChange={e => setVisibilityFilter(e.currentTarget.value)}
+                        >
+                            <option value="all">All ({songs.length})</option>
+                            <option value="visible">Visible ({songs.length - hiddenCount})</option>
+                            <option value="hidden">Hidden ({hiddenCount})</option>
+                        </select>
+                    )}
                     {filteredSongs.length > 0 && (
                         <label class="kj-sm-select-all">
                             <input type="checkbox" checked={isAllSelected} onChange={() => toggleSelectAll(filteredSongs)} />
@@ -432,7 +479,11 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
             )}
             {!songsLoading && songs.length > 0 && filteredSongs.length === 0 && (
                 <p class="kj-sb-empty kj-sb-empty--compact">
-                    No songs match "{songFilter}"
+                    {songFilter.trim()
+                        ? `No songs match "${songFilter}"`
+                        : visibilityFilter === 'hidden'
+                            ? 'No hidden songs in this songbook'
+                            : 'No visible songs in this songbook'}
                 </p>
             )}
 
@@ -471,6 +522,9 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                                                 <span class="kj-sm-song-title">
                                                     {song.title || song.label}
                                                 </span>
+                                                {song.is_available === false && (
+                                                    <span class="kj-sm-tag">Hidden</span>
+                                                )}
                                                 {song.source && (
                                                     <span class="kj-sm-tag">{song.source}</span>
                                                 )}
@@ -486,6 +540,16 @@ export function SongManagerView({ songbook, onClose, onSongsChanged, onSyncHoste
                                             </div>
                                         </div>
                                         <div class="kj-sm-song-actions">
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() => toggleSongVisibility(song)}
+                                                aria-label={`${song.is_available === false ? 'Show' : 'Hide'} ${song.title || song.label}`}
+                                                title={song.is_available === false ? 'Show to singers' : 'Hide from singers'}
+                                            >
+                                                {song.is_available === false ? 'Show' : 'Hide'}
+                                            </Button>
                                             <Button
                                                 type="button"
                                                 variant="secondary"

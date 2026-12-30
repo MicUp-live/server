@@ -170,3 +170,17 @@ test('fetchAllSongsForSongbook restarts a changed continuation without mixing re
     assert.match(paths[1], /override_offset=1&snapshot_revision=old$/)
     assert.equal(paths[2], paths[0])
 })
+
+test('applyCatalogOverrides preserves hidden songs for hosts while applyPublicOverrides hides them from singers', async () => {
+    const { applyCatalogOverrides } = await import('./songbookExport.js')
+    const { applyPublicOverrides } = await import('../pages/singer/utils/overlayCatalog.js')
+    const base = [{ song_id: 's1', artist: 'Queen', title: 'Bohemian Rhapsody', is_available: true }]
+    const overrides = [{ song_id: 's1', song: { song_id: 's1', artist: 'Queen', title: 'Bohemian Rhapsody', is_available: false } }]
+
+    const hostSongs = applyCatalogOverrides(base, overrides)
+    assert.equal(hostSongs.length, 1)
+    assert.equal(hostSongs[0].is_available, false)
+
+    const singerSongs = applyPublicOverrides(base, overrides)
+    assert.equal(singerSongs.length, 0)
+})

@@ -67,7 +67,16 @@ func (s *Service) catalogSnapshotManifest(ctx context.Context, book *models.Song
 
 	manifest := map[string]any{"static_ready": false, "overlay_ready": false}
 	if snapshot.VersionID == "" {
-		count := len(models.ApplyCatalogChanges(nil, snapshot.Changes))
+		applied := models.ApplyCatalogChanges(nil, snapshot.Changes)
+		count := len(applied)
+		if public {
+			count = 0
+			for _, song := range applied {
+				if song != nil && song.IsAvailable {
+					count++
+				}
+			}
+		}
 		manifest["overlay_ready"] = count > 0
 		manifest["song_count"] = count
 	} else {
@@ -77,6 +86,23 @@ func (s *Service) catalogSnapshotManifest(ctx context.Context, book *models.Song
 		}
 		manifest = managedManifest(version)
 		manifest["catalog_id"] = version.ID
+		if !public && snapshot.PrivateLocations.Key != "" {
+			if hiddenReader, ok := s.CatalogReader.(interface {
+				ListHiddenSongs(context.Context, string, string) ([]*models.Song, error)
+			}); ok {
+				if hidden, err := hiddenReader.ListHiddenSongs(
+					store.WithPrivateLocations(ctx, snapshot.PrivateLocations),
+					book.ID,
+					catalogIDFromAssetPrefix(version.AssetPrefix),
+				); err == nil && len(hidden) > 0 {
+					sanitized := make([]*models.Song, 0, len(hidden))
+					for _, song := range hidden {
+						sanitized = append(sanitized, snapshotSong(song))
+					}
+					manifest["hidden_songs"] = sanitized
+				}
+			}
+		}
 	}
 	if public {
 		manifest["name"] = book.Name

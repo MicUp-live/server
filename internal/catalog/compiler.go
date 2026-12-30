@@ -56,6 +56,7 @@ type Compilation struct {
 	Manifest       Manifest
 	Assets         []Asset
 	LocationsAsset *Asset
+	HiddenAsset    *Asset
 }
 
 // PrivateLocationsPrefix returns the immutable S3 prefix for one private locations snapshot.
@@ -103,7 +104,7 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 		return nil, fmt.Errorf("compile catalog: shard size must be positive")
 	}
 
-	tracks, locations := canonicalTracks(songs)
+	tracks, hiddenTracks, locations := canonicalTracks(songs)
 	catalogID := catalogID(options.SchemaVersion, tracks)
 	letterCounts := make(map[string]int)
 	for _, track := range tracks {
@@ -135,16 +136,26 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 
 	var (
 		locationsAsset *Asset
+		hiddenAsset    *Asset
 		locationsHash  string
 	)
-	if len(locations) > 0 {
+	if len(locations) > 0 || len(hiddenTracks) > 0 {
 		locBody, err := gzipJSON(locations)
 		if err != nil {
 			return nil, fmt.Errorf("compile catalog locations: %w", err)
 		}
-		sum := sha256.Sum256(locBody)
-		locationsHash = hex.EncodeToString(sum[:])
 		locationsAsset = &Asset{Path: "locations.json.gz", Body: locBody, ContentType: contentTypeJSON, ContentEncoding: "gzip"}
+		hasher := sha256.New()
+		hasher.Write(locBody)
+		if len(hiddenTracks) > 0 {
+			hiddenBody, err := gzipJSON(searchDocument{Tracks: hiddenTracks})
+			if err != nil {
+				return nil, fmt.Errorf("compile catalog hidden tracks: %w", err)
+			}
+			hasher.Write(hiddenBody)
+			hiddenAsset = &Asset{Path: "hidden.json.gz", Body: hiddenBody, ContentType: contentTypeJSON, ContentEncoding: "gzip"}
+		}
+		locationsHash = hex.EncodeToString(hasher.Sum(nil))
 	}
 	return &Compilation{
 		CatalogID:      catalogID,
@@ -152,14 +163,16 @@ func Compile(songs []*models.Song, options Options) (*Compilation, error) {
 		Manifest:       manifest,
 		Assets:         assets,
 		LocationsAsset: locationsAsset,
+		HiddenAsset:    hiddenAsset,
 	}, nil
 }
 
-func canonicalTracks(songs []*models.Song) ([]publicTrack, map[string]string) {
+func canonicalTracks(songs []*models.Song) ([]publicTrack, []publicTrack, map[string]string) {
 	unique := make(map[string]publicTrack, len(songs))
+	hiddenUnique := make(map[string]publicTrack)
 	locations := make(map[string]string)
 	for _, song := range songs {
-		if song == nil || !song.IsAvailable {
+		if song == nil {
 			continue
 		}
 		track := publicTrack{
@@ -173,9 +186,14 @@ func canonicalTracks(songs []*models.Song) ([]publicTrack, map[string]string) {
 		track.Label = models.BuildLabel(track.Artist, track.Title)
 		track.ID = trackID(track)
 		track.SortKey = strings.ToLower(track.Title) + "\x00" + strings.ToLower(track.Artist) + "\x00" + track.ID
-		unique[track.ID] = track
 		if loc := strings.TrimSpace(song.Location); loc != "" {
 			locations[track.ID] = loc
+		}
+		if song.IsAvailable {
+			unique[track.ID] = track
+			delete(hiddenUnique, track.ID)
+		} else if _, isVisible := unique[track.ID]; !isVisible {
+			hiddenUnique[track.ID] = track
 		}
 	}
 	tracks := make([]publicTrack, 0, len(unique))
@@ -185,7 +203,14 @@ func canonicalTracks(songs []*models.Song) ([]publicTrack, map[string]string) {
 	sort.Slice(tracks, func(i, j int) bool {
 		return tracks[i].SortKey < tracks[j].SortKey
 	})
-	return tracks, locations
+	hidden := make([]publicTrack, 0, len(hiddenUnique))
+	for _, track := range hiddenUnique {
+		hidden = append(hidden, track)
+	}
+	sort.Slice(hidden, func(i, j int) bool {
+		return hidden[i].SortKey < hidden[j].SortKey
+	})
+	return tracks, hidden, locations
 }
 
 func catalogID(schemaVersion int, tracks []publicTrack) string {

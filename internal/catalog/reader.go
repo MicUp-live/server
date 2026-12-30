@@ -74,7 +74,11 @@ func (r *S3CatalogReader) ListSongs(ctx context.Context, assetPrefix, songbookID
 	if err != nil {
 		return nil, err
 	}
-	result := make([]*models.Song, 0, len(catalog.Songs))
+	hiddenTracks, err := r.readPrivateHiddenTracks(ctx, songbookID, catalogIDFromAssetPrefix(prefix))
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*models.Song, 0, len(catalog.Songs)+len(hiddenTracks))
 	for _, track := range catalog.Songs {
 		result = append(result, &models.Song{
 			ID:          track.ID,
@@ -90,6 +94,23 @@ func (r *S3CatalogReader) ListSongs(ctx context.Context, assetPrefix, songbookID
 			CanonicalID: track.CanonicalID,
 			IsCustom:    track.IsCustom,
 			IsAvailable: true,
+		})
+	}
+	for _, track := range hiddenTracks {
+		result = append(result, &models.Song{
+			ID:          track.ID,
+			SongbookID:  songbookID,
+			Artist:      track.Artist,
+			Title:       track.Title,
+			Label:       track.Label,
+			Genre:       track.Genre,
+			Disc:        track.Disc,
+			Source:      track.Source,
+			Location:    locations[track.ID],
+			VideoURL:    track.VideoURL,
+			CanonicalID: track.CanonicalID,
+			IsCustom:    track.IsCustom,
+			IsAvailable: false,
 		})
 	}
 	return result, nil
@@ -177,4 +198,86 @@ func (r *S3CatalogReader) readPrivateLocations(ctx context.Context, songbookID, 
 		return nil, fmt.Errorf("read catalog: decode private locations: %w", err)
 	}
 	return locs, nil
+}
+
+// ListHiddenSongs loads compacted host-only hidden songs for a songbook snapshot.
+func (r *S3CatalogReader) ListHiddenSongs(ctx context.Context, songbookID, catalogID string) ([]*models.Song, error) {
+	tracks, err := r.readPrivateHiddenTracks(ctx, songbookID, catalogID)
+	if err != nil || len(tracks) == 0 {
+		return nil, err
+	}
+	out := make([]*models.Song, 0, len(tracks))
+	for _, track := range tracks {
+		out = append(out, &models.Song{
+			ID:          track.ID,
+			SongbookID:  songbookID,
+			Artist:      track.Artist,
+			Title:       track.Title,
+			Label:       track.Label,
+			Genre:       track.Genre,
+			Disc:        track.Disc,
+			Source:      track.Source,
+			VideoURL:    track.VideoURL,
+			CanonicalID: track.CanonicalID,
+			IsCustom:    track.IsCustom,
+			IsAvailable: false,
+		})
+	}
+	return out, nil
+}
+
+func (r *S3CatalogReader) readPrivateHiddenTracks(ctx context.Context, songbookID, catalogID string) ([]struct {
+	ID          string `json:"song_id"`
+	Artist      string `json:"artist"`
+	Title       string `json:"title"`
+	Label       string `json:"label"`
+	Genre       string `json:"genre"`
+	Disc        string `json:"disc"`
+	Source      string `json:"source"`
+	VideoURL    string `json:"video_url"`
+	CanonicalID string `json:"canonical_id"`
+	IsCustom    bool   `json:"is_custom"`
+}, error) {
+	songbookID = strings.TrimSpace(songbookID)
+	if songbookID == "" || r == nil || r.Client == nil || strings.TrimSpace(r.Bucket) == "" {
+		return nil, nil
+	}
+	var key string
+	if ref, ok := store.PrivateLocationsFromContext(ctx); ok && ref.Committed {
+		if ref.Key == "" {
+			return nil, nil
+		}
+		if !strings.HasSuffix(ref.Key, "/locations.json.gz") {
+			return nil, nil
+		}
+		key = strings.TrimSuffix(ref.Key, "/locations.json.gz") + "/hidden.json.gz"
+	} else {
+		catalogID = strings.TrimSpace(catalogID)
+		if catalogID == "" {
+			return nil, nil
+		}
+		key = strings.TrimSuffix(LegacyPrivateLocationsKey(songbookID, catalogID), "/locations.json.gz") + "/hidden.json.gz"
+	}
+	obj, err := r.Client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(r.Bucket), Key: aws.String(key)})
+	if err != nil {
+		if isS3ObjectNotFound(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read catalog: get private hidden tracks: %w", err)
+	}
+	defer obj.Body.Close()
+	gr, err := gzip.NewReader(obj.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read catalog: private hidden tracks gzip: %w", err)
+	}
+	defer gr.Close()
+	body, err := io.ReadAll(gr)
+	if err != nil {
+		return nil, fmt.Errorf("read catalog: read private hidden tracks: %w", err)
+	}
+	var doc searchCatalog
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, fmt.Errorf("read catalog: decode private hidden tracks: %w", err)
+	}
+	return doc.Songs, nil
 }

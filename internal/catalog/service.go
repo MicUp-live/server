@@ -399,6 +399,11 @@ func publicCatalogChanges(changes []*models.CatalogChange) []PublicChange {
 			continue
 		}
 		if change.Song != nil {
+			if !change.Song.IsAvailable {
+				// Hidden songs must disappear from public singer catalogs without leaking metadata.
+				result = append(result, PublicChange{SongID: change.SongID, Deleted: true})
+				continue
+			}
 			cp := *change.Song
 			cp.SongbookID = ""
 			cp.Location = ""

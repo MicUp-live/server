@@ -125,7 +125,10 @@ export async function fetchAllSongsForSongbook(songbook, customApi = api) {
         throw new Error('Could not load a complete catalog snapshot. Try again.')
     }
     const base = snapshot.static_ready ? await loadStaticCatalog(snapshot.manifest_url) : []
-    return applyCatalogOverrides(base, snapshot.overrides).sort(compareSongsByArtistAndTitle)
+    const hidden = Array.isArray(snapshot.hidden_songs)
+        ? snapshot.hidden_songs.map(s => ({ ...normalizeOverrideSong(s), is_available: false }))
+        : []
+    return applyCatalogOverrides([...base, ...hidden], snapshot.overrides).sort(compareSongsByArtistAndTitle)
 }
 
 /**

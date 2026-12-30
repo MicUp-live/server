@@ -807,3 +807,115 @@ func TestBuildManifestCatalog_MergeFencesConcurrentLocationUpdateAndReplaceClear
 		t.Fatalf("expected cleared locations after replace: err=%v songs=%+v", err, replacedSongs)
 	}
 }
+
+func TestHiddenSongSurvivesCompactionForHostsAndIsExcludedFromPublicCatalog(t *testing.T) {
+	ctx := context.Background()
+	catalogs := newFakeCatalogStore()
+	assets := &fakeAssetStore{}
+	builder := Builder{Catalogs: catalogs, Assets: assets, Options: Options{SchemaVersion: 1}}
+
+	baseSong := &models.Song{Artist: "Queen", Title: "Bohemian Rhapsody", Disc: "SC01", IsAvailable: true}
+	ver, err := builder.BuildAndPublish(ctx, "sb-vis", []*models.Song{baseSong})
+	if err != nil {
+		t.Fatalf("publish base: %v", err)
+	}
+	s3Reader := &S3CatalogReader{
+		Bucket: "test-bucket",
+		Client: &fakeCatalogObjectAPI{objects: assets.objects},
+	}
+	publishedSongs, err := s3Reader.ListSongs(ctx, ver.AssetPrefix, "sb-vis")
+	if err != nil || len(publishedSongs) != 1 {
+		t.Fatalf("expected 1 published song, got err=%v len=%d", err, len(publishedSongs))
+	}
+	songID := publishedSongs[0].ID
+
+	changes := newFakeCatalogChangeStore()
+	books := &fakeSongbookStore{
+		books: map[string]*models.Songbook{
+			"sb-vis": {ID: "sb-vis", CatalogVersionID: ver.ID},
+		},
+	}
+	runner := prepareFakeCompaction(Runner{
+		Books:   books,
+		Builder: builder,
+		Reader:  s3Reader,
+		Changes: changes,
+	})
+
+	hidden := *publishedSongs[0]
+	hidden.IsAvailable = false
+	if err := changes.PutCatalogChange(ctx, &models.CatalogChange{
+		SongbookID: "sb-vis",
+		SongID:     songID,
+		Song:       &hidden,
+		UpdatedAt:  time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("put hidden change: %v", err)
+	}
+
+	rawChanges, _ := changes.ListCatalogChanges(ctx, "sb-vis")
+	pubChanges := publicCatalogChanges(rawChanges)
+	if len(pubChanges) != 1 || !pubChanges[0].Deleted || pubChanges[0].Song != nil {
+		t.Fatalf("expected public hidden override as Deleted=true without Song, got %+v", pubChanges)
+	}
+
+	// Compaction removes the hidden song from public search.json.gz, stores it in private hidden.json.gz,
+	// and retires catalog_changes cleanly alongside other changes.
+	addedSong := &models.Song{ID: "trk_added_visible", Artist: "Adele", Title: "Hello", IsAvailable: true}
+	if err := changes.PutCatalogChange(ctx, &models.CatalogChange{
+		SongbookID: "sb-vis",
+		SongID:     addedSong.ID,
+		Song:       addedSong,
+		UpdatedAt:  time.Now().UTC().Add(100 * time.Millisecond),
+	}); err != nil {
+		t.Fatalf("put added song: %v", err)
+	}
+	ver2, err := runner.CompactSongbook(ctx, "sb-vis")
+	if err != nil {
+		t.Fatalf("compact hidden + visible songs: %v", err)
+	}
+	// Public catalog without private context only sees the 1 visible song (Adele).
+	pubOnly, err := s3Reader.ListSongs(ctx, ver2.AssetPrefix, "sb-vis")
+	if err != nil || len(pubOnly) != 1 || pubOnly[0].Title != "Hello" {
+		t.Fatalf("expected 1 public song (Hello), got err=%v songs=%+v", err, pubOnly)
+	}
+	// Host catalog with committed private locations sees BOTH Hello (available) and Bohemian Rhapsody (hidden).
+	locRef, _ := catalogs.GetPrivateLocations(ctx, "sb-vis")
+	hostSongs, err := s3Reader.ListSongs(store.WithPrivateLocations(ctx, locRef), ver2.AssetPrefix, "sb-vis")
+	if err != nil || len(hostSongs) != 2 {
+		t.Fatalf("expected 2 host songs (1 visible + 1 hidden), got err=%v len=%d", err, len(hostSongs))
+	}
+	hiddenFound := false
+	for _, s := range hostSongs {
+		if s.ID == songID && !s.IsAvailable {
+			hiddenFound = true
+		}
+	}
+	if !hiddenFound {
+		t.Fatalf("expected hidden song %s with IsAvailable=false in host list, got %+v", songID, hostSongs)
+	}
+	// All catalog_changes retired cleanly (zero compaction loop / cutoff conflict).
+	surviving, _ := changes.ListCatalogChanges(ctx, "sb-vis")
+	if len(surviving) != 0 {
+		t.Fatalf("expected all catalog_changes retired after compaction, got %+v", surviving)
+	}
+
+	// Un-hiding restores the song to public search.json.gz.
+	books.books["sb-vis"].CatalogVersionID = ver2.ID
+	visible := hidden
+	visible.IsAvailable = true
+	changes.changes["sb-vis"] = []*models.CatalogChange{{
+		SongbookID: "sb-vis",
+		SongID:     songID,
+		Song:       &visible,
+		UpdatedAt:  time.Now().UTC().Add(time.Second),
+	}}
+	ver3, err := runner.CompactSongbook(ctx, "sb-vis")
+	if err != nil {
+		t.Fatalf("compact unhidden song: %v", err)
+	}
+	pubRestored, err := s3Reader.ListSongs(ctx, ver3.AssetPrefix, "sb-vis")
+	if err != nil || len(pubRestored) != 2 {
+		t.Fatalf("expected 2 public songs after un-hiding, got err=%v len=%d", err, len(pubRestored))
+	}
+}

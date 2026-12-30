@@ -219,7 +219,11 @@ func (b Builder) putPrivateLocations(ctx context.Context, songbookID string, com
 		locHash = hex.EncodeToString(sum[:])
 	}
 	prefix := PrivateLocationsPrefix(songbookID, compiled.CatalogID, locHash)
-	if err := b.Assets.Put(ctx, prefix, []Asset{*compiled.LocationsAsset}); err != nil {
+	privateAssets := []Asset{*compiled.LocationsAsset}
+	if compiled.HiddenAsset != nil {
+		privateAssets = append(privateAssets, *compiled.HiddenAsset)
+	}
+	if err := b.Assets.Put(ctx, prefix, privateAssets); err != nil {
 		return "", err
 	}
 	return PrivateLocationsKey(songbookID, compiled.CatalogID, locHash), nil

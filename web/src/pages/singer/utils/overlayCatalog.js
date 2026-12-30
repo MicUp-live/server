@@ -18,8 +18,8 @@ export function applyPublicOverrides(baseSongs, overrides) {
     for (const change of overrides || []) {
         if (change.song_id === '__clear__' && change.deleted) {
             songs.clear()
-        } else if (change.deleted) {
-            songs.delete(change.song_id)
+        } else if (change.deleted || change.song?.is_available === false) {
+            songs.delete(change.song_id || songIdentity(change.song))
         } else if (change.song) {
             songs.set(songIdentity(change.song), change.song)
         }
@@ -39,7 +39,7 @@ export function mergePendingSearchResults(results, overrides, query) {
     const pending = []
     const seen = new Set((results || []).map(songIdentity))
     for (const change of overrides || []) {
-        if (change.deleted || !change.song) continue
+        if (change.deleted || !change.song || change.song.is_available === false) continue
         const song = change.song
         if (!searchSongs([song], query).length) continue
         const id = songIdentity(song)

@@ -146,6 +146,14 @@ export function EditSongModal({ editingSong, onChange, onClose, onSave }) {
                         />
                     </div>
                 </div>
+                <label class="kj-sm-select-all">
+                    <input
+                        type="checkbox"
+                        checked={editingSong.is_available !== false}
+                        onChange={e => onChange({ ...editingSong, is_available: e.currentTarget.checked })}
+                    />
+                    <span>Visible to singers in public songbook</span>
+                </label>
             </form>
         </Sheet>
     )
